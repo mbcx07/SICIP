@@ -142,3 +142,7 @@ CREATE TABLE IF NOT EXISTS draft_plaza_eventos(id TEXT PRIMARY KEY,plaza TEXT NO
 CREATE INDEX IF NOT EXISTS draft_eventos_plaza ON draft_plaza_eventos(plaza,fecha);
 CREATE TABLE IF NOT EXISTS draft_suplentes_fuentes(id TEXT PRIMARY KEY,titulo TEXT NOT NULL,fecha TEXT NOT NULL,creado TEXT NOT NULL,conteos TEXT NOT NULL CHECK(json_valid(conteos)));
 CREATE TABLE IF NOT EXISTS draft_suplentes_registros(fuente TEXT NOT NULL REFERENCES draft_suplentes_fuentes(id),matricula TEXT NOT NULL,zona_codigo TEXT NOT NULL,zona TEXT NOT NULL,especialidad_codigo TEXT NOT NULL,especialidad TEXT NOT NULL,tc TEXT NOT NULL,estado TEXT NOT NULL,PRIMARY KEY(fuente,matricula,zona_codigo,especialidad_codigo));
+CREATE TABLE IF NOT EXISTS draft_bcs_operaciones(id TEXT PRIMARY KEY,actor TEXT NOT NULL,fecha TEXT NOT NULL,huella TEXT NOT NULL,estado TEXT NOT NULL,antes TEXT NOT NULL,despues TEXT NOT NULL,resultado TEXT);
+CREATE TABLE IF NOT EXISTS draft_bcs_archivos(id TEXT PRIMARY KEY,owner TEXT NOT NULL,nombre TEXT NOT NULL,mime TEXT NOT NULL,bytes INTEGER NOT NULL,sha TEXT NOT NULL,fecha TEXT NOT NULL,listo INTEGER NOT NULL DEFAULT 0);
+CREATE TABLE IF NOT EXISTS draft_bcs_archivo_chunks(archivo TEXT NOT NULL REFERENCES draft_bcs_archivos(id),numero INTEGER NOT NULL,data TEXT NOT NULL,PRIMARY KEY(archivo,numero));
+CREATE TABLE IF NOT EXISTS draft_bcs_estado(id TEXT PRIMARY KEY,version INTEGER NOT NULL,datos TEXT NOT NULL CHECK(json_valid(datos)),fecha TEXT NOT NULL,actor TEXT NOT NULL);

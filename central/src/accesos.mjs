@@ -7,6 +7,7 @@ export const MODULOS=[
  ['personal','Departamento de Personal',[['personal.pases','Trámite de Pases','pases'],['personal.cuadros','Resumen CR','cuadros'],['personal.bandeja','Bandeja de Trámites','bandeja'],['personal.recepcion','Recepción de Documentos','recepciones'],['personal.faltas','Control de Faltas','licencias'],['personal.disposiciones','Disposiciones','bandeja'],['personal.vacaciones','Vacaciones: programación e historial','solicitudes'],['personal.herramientas.nivelacion','Herramientas · Calculadora de Nivelación','herramientas'],['personal.herramientas.conceptos','Herramientas · Conceptos por primera vez','herramientas'],['personal.herramientas.reintegro','Herramientas · Reintegro de Faltas','herramientas'],['personal.normativas','Normativas y búsqueda','plantilla'],['personal.reclamaciones','Reclamaciones: inclusión y exclusión (PD44)','solicitudes']]],
  ['herramientas','Herramientas',[['herramientas.nivelacion','Cálculo de nivelación','herramientas'],['herramientas.fuerza','Fuerza de Trabajo','herramientas'],['herramientas.transporte','Pago de transporte','herramientas']]],
  ['examenes','Exámenes',[['examenes','Exámenes y resultados','solicitudes']]],
+ ['draft','DRAFT BCS',[['draft.admin','Administración de DRAFT','admin'],['draft.reportes','Reportes de DRAFT','admin']]],
  ['administracion','Administración',[['administracion.personal','Personal y Plazas: cuentas y permisos','admin'],['administracion.jornadas','Jornadas, descansos y tabuladores','admin'],['administracion.cortes','Historial de cortes','admin'],['administracion.unidades','Nombres de las unidades de servicio','admin'],['administracion.recepcion','Catálogo de recepción','admin'],['administracion.calculos','Supervisión de cálculos','admin'],['administracion.menu','Orden del menú lateral','admin']]]
 ].map(([id,nombre,hijos])=>({id,nombre,hijos:hijos.map(([id,nombre,heredado])=>({id,nombre,heredado}))}));
 export const ACCESOS=MODULOS.flatMap(m=>m.hijos.map(h=>h.id));
@@ -19,6 +20,7 @@ export function permisosHeredados(ids){return [...new Set(MODULOS.flatMap(m=>m.h
 export function validarRuta(u,path){u={...u,...accesosCuenta(u)};if(esAdmin(u)||!u?.accesosDefinidos)return true;
  if(path.startsWith('/api/disposiciones/'))return puede(u,'personal.disposiciones');
  if(path.startsWith('/api/herramientas/'))return puede(u,'personal.herramientas.nivelacion','personal.herramientas.conceptos','personal.herramientas.reintegro','herramientas.nivelacion');
+ if(path.startsWith('/api/draft-bcs/'))return esAdmin(u)||u.accesosDefinidos&&['draft.admin','draft.reportes'].some(id=>u.accesos.includes(id));
  if(path.startsWith('/api/examenes/'))return puede(u,'examenes');
  if(path==='/api/inicio')return puede(u,'inicio');
  if(path==='/api/personal/bandeja')return puede(u,'personal.bandeja');
@@ -37,4 +39,4 @@ export function validarRuta(u,path){u={...u,...accesosCuenta(u)};if(esAdmin(u)||
  if(path.startsWith('/api/seguimiento/documento')||path==='/api/seguimiento/recepcion')return puede(u,'personal.recepcion');
  if(path==='/api/mis-tramites')return puede(u,'tramites.seguimiento');
  if(path.startsWith('/api/postulaciones'))return puede(u,'cuadros.postular','cuadros.recibidas');return true;}
-export function puedeOtorgar(rol,id){if(rol==='ADMIN')return true;if(id.startsWith('administracion.'))return false;if(id.startsWith('personal.'))return id==='personal.disposiciones'&&rol==='JEFE_SERVICIO'||id==='personal.normativas'||id==='personal.vacaciones'&&rol==='JEFE_SERVICIO'||['AREA_PERSONAL','FUERZA_TRABAJO'].includes(rol);if(id.startsWith('jefe.')||['cuadros.mi','cuadros.recibidas'].includes(id))return rol!=='TRABAJADOR';return true;}
+export function puedeOtorgar(rol,id){if(rol==='ADMIN')return true;if(id.startsWith('administracion.'))return false;if(id.startsWith('draft.'))return ['AREA_PERSONAL','FUERZA_TRABAJO','JEFE_SERVICIO'].includes(rol);if(id.startsWith('personal.'))return id==='personal.disposiciones'&&rol==='JEFE_SERVICIO'||id==='personal.normativas'||id==='personal.vacaciones'&&rol==='JEFE_SERVICIO'||['AREA_PERSONAL','FUERZA_TRABAJO'].includes(rol);if(id.startsWith('jefe.')||['cuadros.mi','cuadros.recibidas'].includes(id))return rol!=='TRABAJADOR';return true;}

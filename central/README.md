@@ -177,3 +177,8 @@ El Historial omite PR/EPR (presencia) y 32/33 (estímulos) en consulta y exporta
 Instalar también las dependencias de la entrada React pública con `npm ci --prefix central/draft` desde la raíz del repositorio. El build general compila su JS y CSS sin depender de CDN. Detalles de la proyección de datos y limitaciones de la administración original: [draft/README.md](draft/README.md).
 
 En 5.78 el catálogo Draft consulta automáticamente las vacantes médicas del corte activo. Administración → Plazas médicas · Draft guarda ajustes auditados por plaza, con control de versión. Jubilables se calcula con la antigüedad del mismo corte y los mínimos documentados del RJP; la página pública muestra agregados, la consulta interna identifica a los trabajadores. Suplentes se obtiene del listado versionado en D1, filtrando TC 08; TC 02 no suma. Detalles y límites: [draft/README.md](draft/README.md).
+
+
+## Módulo DRAFT BCS (5.80)
+
+DRAFT BCS incorpora Administración y Reportes originales dentro de SICIP. Ver [draft/README.md](draft/README.md) para permisos, guardado confirmado, exportaciones y almacenamiento privado. La fuente canónica pasa a D1 (`draft_bcs_estado`), conservando íntegra la fuente inicial y dejando el Firebase original intacto como respaldo. La página `/draft/` sigue siendo pública y mantiene su presentación; las capturas y documentos privados requieren sesión y permisos. El build general genera ambas entradas. No reinicializar el estado al publicar actualizaciones.

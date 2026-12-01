@@ -7,7 +7,7 @@ Adaptación de `mbcx07/draftbcs`, revisión `f12bea4`. Entrada pública independ
 - `GET /api/public/draft` consulta el corte **activo y validado** de D1 en cada petición. Médico Familiar / Médico No Familiar, sin ocupante; las restringidas y las asignadas manualmente en el Draft no se publican. No se importan ni duplican plazas para esta página.
 - Clave única: número de plaza normalizado. La base de plazas determina ocupación, categoría, turno y adscripción. Los catálogos del mismo corte resuelven la unidad y localidad. La fuente de promoción original conserva especialidades identificadas, contactos, prestaciones, información salarial y multimedia.
 - MO 00 sin titular: definitiva; las que conservan titular y no tienen MO definitiva se identifican como no definitivas. Códigos sin interpretación o inconsistencias quedan por validar. La aclaración del administrador para la plaza 1392 se guarda como ajuste puntual; no redefine MO 62 para otras plazas ni altera la nómina.
-- Administración → **Plazas médicas · Draft** permite editar la promoción y ocultar/restablecer valores. Ajustes en `draft_plaza_ajustes`, clave plaza; auditoría inmutable en `draft_plaza_eventos`, con actor, motivo y clave de reintento. Control de versión y de la revisión de origen. Al cambiar una fuente, el campo anterior se ignora y se señala para revisar; los ajustes de otros campos se conservan. No se puede anunciar como definitiva una plaza que conserva titular.
+- El editor anterior Administración → **Plazas médicas · Draft** (5.78) permitía editar la promoción y ocultar/restablecer valores. Ajustes en `draft_plaza_ajustes`, clave plaza; auditoría inmutable en `draft_plaza_eventos`, con actor, motivo y clave de reintento. Control de versión y de la revisión de origen. Al cambiar una fuente, el campo anterior se ignora y se señala para revisar; los ajustes de otros campos se conservan. No se puede anunciar como definitiva una plaza que conserva titular.
 - Las actualizaciones quincenales entran al activar el nuevo corte, sin repetir esta carga. La página vuelve a consultar cada minuto mientras está visible. Las ediciones de especialidades en el programa original se cruzan por plaza; los ajustes explícitos de SICIP prevalecen mientras su fuente no cambie. Los datos oficiales de plazas prevalecen sobre los valores iniciales de promoción.
 
 ## Jubilables
@@ -24,7 +24,7 @@ Datos faltantes o sexo/CURP contradictorios quedan pendientes. Matrícula única
 
 `npm ci --prefix central` y `npm ci --prefix central/draft`, después el build general (`central/README.md`). JS y CSS locales; sin CDN de React/Tailwind/Firebase. Migración exclusivamente aditiva: `draft/schema.sql`; no importar snapshots ni modificar cuentas, roles o documentos al desplegar.
 
-La API nunca devuelve el documento de promoción original, aspirantes, asignaciones ni identidades de jubilables/suplentes. Los modos Gestión y Reportes originales no se distribuyen. La proyección no corrige las reglas de acceso del Firebase original: antes de migrar su gestión hay que coordinar y proteger ese proyecto, que actualmente depende de controles en el cliente.
+La API nunca devuelve el documento de promoción original, aspirantes, asignaciones ni identidades de jubilables/suplentes. La entrada pública no incluye Gestión, Reportes ni datos privados. Desde 5.80, ambos modos están integrados en la entrada autenticada `/draft-bcs/`, con comprobación de permisos en el servidor. Las nuevas capturas se guardan exclusivamente en D1 privado; no se escriben en el Firebase original.
 
 ## Corrección del visualizador (5.79)
 
@@ -33,3 +33,14 @@ La presentación pública vuelve a su diseño original: sin bloques de personal 
 **Gestión del DRAFT original es la fuente de esos contadores**: `jubilables` (una persona por matrícula, con especialidad/hospital editables) y `zoneSubstitutes` (cantidad por especialidad/zona). Una recaptura del mismo total reemplaza el valor anterior; no se suma. Un catálogo vacío es una decisión explícita del operador y no revive una importación anterior. El archivo de 08 se trasladó también a ese catálogo, con 71 suplentes, excluyendo TC 02. Los cambios de Gestión se leen al abrir la vacante y en la actualización periódica. No se publican nombres ni matrículas.
 
 Los detalles de promoción existentes (especialidad, localidad, unidad y turno) se conservan y reflejan las ediciones de Gestión. El corte oficial sigue decidiendo que la plaza sea médica y esté vacante; una asignación de Gestión tampoco se publica como disponible. Se añadieron las 20 vacantes faltantes al catálogo original para poder administrarlas, conservando exactamente sus 55 registros previos, incluidos los 32 asignados. No se reemplazan expedientes ni asignaciones. La proyección RJP de SICIP continúa separada y no sustituye la lista que el operador administra en Gestión.
+
+
+## DRAFT BCS integrado (5.80)
+
+El módulo **DRAFT BCS → Administración / Reportes** integra las funciones del programa original, incluida la edición de localidades. Administración tiene acceso completo; los demás usuarios requieren permisos explícitos `draft.admin` o `draft.reportes`. Reportes permite consultar y exportar sin editar. El editor anterior enlaza al módulo integrado.
+
+La fuente canónica es `draft_bcs_estado`, registro `principal`, en D1. La migración inicial conservó todos los campos de la fuente original, incluidas plazas asignadas, suplentes y prospectos; el Firebase original permanece intacto como respaldo. La API pública prefiere esta fuente privada y sólo expone la proyección de promoción. La ocupación oficial continúa limitando qué plazas se publican. Las eliminaciones de promoción no borran plazas oficiales ni trámites.
+
+Las ediciones se confirman con **Guardar cambios en la nube**. El servidor combina cambios concurrentes de registros distintos y rechaza conflictos sobre el mismo registro. Las operaciones tienen clave idempotente y auditoría; un error conserva los cambios para reintentar. Reportes utiliza datos confirmados y ofrece CSV, PowerPoint e impresión/PDF. La publicidad consulta los cambios guardados al abrir y periódicamente.
+
+Los documentos e imágenes del personal se almacenan en `draft_bcs_archivos` y sus fragmentos privados, con comprobación de sesión y permisos para descargar. No se copian al directorio público. Aplicar exclusivamente la migración aditiva `management/schema.sql`; nunca reinicializar `draft_bcs_estado` al desplegar. Los valores anteriores de ajustes por plaza se conservan por compatibilidad; el nuevo operador administra desde DRAFT BCS.

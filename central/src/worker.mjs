@@ -1,3 +1,5 @@
+import {draftBCSAPI,accesoDraft} from './draft-bcs-api.mjs';
+import {draftBCSFiles} from './draft-bcs-files.mjs';
 import {draftAdminAPI} from './draft-admin-api.mjs';
 import {draftPublicResponse} from './draft-publico.mjs';
 import {disposicionesAPI} from './disposiciones-api.mjs';
@@ -88,6 +90,8 @@ async function api(request,env){
  if(path.startsWith('/api/disposiciones/'))return disposicionesAPI(request,env,{session,account,cleanUser,body,current,run,json,assert});
  if(path.startsWith('/api/herramientas/'))return herramientasAPI(request,env,{session,account,cleanUser,body,current,run,json,assert});
  if(path==='/api/pd44'||path.startsWith('/api/pd44/'))return pd44API(request,env,{session,account,cleanUser,body,current,run,json,assert});
+ if(path==='/api/draft-bcs/state')return draftBCSAPI(request,env,{session,account,cleanUser,run,json,assert,body});
+ if(path==='/api/draft-bcs/files'||path.startsWith('/api/draft-bcs/files/'))return draftBCSFiles(request,env,{session,account,cleanUser,run,json,assert,body});
  if(path==='/api/admin/draft-plazas')return draftAdminAPI(request,env,{session,body,run,json,assert});
  if(path.startsWith('/api/admin/personal/'))return adminPersonalAPI(request,env,{session,body,current,run,json,assert});
  if(path==='/api/personal/jornadas')return personalJornadasAPI(request,env,{session,account,cleanUser,body,current,run,json,assert});
@@ -193,7 +197,7 @@ async function api(request,env){
  throw new Fault(404,'Ruta no encontrada.');
 }
 export default {async fetch(request,env,ctx){try{
- const url=new URL(request.url);if(['/api/public/draft','/api/public/draft-2026'].includes(url.pathname))return draftPublicResponse(request,env);if(url.pathname==='/draft-2026'||url.pathname.startsWith('/draft-2026/')){url.pathname=url.pathname.replace('/draft-2026','/draft');if(url.pathname==='/draft')url.pathname+='/';return Response.redirect(url,308);}if(url.pathname==='/draft')return Response.redirect(new URL('/draft/',url),308);if(url.pathname.startsWith('/draft/'))return env.ASSETS.fetch(request);if(url.pathname.startsWith('/api/')){const response=await api(request,env);if(response.ok&&request.method!=='GET'&&/^\/api\/(?:admin\/personal|pd44|seguimiento|vacaciones|contratacion|postulaciones|pases\/registros|notificaciones\/prueba|contacto\/verificar)/.test(url.pathname)&&ctx.waitUntil)ctx.waitUntil(dispatch(env,{limit:1,source:'pages'}).catch(()=>console.error('SICIP notification dispatch deferred')));return response;}
+ const url=new URL(request.url);if(url.pathname==='/draft-bcs')return Response.redirect(new URL('/draft-bcs/',url),308);if(url.pathname==='/draft-bcs/'||url.pathname==='/draft-bcs/index.html'){try{await accesoDraft(request,env,{session,account,cleanUser,assert});}catch(e){if(e.status===401)return Response.redirect(new URL('/login',url),303);throw e;}return env.ASSETS.fetch(request);}if(['/api/public/draft','/api/public/draft-2026'].includes(url.pathname))return draftPublicResponse(request,env);if(url.pathname==='/draft-2026'||url.pathname.startsWith('/draft-2026/')){url.pathname=url.pathname.replace('/draft-2026','/draft');if(url.pathname==='/draft')url.pathname+='/';return Response.redirect(url,308);}if(url.pathname==='/draft')return Response.redirect(new URL('/draft/',url),308);if(url.pathname.startsWith('/draft/'))return env.ASSETS.fetch(request);if(url.pathname.startsWith('/api/')){const response=await api(request,env);if(response.ok&&request.method!=='GET'&&/^\/api\/(?:admin\/personal|pd44|seguimiento|vacaciones|contratacion|postulaciones|pases\/registros|notificaciones\/prueba|contacto\/verificar)/.test(url.pathname)&&ctx.waitUntil)ctx.waitUntil(dispatch(env,{limit:1,source:'pages'}).catch(()=>console.error('SICIP notification dispatch deferred')));return response;}
  if(/^\/convocatorias\/[A-Za-z0-9._-]{1,80}\.pdf$/.test(url.pathname)){await session(request,env);return env.ASSETS.fetch(request);}
  if(/^\/data-(?:usuarios(?:-full)?|trabajadores|jefesServicio|plazas(?:-full)?(?:-\d{7})?|vacantes|ft-(?:trabajadores|nomina-\d{7}|antiguedad|clasificacion))\.json$/.test(url.pathname))return json({error:'Consulta estos datos mediante la base central y una sesión válida.'},401);
  if (/^\/(pases|fuerza-trabajo|examenes)\/(?:[^.]*|[^/]+\.html)$/.test(url.pathname)) {try{await session(request,env);}catch(e){if(e.status===401)return Response.redirect(new URL('/login',url),303);throw e;}}
