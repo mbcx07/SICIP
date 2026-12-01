@@ -172,7 +172,7 @@ El Historial omite PR/EPR (presencia) y 32/33 (estímulos) en consulta y exporta
 
 ## Portal público Draft 2026 (5.77)
 
-`/draft-2026/` abre sin matrícula y se enlaza desde Inicio. Consulta exclusivamente `GET /api/public/draft-2026`; las rutas de padrón y trámites mantienen su autenticación. No requiere migración ni importación de datos de SICIP. La fuente de promoción permanece en el Firebase del proyecto Draft.
+`/draft/` abre sin matrícula y se enlaza desde Inicio. Consulta exclusivamente `GET /api/public/draft`; las rutas de padrón y trámites mantienen su autenticación. No requiere migración ni importación de datos de SICIP. La fuente de promoción permanece en el Firebase del proyecto Draft.
 
 Instalar también las dependencias de la entrada React pública con `npm ci --prefix central/draft` desde la raíz del repositorio. El build general compila su JS y CSS sin depender de CDN. Detalles de la proyección de datos y limitaciones de la administración original: [draft/README.md](draft/README.md).
 

@@ -129,7 +129,7 @@ subprocess.run(['python3',str(ROOT/'scripts/brand_patch.py'),str(a.out)],check=T
 shutil.copy2(ROOT/'public/inputs-ux.js',a.out/'sicip-ux-fixes.js')
 
 # Public Draft portal: isolated entrypoint, no SICIP session or private roster.
-draft=a.out/'draft-2026';draft.mkdir(exist_ok=True)
+draft=a.out/'draft';draft.mkdir(exist_ok=True)
 shutil.copy2(ROOT/'draft/index.html',draft/'index.html')
 subprocess.run([str(ROOT/'node_modules/.bin/esbuild'),str(ROOT/'draft/index.tsx'),'--bundle','--minify','--format=esm','--platform=browser','--target=es2022','--outfile='+str(draft/'draft.js')],check=True)
 subprocess.run([str(ROOT/'node_modules/.bin/tailwindcss'),'-c',str(ROOT/'draft/tailwind.config.cjs'),'-i',str(ROOT/'draft/styles.css'),'-o',str(draft/'draft.css'),'--minify'],check=True)

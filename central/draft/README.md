@@ -1,10 +1,10 @@
 # Draft público conectado a SICIP (5.78)
 
-Adaptación de `mbcx07/draftbcs`, revisión `f12bea4`. Entrada pública independiente `/draft-2026/`, sin matrícula. Enlace desde Inicio. No carga el bootstrap, padrón ni sesión autenticada de SICIP.
+Adaptación de `mbcx07/draftbcs`, revisión `f12bea4`. Entrada pública independiente `/draft/`, sin matrícula. Enlace desde Inicio. No carga el bootstrap, padrón ni sesión autenticada de SICIP.
 
 ## Fuentes y prioridad
 
-- `GET /api/public/draft-2026` consulta el corte **activo y validado** de D1 en cada petición. Médico Familiar / Médico No Familiar, sin ocupante; las restringidas y las asignadas manualmente en el Draft no se publican. No se importan ni duplican plazas para esta página.
+- `GET /api/public/draft` consulta el corte **activo y validado** de D1 en cada petición. Médico Familiar / Médico No Familiar, sin ocupante; las restringidas y las asignadas manualmente en el Draft no se publican. No se importan ni duplican plazas para esta página.
 - Clave única: número de plaza normalizado. La base de plazas determina ocupación, categoría, turno y adscripción. Los catálogos del mismo corte resuelven la unidad y localidad. La fuente de promoción original conserva especialidades identificadas, contactos, prestaciones, información salarial y multimedia.
 - MO 00 sin titular: definitiva; las que conservan titular y no tienen MO definitiva se identifican como no definitivas. Códigos sin interpretación o inconsistencias quedan por validar. La aclaración del administrador para la plaza 1392 se guarda como ajuste puntual; no redefine MO 62 para otras plazas ni altera la nómina.
 - Administración → **Plazas médicas · Draft** permite editar la promoción y ocultar/restablecer valores. Ajustes en `draft_plaza_ajustes`, clave plaza; auditoría inmutable en `draft_plaza_eventos`, con actor, motivo y clave de reintento. Control de versión y de la revisión de origen. Al cambiar una fuente, el campo anterior se ignora y se señala para revisar; los ajustes de otros campos se conservan. No se puede anunciar como definitiva una plaza que conserva titular.

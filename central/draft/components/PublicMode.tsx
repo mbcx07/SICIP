@@ -47,12 +47,12 @@ const PublicMode: React.FC<{
   if (view === 'LANDING') {
     return (
       <div className="h-[calc(100dvh-64px)] overflow-y-auto snap-y snap-proximity bg-black relative no-scrollbar">
-        <section className="min-h-[calc(100dvh-64px)] snap-start overflow-y-auto"><TitleSlide active={true} year={appSettings.draftYear} /></section>
+        <section className="min-h-[calc(100dvh-64px)] snap-start overflow-y-auto"><TitleSlide active={true} /></section>
 
         <section className="min-h-[calc(100dvh-64px)] snap-start bg-slate-900 flex flex-col items-center justify-center p-4 md:p-8 overflow-y-auto">
            <div className="max-w-6xl w-full flex flex-col items-center gap-10 py-10">
               <div className="text-center animate-in fade-in slide-in-from-top-4 duration-1000">
-                <h2 className="text-3xl md:text-5xl font-black text-white mb-2 uppercase tracking-tight">Experiencia <span className="text-imss-gold">BCS {appSettings.draftYear}</span></h2>
+                <h2 className="text-3xl md:text-5xl font-black text-white mb-2 uppercase tracking-tight">Experiencia <span className="text-imss-gold">BCS</span></h2>
                 <p className="text-slate-400 text-sm md:text-lg">Excelencia profesional y calidad de vida incomparable.</p>
               </div>
 
@@ -111,7 +111,7 @@ const PublicMode: React.FC<{
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-12">
         <div>
           <button onClick={() => setView('LANDING')} className="text-imss-green font-black text-xs mb-2 hover:underline uppercase tracking-widest flex items-center gap-2">← Volver al inicio</button>
-          <h1 className="text-3xl md:text-4xl font-black text-slate-900 uppercase tracking-tight">Plazas Disponibles</h1><p className="text-sm text-slate-500 mt-3">Todas las plazas · Quincena {roster?.quincena||"vigente"} · {filtered.length} resultados</p>
+          <h1 className="text-3xl md:text-4xl font-black text-slate-900 uppercase tracking-tight">Plazas Disponibles</h1><p className="text-sm text-slate-500 mt-3">Todas las plazas · Quincena {roster?.quincena?.slice(-2).replace(/^0/,'')||"vigente"} · {filtered.length} resultados</p>
         </div>
         <div className="flex gap-4 w-full md:w-auto">
           <div className="relative flex-1 md:w-80">

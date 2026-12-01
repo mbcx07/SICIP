@@ -10,8 +10,8 @@ async def main():
   for width in [1280,390]:
    c=await b.new_context(viewport={'width':width,'height':900},user_agent='Mozilla/5.0');p=await c.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
    if HOST.startswith('http://127.'):
-    await c.route('**/api/public/draft-2026',lambda r:r.fulfill(status=200,content_type='application/json',body=(OUT/'public-api.json').read_text()))
-   await p.goto(HOST+'/draft-2026/',wait_until='domcontentloaded');await p.get_by_role('heading',name='IMSS Baja California Sur').wait_for(timeout=30000)
+    await c.route('**/api/public/draft*',lambda r:r.fulfill(status=200,content_type='application/json',body=(OUT/'public-api.json').read_text()))
+   await p.goto(HOST+'/draft/',wait_until='domcontentloaded');await p.get_by_role('heading',name='IMSS Baja California Sur').wait_for(timeout=30000)
    assert '/login' not in p.url
    assert await p.locator('input[type=password]').count()==0
    assert await p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1')
@@ -29,5 +29,5 @@ async def main():
    attempt+=1
    if attempt==1:await route.fulfill(status=503,content_type='application/json',body=json.dumps({'error':'Fuente no disponible temporalmente.'}))
    else:await route.fulfill(status=200,content_type='application/json',body=(OUT/'public-api.json').read_text())
-  await c.route('**/api/public/draft-2026',reply);await p.goto(HOST+'/draft-2026/',wait_until='domcontentloaded');await p.get_by_role('alert').wait_for();await p.get_by_role('button',name='Volver a intentar').click();await p.get_by_role('heading',name='IMSS Baja California Sur').wait_for();assert attempt==2;await c.close();await b.close()
+  await c.route('**/api/public/draft*',reply);await p.goto(HOST+'/draft/',wait_until='domcontentloaded');await p.get_by_role('alert').wait_for();await p.get_by_role('button',name='Volver a intentar').click();await p.get_by_role('heading',name='IMSS Baja California Sur').wait_for();assert attempt==2;await c.close();await b.close()
 asyncio.run(main())

@@ -13,7 +13,7 @@ interface SlideProps {
 }
 
 // --- 1. TITLE SLIDE ---
-export const TitleSlide: React.FC<SlideProps> = ({ active, year = '2026' }) => (
+export const TitleSlide: React.FC<SlideProps> = ({ active }) => (
   <div className={`w-full min-h-[calc(100dvh-64px)] relative overflow-hidden transition-opacity duration-700 ${active ? 'opacity-100' : 'opacity-0 absolute inset-0'}`}>
     <div className="absolute inset-0">
       <img
