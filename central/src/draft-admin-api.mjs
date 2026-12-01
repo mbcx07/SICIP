@@ -1,0 +1,21 @@
+import {jubilablesDraft} from './draft-jubilables.mjs';
+import {datosDraft,revisionDraft} from './draft-data.mjs';
+import {DRAFT_FIELDS,plazaKey} from './draft-plazas.mjs';
+const digest=async raw=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw)))].map(x=>x.toString(16).padStart(2,'0')).join('');
+export async function draftAdminAPI(request,env,{session,body,run,json,assert}){
+ const user=await session(request,env,true),method=request.method;assert(['GET','POST'].includes(method),405,'Método no permitido.');
+ if(method==='GET'){const d=await datosDraft(env),retirement=await jubilablesDraft(env,d.cut,d.rows);return json({quincena:d.cut.quincena,retirement,rows:await Promise.all(d.rows.filter(r=>!r.ocupada||r.editado).map(async r=>({...r,revision:await revisionDraft(d.cut,r)})))});}
+ const d=await body(request,9000),id=plazaKey(d.plaza);assert(id&&Number.isInteger(d.version)&&d.version>=0&&/^[a-f0-9-]{36}$/.test(d.request_id||'')&&/^[a-f0-9]{64}$/.test(d.revision||''),400,'Revisa la plaza y la versión.');
+ const values=d.values;assert(values&&typeof values==='object'&&!Array.isArray(values)&&Object.keys(values).every(k=>DRAFT_FIELDS.includes(k)),400,'Campos de promoción inválidos.');
+ for(const key of DRAFT_FIELDS){if(['hidden','isIndefinite'].includes(key))assert(typeof values[key]==='boolean',400,'Revisa las opciones de publicación.');else assert(typeof values[key]==='string'&&values[key].length<=500,400,'Revisa los datos de promoción.');}
+ for(const k of ['specialty','location','medicalUnit','shift'])assert(values[k].trim(),400,'Completa especialidad, localidad, adscripción y turno.');
+ assert(['Definitiva','No Definitiva','Por validar'].includes(values.contractType),400,'Selecciona el tipo de vacante.');assert(!values.endDate||Number.isFinite(Date.parse(values.endDate+'T12:00:00Z'))&&/^\d{4}-\d{2}-\d{2}$/.test(values.endDate)&&new Date(values.endDate+'T12:00:00Z').toISOString().slice(0,10)===values.endDate,400,'Fecha de término inválida.');
+ assert(typeof d.motivo==='string'&&d.motivo.trim().length>=5&&d.motivo.length<=500,400,'Indica el motivo de la modificación.');
+ const normalized=Object.fromEntries(DRAFT_FIELDS.map(k=>[k,typeof values[k]==='string'?values[k].trim():values[k]])),fingerprint=await digest(JSON.stringify({plaza:id,version:d.version,revision:d.revision,values:normalized,motivo:d.motivo.trim()}));
+ const prev=await run(env,'SELECT actor,huella,resultado FROM draft_plaza_eventos WHERE id=?',d.request_id).first();if(prev){assert(prev.actor===user.matricula&&prev.huella===fingerprint,409,'Esta operación ya corresponde a otros datos.');return json(JSON.parse(prev.resultado));}
+ const context=await datosDraft(env),row=context.rows.find(r=>r.plaza===id);assert(row,404,'La plaza no es médica o ya no existe en el corte vigente.');assert(row.elegible||normalized.hidden,409,'La plaza está ocupada, restringida o asignada en el Draft; no puede publicarse.');assert(await revisionDraft(context.cut,row)===d.revision&&row.version===d.version,409,'La plaza o la quincena cambió. Actualiza antes de guardar.');
+ assert(!(normalized.contractType==='Definitiva'&&row.tiene_titular),400,'Una plaza que conserva titular no se puede publicar como definitiva.');
+ const fields=Object.fromEntries(DRAFT_FIELDS.filter(k=>normalized[k]!==row.base[k]).map(k=>[k,normalized[k]])),payload=JSON.stringify({fields,anchors:row.anchors,corte:context.cut.id,quincena:context.cut.quincena,motivo:d.motivo.trim()}),date=new Date().toISOString(),result={ok:true,plaza:id,version:d.version+1};
+ const old=await run(env,'SELECT json FROM draft_plaza_ajustes WHERE plaza=?',id).first();
+ const out=await env.DB.batch([run(env,'INSERT INTO draft_plaza_ajustes(plaza,version,actor,fecha,json) VALUES(?,1,?,?,?) ON CONFLICT(plaza) DO UPDATE SET version=draft_plaza_ajustes.version+1,actor=excluded.actor,fecha=excluded.fecha,json=excluded.json WHERE draft_plaza_ajustes.version=?',id,user.matricula,date,payload,d.version),run(env,'INSERT INTO draft_plaza_eventos(id,plaza,actor,fecha,huella,antes,despues,resultado) SELECT ?,?,?,?,?,?,?,? WHERE changes()=1',d.request_id,id,user.matricula,date,fingerprint,old?.json||null,payload,JSON.stringify(result))]);assert(out[0].meta.changes===1,409,'Alguien modificó la plaza. Actualiza antes de guardar.');return json(result);
+}

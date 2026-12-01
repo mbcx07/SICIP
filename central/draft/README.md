@@ -1,13 +1,27 @@
-# Draft 2026 público
+# Draft público conectado a SICIP (5.78)
 
-Adaptación del catálogo de `mbcx07/draftbcs`, revisión `f12bea4`, dentro de SICIP.
+Adaptación de `mbcx07/draftbcs`, revisión `f12bea4`. Entrada pública independiente `/draft-2026/`, sin matrícula. Enlace desde Inicio. No carga el bootstrap, padrón ni sesión autenticada de SICIP.
 
-- Entrada independiente: `/draft-2026/`. No carga el bootstrap autenticado, padrón, perfiles ni service worker de SICIP.
-- Consulta: `GET /api/public/draft-2026`, sin matrícula. El Worker lee la fuente existente `draft2026-af96b/app_data/current_state` en Firebase y proyecta sólo campos de promoción. No devuelve el documento original, aspirantes, asignaciones, matrículas ni identidades de jubilables; éstos se reducen a especialidad para contar.
-- La consulta se actualiza al abrir y cada minuto mientras la página está visible. Las fallas se muestran con opción de reintentar; no se sustituyen por plazas iniciales inventadas.
-- Sólo se anuncian posiciones `AVAILABLE`. Se conservan sedes, contactos institucionales, material multimedia, prestaciones e información salarial de la fuente.
-- La integración no escribe en Firebase ni D1. Los modos Gestión y Reportes del proyecto original no se distribuyen en el portal público. Su administración original continúa en el proyecto de origen.
+## Fuentes y prioridad
 
-Para construir desde un checkout limpio: `npm ci --prefix central` y `npm ci --prefix central/draft`; después utilizar el build general documentado en `central/README.md`. El build genera JS y CSS locales, sin CDN de React/Tailwind/Firebase. `npm run check --prefix central/draft` valida TypeScript; `node --test central/tests/draft-publico.test.mjs` prueba la frontera pública y las rutas protegidas.
+- `GET /api/public/draft-2026` consulta el corte **activo y validado** de D1 en cada petición. Médico Familiar / Médico No Familiar, sin ocupante; las restringidas y las asignadas manualmente en el Draft no se publican. No se importan ni duplican plazas para esta página.
+- Clave única: número de plaza normalizado. La base de plazas determina ocupación, categoría, turno y adscripción. Los catálogos del mismo corte resuelven la unidad y localidad. La fuente de promoción original conserva especialidades identificadas, contactos, prestaciones, información salarial y multimedia.
+- MO 00 sin titular: definitiva; las que conservan titular y no tienen MO definitiva se identifican como no definitivas. Códigos sin interpretación o inconsistencias quedan por validar. La aclaración del administrador para la plaza 1392 se guarda como ajuste puntual; no redefine MO 62 para otras plazas ni altera la nómina.
+- Administración → **Plazas médicas · Draft** permite editar la promoción y ocultar/restablecer valores. Ajustes en `draft_plaza_ajustes`, clave plaza; auditoría inmutable en `draft_plaza_eventos`, con actor, motivo y clave de reintento. Control de versión y de la revisión de origen. Al cambiar una fuente, el campo anterior se ignora y se señala para revisar; los ajustes de otros campos se conservan. No se puede anunciar como definitiva una plaza que conserva titular.
+- Las actualizaciones quincenales entran al activar el nuevo corte, sin repetir esta carga. La página vuelve a consultar cada minuto mientras está visible. Las ediciones de especialidades en el programa original se cruzan por plaza; los ajustes explícitos de SICIP prevalecen mientras su fuente no cambie. Los datos oficiales de plazas prevalecen sobre los valores iniciales de promoción.
 
-La fuente original contiene controles de acceso implementados en el cliente y un documento compartido accesible sin autenticación. La proyección evita replicar esa exposición en la API de SICIP; no cambia las reglas del proyecto Firebase ajeno. Migrar la gestión y cerrar esa lectura requiere coordinar la aplicación original y sus reglas, para no interrumpirla.
+## Jubilables
+
+Proyección con la antigüedad reconocida del mismo corte. RJP previo al convenio 2005: mujeres 27 años / hombres 28, artículo 20, CCT 2025–2027 p. 422. Horizonte próximo: hasta 3 años convencionales (360 días por año, como el desglose de la fuente). Quien ya alcanza el mínimo no se vuelve a contar en próximos tres años. Ingresos posteriores al 15/10/2005: no aplicar 27/28; confirmar régimen y edad. Convenio adicional, cláusulas 3/5, p. 547: 60 años y 35 años de servicio, bonificación de un año a mujeres; nueva generación/AFORE diferenciada en cláusula 157, p. 79. No equivale a concesión del derecho ni convierte plazas ocupadas en vacantes.
+
+Datos faltantes o sexo/CURP contradictorios quedan pendientes. Matrícula única en totales estatales; una persona puede pertenecer a más de una unidad. Sólo agregados en la página pública; nombres y matrículas únicamente en la consulta interna autenticada de Administración. No se infieren especialidades individuales a partir de un servicio genérico.
+
+## Suplentes
+
+`LISTADO 08 MNF.pdf`, corte al 30/11/2026: importación versionada por SHA-256, 110 registros únicos, 71 tipo 08 activos y 39 tipo 02 excluidos del contador. Verificado con extracción de texto y geometría independientes. Fuente y registros en `draft_suplentes_fuentes`/`draft_suplentes_registros`; una referencia activa en `settings`. No se borra el histórico al cargar otro listado. Conteos DISTINCT por zona/especialidad, sin matrículas ni nombres en la respuesta pública. Para Medicina Familiar se indica que este listado corresponde sólo a Médico No Familiar.
+
+## Construcción y protección
+
+`npm ci --prefix central` y `npm ci --prefix central/draft`, después el build general (`central/README.md`). JS y CSS locales; sin CDN de React/Tailwind/Firebase. Migración exclusivamente aditiva: `draft/schema.sql`; no importar snapshots ni modificar cuentas, roles o documentos al desplegar.
+
+La API nunca devuelve el documento de promoción original, aspirantes, asignaciones ni identidades de jubilables/suplentes. Los modos Gestión y Reportes originales no se distribuyen. La proyección no corrige las reglas de acceso del Firebase original: antes de migrar su gestión hay que coordinar y proteger ese proyecto, que actualmente depende de controles en el cliente.

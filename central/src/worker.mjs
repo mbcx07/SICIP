@@ -1,3 +1,4 @@
+import {draftAdminAPI} from './draft-admin-api.mjs';
 import {draftPublicResponse} from './draft-publico.mjs';
 import {disposicionesAPI} from './disposiciones-api.mjs';
 import {cuadrosRequisitosAPI} from './cuadros-requisitos-api.mjs';
@@ -87,6 +88,7 @@ async function api(request,env){
  if(path.startsWith('/api/disposiciones/'))return disposicionesAPI(request,env,{session,account,cleanUser,body,current,run,json,assert});
  if(path.startsWith('/api/herramientas/'))return herramientasAPI(request,env,{session,account,cleanUser,body,current,run,json,assert});
  if(path==='/api/pd44'||path.startsWith('/api/pd44/'))return pd44API(request,env,{session,account,cleanUser,body,current,run,json,assert});
+ if(path==='/api/admin/draft-plazas')return draftAdminAPI(request,env,{session,body,run,json,assert});
  if(path.startsWith('/api/admin/personal/'))return adminPersonalAPI(request,env,{session,body,current,run,json,assert});
  if(path==='/api/personal/jornadas')return personalJornadasAPI(request,env,{session,account,cleanUser,body,current,run,json,assert});
  if(path.startsWith('/api/vacaciones'))return vacacionesAPI(request,env,{session,account,cleanUser,body,current,run,json,assert});
@@ -191,7 +193,7 @@ async function api(request,env){
  throw new Fault(404,'Ruta no encontrada.');
 }
 export default {async fetch(request,env,ctx){try{
- const url=new URL(request.url);if(url.pathname==='/api/public/draft-2026')return draftPublicResponse(request);if(url.pathname==='/draft-2026')return Response.redirect(new URL('/draft-2026/',url),308);if(url.pathname.startsWith('/draft-2026/'))return env.ASSETS.fetch(request);if(url.pathname.startsWith('/api/')){const response=await api(request,env);if(response.ok&&request.method!=='GET'&&/^\/api\/(?:admin\/personal|pd44|seguimiento|vacaciones|contratacion|postulaciones|pases\/registros|notificaciones\/prueba|contacto\/verificar)/.test(url.pathname)&&ctx.waitUntil)ctx.waitUntil(dispatch(env,{limit:1,source:'pages'}).catch(()=>console.error('SICIP notification dispatch deferred')));return response;}
+ const url=new URL(request.url);if(url.pathname==='/api/public/draft-2026')return draftPublicResponse(request,env);if(url.pathname==='/draft-2026')return Response.redirect(new URL('/draft-2026/',url),308);if(url.pathname.startsWith('/draft-2026/'))return env.ASSETS.fetch(request);if(url.pathname.startsWith('/api/')){const response=await api(request,env);if(response.ok&&request.method!=='GET'&&/^\/api\/(?:admin\/personal|pd44|seguimiento|vacaciones|contratacion|postulaciones|pases\/registros|notificaciones\/prueba|contacto\/verificar)/.test(url.pathname)&&ctx.waitUntil)ctx.waitUntil(dispatch(env,{limit:1,source:'pages'}).catch(()=>console.error('SICIP notification dispatch deferred')));return response;}
  if(/^\/convocatorias\/[A-Za-z0-9._-]{1,80}\.pdf$/.test(url.pathname)){await session(request,env);return env.ASSETS.fetch(request);}
  if(/^\/data-(?:usuarios(?:-full)?|trabajadores|jefesServicio|plazas(?:-full)?(?:-\d{7})?|vacantes|ft-(?:trabajadores|nomina-\d{7}|antiguedad|clasificacion))\.json$/.test(url.pathname))return json({error:'Consulta estos datos mediante la base central y una sesión válida.'},401);
  if (/^\/(pases|fuerza-trabajo|examenes)\/(?:[^.]*|[^/]+\.html)$/.test(url.pathname)) {try{await session(request,env);}catch(e){if(e.status===401)return Response.redirect(new URL('/login',url),303);throw e;}}

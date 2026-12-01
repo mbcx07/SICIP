@@ -72,7 +72,13 @@ export interface Position {
   location: string;
   medicalUnit: string;
   shift: string;
-  contractType: "Definitiva" | "No Definitiva";
+  contractType: "Definitiva" | "No Definitiva" | "Por validar";
+  category?: string;
+  service?: string;
+  departmentCode?: string;
+  department?: string;
+  adscription?: string;
+  promotionUnit?: string;
   contractReason?: string;
   endDate?: string;
   isIndefinite?: boolean;

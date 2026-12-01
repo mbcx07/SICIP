@@ -1,7 +1,11 @@
+import {jubilablesDraft} from './draft-jubilables.mjs';
+import {suplentesDraft} from './draft-suplentes.mjs';
+import {datosDraft} from './draft-data.mjs';
+export {decodeDraft} from './draft-data.mjs';
+import {plazasPublicas} from './draft-plazas.mjs';
 // Only the promotion projection crosses this boundary. Never return the shared
 // source document, assignments, prospects, substitutes or individual retirees.
-const SOURCE='https://firestore.googleapis.com/v1/projects/draft2026-af96b/databases/(default)/documents/app_data/current_state';
-export function decodeDraft(v){if(v?.mapValue)return Object.fromEntries(Object.entries(v.mapValue.fields||{}).map(([k,x])=>[k,decodeDraft(x)]));if(v?.arrayValue)return (v.arrayValue.values||[]).map(decodeDraft);for(const k of ['stringValue','integerValue','doubleValue','booleanValue','timestampValue'])if(k in (v||{}))return k==='integerValue'?Number(v[k]):v[k];return null;}
+
 const text=v=>typeof v==='string'?v.slice(0,4000):'',arr=v=>Array.isArray(v)?v:[];
 const project=(v,keys)=>Object.fromEntries(keys.map(k=>[k,text(v?.[k])]));
 const link=v=>{try{const u=new URL(text(v));return u.protocol==='https:'?u.href:'';}catch{return '';}};
@@ -23,13 +27,14 @@ export function publicDraft(data,updated=null){
   zoneSubstitutes:arr(data.zoneSubstitutes).map(z=>({specialty:text(z?.specialty),zone:text(z?.zone),count:Math.max(0,number(z?.count))}))
  };
 }
-export async function draftPublicResponse(request,fetcher=fetch){
+export async function draftPublicResponse(request,env,fetcher=fetch){
  const headers={'Content-Type':'application/json; charset=utf-8','X-Content-Type-Options':'nosniff','Cache-Control':'no-store'};
  if(request.method!=='GET')return new Response(JSON.stringify({error:'Sólo consulta pública.'}),{status:405,headers:{...headers,Allow:'GET'}});
  try{
-  const r=await fetcher(SOURCE,{signal:AbortSignal.timeout(12000),headers:{Accept:'application/json'}});
-  if(!r.ok)throw Error('Fuente no disponible');const document=await r.json();
-  const data=decodeDraft({mapValue:{fields:document.fields}});
-  return new Response(JSON.stringify(publicDraft(data,document.updateTime||null)),{headers});
+  const {cut,source,rows}=await datosDraft(env,fetcher);
+  const [retirement,substitutes]=await Promise.all([jubilablesDraft(env,cut,rows),suplentesDraft(env)]);
+  const result=publicDraft(source.data,source.updated);result.retirement=retirement.publico;result.substituteSummary=substitutes;result.jubilables=[];result.zoneSubstitutes=substitutes.counts;
+  result.positions=plazasPublicas(rows);result.roster={quincena:cut.quincena,updated:cut.created_at};
+  return new Response(JSON.stringify(result),{headers});
  }catch{return new Response(JSON.stringify({error:'No se pudieron consultar las plazas vigentes. Intenta de nuevo en unos momentos.'}),{status:503,headers});}
 }

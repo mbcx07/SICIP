@@ -1,3 +1,4 @@
+import {StaffOutlook,VacancyOutlook} from './StaffOutlook';
 
 import React, { useState } from 'react';
 import { Search, MapPin, Building2, ExternalLink, X, ArrowRight, Play, ChevronRight, ChevronLeft, Activity, Mail, Phone, HeartPulse, Stethoscope, LayoutGrid, Home } from 'lucide-react';
@@ -29,18 +30,19 @@ const getEmbedUrl = (url: string) => {
 const PublicMode: React.FC<{
   positions: Position[], locations: LocationInfo[], units: MedicalUnit[], videoUrls: string[],
   jubilables: JubilableRecord[], zoneSubstitutes: ZoneSubstituteCount[], salaryConfig: SalaryConfig,
-  appSettings: AppSettings, contacts: RecruitmentContact[]
-}> = ({ positions, locations, units, videoUrls, jubilables, zoneSubstitutes, salaryConfig, appSettings, contacts }) => {
+  appSettings: AppSettings, contacts: RecruitmentContact[], roster?: {quincena:string}, retirement?: any, substituteSummary?: any
+}> = ({ positions, locations, units, videoUrls, jubilables, zoneSubstitutes, salaryConfig, appSettings, contacts, roster, retirement, substituteSummary }) => {
   const [view, setView] = useState<'LANDING' | 'CATALOG'>('LANDING');
   const [selectedPos, setSelectedPos] = useState<Position | null>(null);
   const [filter, setFilter] = useState('');
+  const [category,setCategory]=useState(''),[kind,setKind]=useState(''),[unit,setUnit]=useState('');
   const [currentVideoIdx, setCurrentVideoIdx] = useState(0);
 
   const activeVideos = videoUrls.filter(url => url && url.trim() !== '');
   const nextVideo = () => setCurrentVideoIdx(prev => (prev + 1) % activeVideos.length);
   const prevVideo = () => setCurrentVideoIdx(prev => (prev - 1 + activeVideos.length) % activeVideos.length);
 
-  const selectedUnit = selectedPos ? units.find(u => u.name === selectedPos.medicalUnit) : null;
+  const selectedUnit = selectedPos ? units.find(u => u.name === selectedPos.medicalUnit || u.name === selectedPos.promotionUnit) : null;
 
   if (view === 'LANDING') {
     return (
@@ -87,6 +89,7 @@ const PublicMode: React.FC<{
         <section className="min-h-[calc(100dvh-64px)] snap-start overflow-y-auto"><SalarySlide active={true} salaryConfig={salaryConfig} /></section>
         <section className="min-h-[calc(100dvh-64px)] snap-start overflow-y-auto"><BenefitsSlide active={true} /></section>
         <section className="min-h-[calc(100dvh-64px)] snap-start overflow-y-auto"><LocationsSlide active={true} locations={locations} /></section>
+        <section className="snap-start bg-slate-50"><StaffOutlook retirement={retirement} substitutes={substituteSummary}/></section>
         <section className="min-h-[calc(100dvh-64px)] snap-start overflow-y-auto"><ContactSlide active={true} contacts={contacts} /></section>
 
         <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 w-full max-w-xs px-4">
@@ -101,33 +104,39 @@ const PublicMode: React.FC<{
     );
   }
 
-  const filtered = positions.filter(p => p.status === 'AVAILABLE').filter(p => p.specialty.toLowerCase().includes(filter.toLowerCase()) || p.location.toLowerCase().includes(filter.toLowerCase()) || p.medicalUnit.toLowerCase().includes(filter.toLowerCase()));
+  const filtered = positions.filter(p => p.status === 'AVAILABLE' && (!category||p.category===category)&&(!kind||p.contractType===kind)&&(!unit||p.medicalUnit===unit)).filter(p=>[p.id,p.specialty,p.category,p.location,p.medicalUnit,p.service].join(' ').toLocaleLowerCase().includes(filter.toLocaleLowerCase()));
 
   return (
     <div className="max-w-7xl mx-auto px-4 md:px-6 py-8 animate-in fade-in duration-700">
       <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 mb-12">
         <div>
           <button onClick={() => setView('LANDING')} className="text-imss-green font-black text-xs mb-2 hover:underline uppercase tracking-widest flex items-center gap-2">← Volver al inicio</button>
-          <h1 className="text-3xl md:text-4xl font-black text-slate-900 uppercase tracking-tight">Plazas Disponibles</h1>
+          <h1 className="text-3xl md:text-4xl font-black text-slate-900 uppercase tracking-tight">Plazas Disponibles</h1><p className="text-sm text-slate-500 mt-3">Todas las plazas · Quincena {roster?.quincena||"vigente"} · {filtered.length} resultados</p>
         </div>
         <div className="flex gap-4 w-full md:w-auto">
           <div className="relative flex-1 md:w-80">
             <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={20} />
-            <input aria-label="Buscar especialidad o localidad" type="text" placeholder="Filtrar..." className="w-full bg-white border border-slate-200 rounded-2xl pl-12 pr-4 py-4 font-bold uppercase text-xs focus:ring-2 focus:ring-imss-green outline-none shadow-sm transition-all" onChange={(e) => setFilter(e.target.value)} />
+            <input aria-label="Buscar especialidad o localidad" type="text" placeholder="Plaza, especialidad, unidad…" className="w-full bg-white border border-slate-200 rounded-2xl pl-12 pr-4 py-4 font-bold uppercase text-xs focus:ring-2 focus:ring-imss-green outline-none shadow-sm transition-all" onChange={(e) => setFilter(e.target.value)} />
           </div>
         </div>
       </div>
 
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+        <label className="text-sm font-semibold">Categoría<select aria-label="Categoría" className="block w-full mt-2 p-3 rounded-xl border bg-white" value={category} onChange={e=>setCategory(e.target.value)}><option value="">Todas las categorías</option>{[...new Set(positions.map(p=>p.category).filter(Boolean))].map(c=><option key={c}>{c}</option>)}</select></label>
+        <label className="text-sm font-semibold">Tipo de vacante<select aria-label="Tipo de vacante" className="block w-full mt-2 p-3 rounded-xl border bg-white" value={kind} onChange={e=>setKind(e.target.value)}><option value="">Todos los tipos</option>{[...new Set(positions.map(p=>p.contractType))].map(c=><option key={c}>{c}</option>)}</select></label>
+        <label className="text-sm font-semibold">Adscripción<select aria-label="Adscripción" className="block w-full mt-2 p-3 rounded-xl border bg-white" value={unit} onChange={e=>setUnit(e.target.value)}><option value="">Todas las unidades</option>{[...new Set(positions.map(p=>p.medicalUnit))].sort().map(c=><option key={c}>{c}</option>)}</select></label>
+      </div>
+      <StaffOutlook retirement={retirement} substitutes={substituteSummary}/>
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
         {filtered.length===0 && <p role="status" className="text-center p-8 col-span-full">No se encontraron plazas disponibles con esta búsqueda.</p>}
         {filtered.map(p => (
             <div key={p.id} onClick={() => setSelectedPos(p)} className={`group bg-white rounded-[2rem] md:rounded-[2.5rem] p-6 md:p-8 border border-slate-100 transition-all cursor-pointer shadow-sm hover:shadow-2xl hover:-translate-y-1 ${p.status === 'ASSIGNED' ? 'opacity-50 grayscale' : ''}`}>
               <div className="flex justify-between items-start mb-6">
                 <div className="p-4 rounded-2xl bg-imss-light text-imss-green shadow-inner group-hover:bg-imss-green group-hover:text-white transition-colors duration-500"><Building2 size={24} /></div>
-                <span className={`text-[10px] font-black px-4 py-1.5 rounded-full uppercase tracking-widest ${p.status === 'ASSIGNED' ? 'bg-slate-100 text-slate-400' : 'bg-green-50 text-green-700'}`}>{p.status === 'ASSIGNED' ? 'Ocupada' : p.contractType}</span>
+                <span className={`text-[10px] font-black px-4 py-1.5 rounded-full uppercase tracking-widest ${p.status === 'ASSIGNED' ? 'bg-slate-100 text-slate-400' : p.contractType==='Por validar'?'bg-amber-50 text-amber-800':'bg-green-50 text-green-700'}`}>{p.status === 'ASSIGNED' ? 'Ocupada' : p.contractType}</span>
               </div>
-              <h3 className="text-lg md:text-xl font-black text-slate-900 mb-2 uppercase group-hover:text-imss-green transition-colors leading-tight min-h-[3rem]">{p.specialty}</h3>
-              <p className="text-slate-400 font-bold mb-6 flex items-center gap-2 text-xs uppercase text-wrap break-words"><MapPin size={14} className="text-imss-gold shrink-0" /> {p.location} • {p.medicalUnit}</p>
+              <p className="text-xs text-imss-green font-bold mb-2">Plaza {p.id} · {p.category}</p><h3 className="text-lg md:text-xl font-black text-slate-900 mb-2 uppercase group-hover:text-imss-green transition-colors leading-tight min-h-[3rem]">{p.specialty}</h3>
+              <p className="text-slate-400 font-bold mb-6 flex items-center gap-2 text-xs uppercase text-wrap break-words"><MapPin size={14} className="text-imss-gold shrink-0" /> {p.location} • {p.medicalUnit}</p><p className="text-xs text-slate-500">{p.service}</p>
 
               <div className="flex justify-between items-center mt-6 pt-4 border-t border-slate-50">
                 <span className="text-[10px] font-black bg-slate-100 px-4 py-1.5 rounded-full text-slate-500 uppercase tracking-tighter">{p.shift}</span>
@@ -144,7 +153,7 @@ const PublicMode: React.FC<{
             <button aria-label="Cerrar detalles de plaza" onClick={() => setSelectedPos(null)} className="fixed sm:absolute top-4 right-4 p-4 bg-white/90 rounded-full shadow-xl z-[100] hover:scale-110 transition-all border border-slate-100"><X size={24} className="text-slate-900"/></button>
             <div className="p-6 md:p-16 pt-20 sm:pt-16">
               <div className="space-y-10">
-                 <div className="border-b pb-8">
+                 <div className="border-b pb-8"><p className="text-sm font-semibold mb-3">Plaza {selectedPos.id} · {selectedPos.category}</p>
                     <span className={`inline-block px-5 py-1.5 rounded-full text-[10px] font-black uppercase mb-4 ${selectedPos.status === 'ASSIGNED' ? 'bg-slate-100 text-slate-500' : 'bg-green-100 text-green-700'}`}>{selectedPos.status === 'ASSIGNED' ? 'PLAZA OCUPADA' : 'PLAZA DISPONIBLE'}</span>
                     <h2 className="text-3xl md:text-5xl font-black text-slate-900 uppercase leading-tight tracking-tight">{selectedPos.specialty}</h2>
                     <p className="mt-4 text-slate-400 font-black uppercase text-xs tracking-[0.2em] flex items-center gap-2 text-wrap break-words"><Building2 size={16} className="text-imss-green shrink-0"/> {selectedPos.medicalUnit} • {selectedPos.location}</p>
@@ -153,7 +162,7 @@ const PublicMode: React.FC<{
                  <div className="grid lg:grid-cols-3 gap-8 md:gap-12">
                     <div className="lg:col-span-2 space-y-10">
                        <section className="bg-slate-50 p-6 md:p-8 rounded-[2rem] border border-slate-100">
-                          <h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-imss-green mb-8 flex items-center gap-3"><Activity size={18} /> Equipamiento e Instalaciones</h4>
+                          <p className="text-sm text-slate-600 mb-6"><strong>Adscripción:</strong> {selectedPos.adscription} · {selectedPos.departmentCode}<br/><strong>Servicio:</strong> {selectedPos.service}<br/>{selectedPos.contractType==='Por validar'?'Tipo de vacante pendiente de confirmar con el área de reclutamiento.':''}</p><h4 className="text-[10px] font-black uppercase tracking-[0.3em] text-imss-green mb-8 flex items-center gap-3"><Activity size={18} /> Equipamiento e Instalaciones</h4>
                           <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6 mb-8">
                              <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm"><p className="text-[9px] text-slate-400 uppercase font-black mb-1">Camas Censables</p><p className="text-2xl font-black text-slate-900">{selectedUnit?.beds || '--'}</p></div>
                              <div className="bg-white p-6 rounded-3xl border border-slate-100 shadow-sm"><p className="text-[9px] text-slate-400 uppercase font-black">Turno</p><p className="text-sm font-black text-slate-900 uppercase leading-none mt-1">{selectedPos.shift}</p></div>
@@ -167,16 +176,7 @@ const PublicMode: React.FC<{
                             </div>
                           )}
 
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
-                             <div className="bg-orange-50 p-5 rounded-[2rem] border border-orange-100 flex flex-col items-center text-center">
-                                <p className="text-[9px] font-black uppercase text-orange-400 mb-2 tracking-tighter">Jubilaciones Próximas</p>
-                                <p className="text-3xl font-black text-orange-600 flex items-center gap-2"><HeartPulse size={24}/> {jubilables.filter(j => j.specialty === selectedPos.specialty).length}</p>
-                             </div>
-                             <div className="bg-blue-50 p-5 rounded-[2rem] border border-blue-100 flex flex-col items-center text-center">
-                                <p className="text-[9px] font-black uppercase text-blue-400 mb-2 tracking-tighter text-wrap">Suplentes en la zona</p>
-                                <p className="text-3xl font-black text-blue-600 flex items-center gap-2"><Stethoscope size={24}/> {zoneSubstitutes.filter(z => z.specialty === selectedPos.specialty && z.zone.includes(selectedPos.location)).reduce((acc, curr) => acc + curr.count, 0)}</p>
-                             </div>
-                          </div>
+                          <VacancyOutlook key={selectedPos.id} position={selectedPos} units={units} retirement={retirement} substitutes={substituteSummary}/>
 
                           <div className="space-y-6">
                              <div><p className="text-[10px] text-slate-400 uppercase font-black mb-3 tracking-widest">Servicios Principales:</p><div className="flex flex-wrap gap-2">{selectedUnit?.services?.map((s, i) => (<span key={i} className="px-4 py-2 bg-white text-slate-700 rounded-xl text-[10px] font-black uppercase shadow-sm border border-slate-100">{s}</span>)) || <span className="text-slate-300 italic">No especificados</span>}</div></div>

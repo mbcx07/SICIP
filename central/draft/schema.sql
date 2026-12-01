@@ -1,0 +1,5 @@
+CREATE TABLE IF NOT EXISTS draft_plaza_ajustes(plaza TEXT PRIMARY KEY,version INTEGER NOT NULL,actor TEXT NOT NULL,fecha TEXT NOT NULL,json TEXT NOT NULL CHECK(json_valid(json)));
+CREATE TABLE IF NOT EXISTS draft_plaza_eventos(id TEXT PRIMARY KEY,plaza TEXT NOT NULL,actor TEXT NOT NULL,fecha TEXT NOT NULL,huella TEXT NOT NULL,antes TEXT,despues TEXT NOT NULL CHECK(json_valid(despues)),resultado TEXT NOT NULL CHECK(json_valid(resultado)));
+CREATE INDEX IF NOT EXISTS draft_eventos_plaza ON draft_plaza_eventos(plaza,fecha);
+CREATE TABLE IF NOT EXISTS draft_suplentes_fuentes(id TEXT PRIMARY KEY,titulo TEXT NOT NULL,fecha TEXT NOT NULL,creado TEXT NOT NULL,conteos TEXT NOT NULL CHECK(json_valid(conteos)));
+CREATE TABLE IF NOT EXISTS draft_suplentes_registros(fuente TEXT NOT NULL REFERENCES draft_suplentes_fuentes(id),matricula TEXT NOT NULL,zona_codigo TEXT NOT NULL,zona TEXT NOT NULL,especialidad_codigo TEXT NOT NULL,especialidad TEXT NOT NULL,tc TEXT NOT NULL,estado TEXT NOT NULL,PRIMARY KEY(fuente,matricula,zona_codigo,especialidad_codigo));
