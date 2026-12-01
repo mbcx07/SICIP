@@ -44,3 +44,7 @@ La fuente canónica es `draft_bcs_estado`, registro `principal`, en D1. La migra
 Las ediciones se confirman con **Guardar cambios en la nube**. El servidor combina cambios concurrentes de registros distintos y rechaza conflictos sobre el mismo registro. Las operaciones tienen clave idempotente y auditoría; un error conserva los cambios para reintentar. Reportes utiliza datos confirmados y ofrece CSV, PowerPoint e impresión/PDF. La publicidad consulta los cambios guardados al abrir y periódicamente.
 
 Los documentos e imágenes del personal se almacenan en `draft_bcs_archivos` y sus fragmentos privados, con comprobación de sesión y permisos para descargar. No se copian al directorio público. Aplicar exclusivamente la migración aditiva `management/schema.sql`; nunca reinicializar `draft_bcs_estado` al desplegar. Los valores anteriores de ajustes por plaza se conservan por compatibilidad; el nuevo operador administra desde DRAFT BCS.
+
+### Especialidad del área de responsabilidad (5.80.1)
+
+Cuando la promoción no tiene especialidad o conserva el marcador «Especialidad por confirmar», utilizar `area_responsabilidad_nombre` (Descripción AR) del corte oficial. Conservar las especialidades editadas explícitamente. Se corrigieron los 16 marcadores iniciales por medio del guardado auditado de DRAFT BCS, respaldando el estado anterior y comprobando que los demás campos y catálogos permanecen iguales.
