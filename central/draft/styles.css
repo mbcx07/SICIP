@@ -4,3 +4,13 @@
 body{margin:0;font-family:Inter,system-ui,sans-serif;color:#0f172a;background:#f8fafc}*{box-sizing:border-box}.draft-header{height:64px;position:sticky;top:0;z-index:50;background:#135338;border-bottom:1px solid #0c3e29;padding:8px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}.draft-header a{display:flex;align-items:center;gap:16px;color:#fff;text-decoration:none}.draft-header strong{font-size:22px}.draft-header span{font-size:12px}.draft-message{padding:20px;text-align:center;background:#fff8e6}.draft-message button{padding:10px 18px;border-radius:10px;background:#135338;color:white;margin-top:12px}button:focus-visible,a:focus-visible{outline:3px solid #B69255;outline-offset:3px}button:disabled{opacity:.5}.no-scrollbar{scrollbar-width:thin}@media(max-width:480px){.draft-header{padding:8px 12px}.draft-header span{font-size:10px;max-width:145px}.draft-header a{gap:8px}}@media print{.draft-header,button{display:none}section{break-inside:avoid}}
 
 .draft-wordmark{font-family:Inter,system-ui,sans-serif;font-weight:700;letter-spacing:.12em;text-transform:uppercase}.draft-header .draft-wordmark{font-size:14px;line-height:1.5}@media(max-width:480px){.draft-header .draft-wordmark{font-size:11px;max-width:235px}}
+
+/* Rounded institutional scrolling, shared by public and private DRAFT entries. */
+:root{scrollbar-color:#47816a #edf3ef;scrollbar-width:thin}
+*{scrollbar-width:thin;scrollbar-color:#47816a #edf3ef}
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-track{background:#edf3ef;border-radius:999px}::-webkit-scrollbar-thumb{background:#47816a;border:2px solid #edf3ef;border-radius:999px}::-webkit-scrollbar-thumb:hover{background:#135338}::-webkit-scrollbar-corner{background:transparent}
+h1,h2,h3,h4,p,span,a,button,td,th{overflow-wrap:anywhere}h1,h2,h3,h4{line-height:1.25}button{white-space:normal}img,video,iframe{max-width:100%}
+.grid>*{min-width:0}section h1,section h2,section h3{text-align:center}
+[role=dialog] h2,[role=dialog] h3,[data-vacancy-counters]{text-align:center}
+@media(max-width:640px){.draft-header{gap:8px}.draft-header a{min-width:0}.draft-header strong{font-size:18px}section{scroll-margin-top:64px}section p{max-width:100%} [role=dialog]>div{max-height:100dvh;border-radius:24px} [role=dialog] h2{padding-inline:24px;font-size:clamp(1.5rem,7vw,2.5rem)} [role=dialog] .p-8{padding:20px}}
+section p,[role=dialog] p{text-align:center}[role=dialog] .flex.items-center{justify-content:center}[role=dialog] [class*='tracking-']{overflow-wrap:anywhere}.group h3,.group p{text-align:center}
