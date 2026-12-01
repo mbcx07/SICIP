@@ -52,3 +52,7 @@ Cuando la promoción no tiene especialidad o conserva el marcador «Especialidad
 ### Presentación y reinicio de captación (5.81)
 
 Textos con ajuste de línea, títulos e indicadores centrados, tablas con desplazamiento propio y barras verdes redondeadas compartidas por las entradas pública y privada. Revisado desde 360 px hasta escritorio. Por instrucción expresa del administrador se respaldó el estado y se retiraron 66 suplentes captados, 81 aspirantes y 32 asignaciones del proceso anterior mediante la API auditada; se conservaron las 75 plazas, sus especialidades y los catálogos de referencia. La ocupación del padrón oficial continúa limitando la publicación de vacantes. Este reinicio fue una operación única: nunca ejecutarlo al desplegar ni al iniciar la aplicación.
+
+### Reportes institucionales (5.82)
+
+Reportes incorpora encabezado IMSS / OOAD / Departamento de Personal, fecha de corte local, tablas verdes con filas alternadas y estilos propios para PDF horizontal. La presentación PowerPoint usa formato panorámico, portada institucional, resumen ejecutivo, distribución por especialidad y anexos paginados de seis registros con pie y numeración. Aclara que el catálogo de gestión no equivale al universo público validado por ocupación. Se verificó la generación de PowerPoint y su conversión real a PDF con datos sintéticos; no se capturan ni alteran registros al exportar.

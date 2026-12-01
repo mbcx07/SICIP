@@ -1,172 +1,22 @@
-import { Position, Substitute, ProcessStatus } from "../../types";
-
+import { Position, Substitute } from '../../types';
 import PptxGenJS from 'pptxgenjs';
-
-/**
- * Genera y descarga una presentación profesional de PowerPoint con resultados detallados.
- * Implementa paginación manual para tablas extensas y validación robusta de datos.
- */
-export const generatePresentation = async (positions: Position[], substitutes: Substitute[], year: string = '2026'): Promise<void> => {
-  if (typeof PptxGenJS === 'undefined') {
-    alert("La librería PptxGenJS no está disponible. Verifique su conexión.");
-    return;
-  }
-
-  try {
-    const pptx = new PptxGenJS();
-    pptx.layout = 'LAYOUT_16x9';
-
-    const COLORS = {
-      IMSS_GREEN: "135338",
-      IMSS_GOLD: "B69255",
-      WHITE: "FFFFFF",
-      TEXT_DARK: "1E293B",
-      BG_LIGHT: "F8FAFC",
-      BORDER: "CBD5E1"
-    };
-
-    const now = new Date();
-    // Fix: Changed invalid '20' to 'numeric' for the 'day' property in toLocaleDateString options.
-    const dateStr = now.toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' });
-    const timeStr = now.toLocaleTimeString('es-MX', { hour: '2-digit', minute: '2-digit' });
-
-    // --- SLIDE 1: PORTADA ---
-    const slidePortada = pptx.addSlide();
-    slidePortada.background = { color: COLORS.IMSS_GREEN };
-
-    slidePortada.addText("INFORME EJECUTIVO", {
-      x: 0, y: 2.2, w: "100%", align: "center", fontSize: 24, color: COLORS.IMSS_GOLD, bold: true, charSpacing: 4
-    });
-    slidePortada.addText(`DRAFT MÉDICO BCS ${year}`, {
-      x: 0, y: 3.0, w: "100%", align: "center", fontSize: 44, color: COLORS.WHITE, bold: true
-    });
-    slidePortada.addText(`Generado: ${dateStr} • ${timeStr}`, {
-      x: 0, y: 4.2, w: "100%", align: "center", fontSize: 14, color: COLORS.WHITE, italic: true
-    });
-    slidePortada.addText("Fuente: Sistema IMSS BCS Recruitment", {
-      x: 0, y: 5.2, w: "100%", align: "center", fontSize: 10, color: COLORS.WHITE
-    });
-
-    // --- SLIDE 2: RESUMEN EJECUTIVO (KPIs) ---
-    const vacantCount = (positions || []).filter(p => p.status === 'AVAILABLE').length;
-    const assignedCount = (positions || []).filter(p => p.status === 'ASSIGNED').length;
-    const totalPos = (positions || []).length || 1;
-    const coverage = Math.round((assignedCount / totalPos) * 100);
-    const subCount = (substitutes || []).length;
-
-    const slideKPI = pptx.addSlide();
-    slideKPI.addText("Estado Actual del Reclutamiento", { x: 0.5, y: 0.4, w: 9, fontSize: 28, color: COLORS.IMSS_GREEN, bold: true });
-
-    const kpis = [
-      { label: "VACANTES LIBRES", val: vacantCount, color: COLORS.IMSS_GOLD },
-      { label: "MÉDICOS CAPTADOS (BASE)", val: assignedCount, color: COLORS.IMSS_GREEN },
-      { label: "CARTERA SUPLENCIA", val: subCount, color: "2563EB" },
-      { label: "% COBERTURA TOTAL", val: `${coverage}%`, color: COLORS.TEXT_DARK }
-    ];
-
-    kpis.forEach((k, i) => {
-      const xPos = 0.5 + (i * 2.3);
-      slideKPI.addShape(pptx.ShapeType.rect, { x: xPos, y: 1.5, w: 2.1, h: 2.5, fill: { color: COLORS.BG_LIGHT } });
-      slideKPI.addText(k.label, { x: xPos, y: 1.8, w: 2.1, fontSize: 10, align: "center", bold: true, color: "64748B" });
-      slideKPI.addText(k.val.toString(), { x: xPos, y: 2.8, w: 2.1, fontSize: 48, bold: true, align: "center", color: k.color });
-    });
-
-    // --- FUNCIÓN AUXILIAR PARA TABLAS PAGINADAS ---
-    const createPagedTable = (title: string, data: any[][], headers: any[]) => {
-      if (!data || data.length === 0) {
-        const emptySlide = pptx.addSlide();
-        emptySlide.addText(title, { x: 0.5, y: 0.4, w: 9, fontSize: 20, color: COLORS.IMSS_GREEN, bold: true });
-        emptySlide.addText("Sin datos disponibles para este apartado.", { x: 0.5, y: 2.5, w: 9, align: "center", fontSize: 18, color: "94A3B8" });
-        return;
-      }
-
-      const rowsPerSlide = 14;
-      const totalPages = Math.ceil(data.length / rowsPerSlide);
-
-      for (let i = 0; i < totalPages; i++) {
-        const slide = pptx.addSlide();
-        const pageTitle = totalPages > 1 ? `${title} (${i + 1}/${totalPages})` : title;
-        slide.addText(pageTitle, { x: 0.5, y: 0.3, w: 9, fontSize: 18, color: COLORS.IMSS_GREEN, bold: true });
-
-        const start = i * rowsPerSlide;
-        const end = start + rowsPerSlide;
-        const pageData = [headers, ...data.slice(start, end)];
-
-        slide.addTable(pageData, {
-          x: 0.5, y: 0.8, w: 9.0,
-          fontSize: 9,
-          border: { pt: 0.5, color: COLORS.BORDER },
-          fill: {color: COLORS.WHITE},
-          color: COLORS.TEXT_DARK,
-          valign: "middle",
-          autoPage: false // Lo manejamos nosotros manualmente para control total
-        });
-      }
-    };
-
-    // --- LISTADO 1: VACANTES QUE QUEDAN ---
-    const vacantesLibres = (positions || []).filter(p => p.status === 'AVAILABLE');
-    const headersVacantes = [
-      { text: "No. Plaza", options: { fill: COLORS.IMSS_GREEN, color: COLORS.WHITE, bold: true } },
-      { text: "Especialidad", options: { fill: COLORS.IMSS_GREEN, color: COLORS.WHITE, bold: true } },
-      { text: "Unidad Médica", options: { fill: COLORS.IMSS_GREEN, color: COLORS.WHITE, bold: true } },
-      { text: "Localidad", options: { fill: COLORS.IMSS_GREEN, color: COLORS.WHITE, bold: true } },
-      { text: "Turno", options: { fill: COLORS.IMSS_GREEN, color: COLORS.WHITE, bold: true } },
-      { text: "Contrato", options: { fill: COLORS.IMSS_GREEN, color: COLORS.WHITE, bold: true } }
-    ];
-    const rowsVacantes = vacantesLibres.map(p => [
-      p.id || "--",
-      p.specialty || "--",
-      p.medicalUnit || "--",
-      p.location || "--",
-      p.shift || "--",
-      p.contractType || "--"
-    ]);
-    createPagedTable("Vacantes que quedan", rowsVacantes, headersVacantes);
-
-    // --- LISTADO 2: MÉDICOS CAPTADOS CON PLAZA ---
-    const medicosCaptados = (positions || []).filter(p => p.status === 'ASSIGNED');
-    const headersCaptados = [
-      { text: "Nombre Completo", options: { fill: COLORS.IMSS_GREEN, color: COLORS.WHITE, bold: true } },
-      { text: "Especialidad", options: { fill: COLORS.IMSS_GREEN, color: COLORS.WHITE, bold: true } },
-      { text: "Unidad", options: { fill: COLORS.IMSS_GREEN, color: COLORS.WHITE, bold: true } },
-      { text: "Tipo", options: { fill: COLORS.IMSS_GREEN, color: COLORS.WHITE, bold: true } },
-      { text: "Turno", options: { fill: COLORS.IMSS_GREEN, color: COLORS.WHITE, bold: true } },
-      { text: "No. Plaza", options: { fill: COLORS.IMSS_GREEN, color: COLORS.WHITE, bold: true } }
-    ];
-    const rowsCaptados = medicosCaptados.map(p => [
-      p.assignment?.fullName || "SIN NOMBRE",
-      p.specialty || "--",
-      p.medicalUnit || "--",
-      p.assignment?.source || "Externo",
-      p.shift || "--",
-      p.id || "--"
-    ]);
-    createPagedTable("Médicos captados con plaza", rowsCaptados, headersCaptados);
-
-    // --- LISTADO 3: SUPLENTES CAPTADOS ---
-    const headersSuplentes = [
-      { text: "Nombre Completo", options: { fill: "2563EB", color: COLORS.WHITE, bold: true } },
-      { text: "Especialidad", options: { fill: "2563EB", color: COLORS.WHITE, bold: true } },
-      { text: "Tipo", options: { fill: "2563EB", color: COLORS.WHITE, bold: true } },
-      { text: "Zona", options: { fill: "2563EB", color: COLORS.WHITE, bold: true } },
-      { text: "Matrícula", options: { fill: "2563EB", color: COLORS.WHITE, bold: true } }
-    ];
-    const rowsSuplentes = (substitutes || []).map(s => [
-      s.name || "--",
-      s.specialty || "--",
-      s.source || "Externo",
-      s.zone || "--",
-      s.matricula || "--"
-    ]);
-    createPagedTable("Suplentes captados", rowsSuplentes, headersSuplentes);
-
-    // --- DESCARGA ---
-    const fileName = `Reporte_Draft_BCS_${year}_${now.getTime()}.pptx`;
-    await pptx.writeFile({ fileName });
-
-  } catch (error) {
-    console.error("PPTX Error:", error);
-    alert("Error al generar el PowerPoint. Por favor intente de nuevo.");
-  }
-};
+const C={green:'135338',gold:'B69255',ink:'243D32',muted:'61746B',paper:'F3F6F4',line:'DCE5DF',white:'FFFFFF'};
+export function createPresentation(positions:Position[],substitutes:Substitute[],year=''){
+ const pptx=new PptxGenJS();pptx.layout='LAYOUT_WIDE';pptx.author='SICIP · Departamento de Personal';pptx.subject='Seguimiento de captación médica';pptx.title='DRAFT BCS · Informe ejecutivo';pptx.company='OOAD Baja California Sur';pptx.theme={headFontFace:'Aptos Display',bodyFontFace:'Aptos'};
+ const date=new Intl.DateTimeFormat('es-MX',{dateStyle:'long',timeZone:'Etc/GMT+7'}).format(new Date());
+ let page=0;const text=(s:any,t:string,x:number,y:number,w:number,h:number,size=16,opts:any={})=>s.addText(t,{x,y,w,h,fontSize:size,color:C.ink,margin:0,breakLine:false,fit:'shrink',...opts});
+ function slide(title:string,subtitle:string){const s=pptx.addSlide();s.background={color:C.white};s.addShape(pptx.ShapeType.rect,{x:0,y:0,w:13.333,h:.15,fill:{color:C.green},line:{color:C.green}});text(s,'INSTITUTO MEXICANO DEL SEGURO SOCIAL',.55,.34,10,.25,11,{color:C.green,bold:true,charSpacing:1.3});text(s,'OOAD Baja California Sur · Departamento de Personal',.55,.66,11,.24,10,{color:C.muted});text(s,title,.55,1.2,12.2,.65,28,{bold:true});text(s,subtitle,.55,1.97,12.2,.4,12,{color:C.muted});s.addShape(pptx.ShapeType.line,{x:.55,y:6.94,w:12.2,h:0,line:{color:C.line,width:1}});text(s,'DRAFT BCS  |  '+date,.55,7.08,10,.2,9,{color:C.muted});text(s,String(++page).padStart(2,'0'),12,7.04,.75,.3,11,{color:C.green,align:'right',bold:true});return s;}
+ const assigned=positions.filter(p=>p.status==='ASSIGNED'),vacant=positions.filter(p=>p.status==='AVAILABLE');
+ const cover=pptx.addSlide();page++;cover.background={color:C.green};cover.addShape(pptx.ShapeType.rect,{x:0,y:0,w:.18,h:7.5,fill:{color:C.gold},line:{color:C.gold}});text(cover,'INSTITUTO MEXICANO DEL SEGURO SOCIAL',.8,.7,11.7,.4,16,{color:C.white,bold:true});text(cover,'OOAD BAJA CALIFORNIA SUR',.8,1.2,11.7,.35,13,{color:C.white});text(cover,'DRAFT BCS',.8,2.5,11.7,1,54,{bold:true,color:C.white});text(cover,'Informe ejecutivo de captación médica',.8,3.65,11.5,.65,26,{color:C.white});cover.addShape(pptx.ShapeType.line,{x:.8,y:4.65,w:2.2,h:0,line:{color:C.gold,width:4}});text(cover,'Departamento de Personal',.8,5.2,11.5,.35,17,{color:C.white});text(cover,'Corte de información: '+date,.8,6.3,11.5,.35,13,{color:C.white});
+ const k=slide('Panorama de captación','Cifras del catálogo administrado en SICIP al momento de generar el informe.');
+ const metrics=[['Plazas en catálogo',positions.length],['Plazas disponibles',vacant.length],['Médicos asignados',assigned.length],['Suplentes captados',substitutes.length]];
+ metrics.forEach(([label,value],i)=>{const x=.55+i*3.1;k.addShape(pptx.ShapeType.roundRect,{x,y:2.8,w:2.9,h:2.15,rectRadius:.15,fill:{color:C.paper},line:{color:C.line,width:.6}});text(k,String(value),x+.2,3.05,2.5,.85,42,{bold:true,align:'center',color:C.green});text(k,String(label),x+.2,4.12,2.5,.5,14,{align:'center',color:C.muted});});text(k,'Los registros de asignación corresponden al seguimiento de DRAFT; la publicación de vacantes valida además la ocupación del padrón vigente.',.75,5.5,11.8,.7,13,{color:C.muted});
+ const grouped=new Map<string,{total:number,assigned:number}>();for(const p of positions){const key=p.specialty||'Sin especialidad';const row=grouped.get(key)||{total:0,assigned:0};row.total++;if(p.status==='ASSIGNED')row.assigned++;grouped.set(key,row);}
+ const ranking=[...grouped].sort((a,b)=>b[1].total-a[1].total).slice(0,8);const chart=slide('Distribución por especialidad','Ocho especialidades con mayor número de plazas en el catálogo.');const max=Math.max(1,...ranking.map(([,r])=>r.total));ranking.forEach(([name,r],i)=>{const y=2.65+i*.46;text(chart,name,.55,y,4.5,.32,12);chart.addShape(pptx.ShapeType.roundRect,{x:5.3,y:y+.03,w:6*r.total/max,h:.24,rectRadius:.04,fill:{color:C.green},line:{color:C.green}});text(chart,String(r.total),11.55,y,.8,.32,13,{bold:true,align:'right'});});if(!ranking.length)text(chart,'Sin plazas registradas.',.55,3,12,.5,20,{align:'center',color:C.muted});
+ function table(title:string,headers:string[],rows:string[][],widths:number[]){const perPage=6,total=Math.max(1,Math.ceil(rows.length/perPage));for(let n=0;n<total;n++){const s=slide(title,`${rows.length} registros · Sección ${n+1} de ${total}`);if(!rows.length){text(s,'Sin registros captados en este apartado.',.55,3.4,12.2,.7,22,{align:'center',color:C.muted});continue;}const head=headers.map(t=>({text:t,options:{bold:true,color:C.white,fill:{color:C.green}}}));const body=rows.slice(n*perPage,(n+1)*perPage).map((r,i)=>r.map(t=>({text:t||'—',options:{fill:{color:i%2?C.paper:C.white}}})));s.addTable([head,...body],{x:.55,y:2.65,w:12.2,colW:widths,rowH:.47,fontFace:'Aptos',fontSize:11,color:C.ink,border:{pt:.5,color:C.line},margin:.09,valign:'middle',align:'center',autoPage:false});}}
+ table('Plazas disponibles',['Plaza','Especialidad','Unidad médica','Localidad','Turno','Tipo'],vacant.map(p=>[p.id,p.specialty,p.medicalUnit,p.location,p.shift,p.contractType]),[.75,2.7,3,2,1.6,2.15]);
+ table('Médicos asignados',['Plaza','Nombre','Especialidad','Unidad médica','Origen'],assigned.map(p=>[p.id,p.assignment?.fullName||'Sin nombre',p.specialty,p.medicalUnit,p.assignment?.source||'—']),[.8,3.1,2.7,3.5,2.1]);
+ table('Suplentes captados',['Nombre','Especialidad','Zona','Matrícula'],substitutes.map(p=>[p.name,p.specialty,p.zone,p.matricula]),[3.5,3.5,3,2.2]);
+ return pptx;
+}
+export async function generatePresentation(positions:Position[],substitutes:Substitute[],year=''):Promise<void>{try{await createPresentation(positions,substitutes,year).writeFile({fileName:`DRAFT_BCS_Informe_${new Date().toISOString().slice(0,10)}.pptx`});}catch(e){console.error('PowerPoint',e);alert('No se pudo generar la presentación. Intenta nuevamente.');}}

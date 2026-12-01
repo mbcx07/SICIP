@@ -110,8 +110,8 @@ const ReportsMode: React.FC<ReportsProps> = ({ positions, substitutes, appSettin
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-4 md:px-6 py-12">
-      <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
+    <div className="draft-reports max-w-7xl mx-auto px-4 md:px-6 py-12">
+      <header className="draft-report-heading"><p>Instituto Mexicano del Seguro Social</p><p>OOAD Baja California Sur · Departamento de Personal</p><h1>Informe de captación médica · DRAFT BCS</h1><p>Corte: {new Intl.DateTimeFormat('es-MX',{dateStyle:'long',timeZone:'Etc/GMT+7'}).format(new Date())}</p></header><div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
         <div>
            <h1 className="text-3xl font-black text-slate-900 uppercase">Tablero <span className="text-imss-green">Ejecutivo</span></h1>
            <p className="text-slate-500 font-bold text-[10px] uppercase tracking-widest mt-1">Draft BCS {appSettings.draftYear}</p>
@@ -145,8 +145,8 @@ const ReportsMode: React.FC<ReportsProps> = ({ positions, substitutes, appSettin
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
             {[
-              { label: 'Vacantes Libres', val: stats.vacant, icon: AlertCircle, color: 'text-orange-600', bg: 'bg-orange-50' },
-              { label: 'Base Captada', val: stats.assigned, icon: UserCheck, color: 'text-imss-green', bg: 'bg-green-50' },
+              { label: 'Plazas disponibles', val: stats.vacant, icon: AlertCircle, color: 'text-orange-600', bg: 'bg-orange-50' },
+              { label: 'Médicos asignados', val: stats.assigned, icon: UserCheck, color: 'text-imss-green', bg: 'bg-green-50' },
               { label: 'Suplentes', val: stats.subs, icon: Briefcase, color: 'text-blue-600', bg: 'bg-blue-50' },
               { label: '% Cobertura', val: `${stats.coverage}%`, icon: TrendingUp, color: 'text-imss-gold', bg: 'bg-amber-50' },
             ].map((kpi, i) => (<div key={i} className="bg-white p-6 md:p-8 rounded-[2rem] border border-slate-100 hover:shadow-xl transition-all"><div className={`w-12 md:w-14 h-12 md:h-14 ${kpi.bg} ${kpi.color} rounded-2xl flex items-center justify-center mb-6 shadow-inner`}><kpi.icon size={24} /></div><p className="text-[10px] font-black text-slate-400 uppercase mb-1">{kpi.label}</p><p className="text-3xl md:text-4xl font-black text-slate-900">{kpi.val}</p></div>))}
@@ -162,7 +162,7 @@ const ReportsMode: React.FC<ReportsProps> = ({ positions, substitutes, appSettin
                        <XAxis dataKey="specialty" angle={-45} textAnchor="end" interval={0} fontSize={8} fontWeight="black" height={100} />
                        <YAxis fontSize={10} fontWeight="bold" />
                        <Tooltip cursor={{fill: '#f8fafc'}} />
-                       <Bar dataKey="covered" name="Ocupadas" fill="#135338" radius={[4, 4, 0, 0]} barSize={20} />
+                       <Bar dataKey="covered" name="Asignadas" fill="#135338" radius={[4, 4, 0, 0]} barSize={20} />
                        <Bar dataKey="vacant" name="Vacantes" fill="#B69255" radius={[4, 4, 0, 0]} barSize={20} />
                      </BarChart>
                   </ResponsiveContainer>
@@ -202,7 +202,7 @@ const ReportsMode: React.FC<ReportsProps> = ({ positions, substitutes, appSettin
            </div>
            <div className="overflow-x-auto">
               <table className="w-full text-left">
-                 <thead className="bg-slate-50 text-[10px] font-black text-slate-400 uppercase border-b"><tr><th className="px-6 md:px-10 py-5">Especialidad</th><th className="px-4 py-5 text-center">Total</th><th className="px-4 py-5 text-center text-imss-green">Ocupadas</th><th className="px-4 py-5 text-center text-orange-600">Vacantes</th><th className="px-4 py-5 text-center text-blue-600">Suplentes</th></tr></thead>
+                 <thead className="bg-slate-50 text-[10px] font-black text-slate-400 uppercase border-b"><tr><th className="px-6 md:px-10 py-5">Especialidad</th><th className="px-4 py-5 text-center">Total</th><th className="px-4 py-5 text-center text-imss-green">Asignadas</th><th className="px-4 py-5 text-center text-orange-600">Vacantes</th><th className="px-4 py-5 text-center text-blue-600">Suplentes</th></tr></thead>
                  <tbody className="divide-y divide-slate-50">
                     {summaryData.map(d => (<tr key={d.specialty} className="hover:bg-slate-50 transition-colors"><td className="px-6 md:px-10 py-5 font-black text-slate-800 uppercase text-xs">{d.specialty}</td><td className="px-4 py-5 text-center font-bold text-slate-600">{d.total}</td><td className="px-4 py-5 text-center font-black text-imss-green">{d.covered}</td><td className="px-4 py-5 text-center font-black text-orange-600">{d.vacant}</td><td className="px-4 py-5 text-center font-black text-blue-600">{d.subs}</td></tr>))}
                  </tbody>
@@ -225,7 +225,7 @@ const ReportsMode: React.FC<ReportsProps> = ({ positions, substitutes, appSettin
                    <tr>
                      <th className="px-6 md:px-10 py-5">Unidad Médica</th>
                      <th className="px-4 py-5 text-center">Total Plazas</th>
-                     <th className="px-4 py-5 text-center text-imss-green">Ocupadas</th>
+                     <th className="px-4 py-5 text-center text-imss-green">Asignadas</th>
                      <th className="px-4 py-5 text-center text-orange-600">Vacantes</th>
                      <th className="px-6 py-5 text-center">% Cobertura</th>
                    </tr>
