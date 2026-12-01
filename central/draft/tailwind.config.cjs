@@ -1,0 +1,1 @@
+const path=require('path');module.exports={content:[path.join(__dirname,'**/*.tsx')],theme:{extend:{colors:{imss:{green:'#135338',gold:'#B69255',light:'#E6F0EB'},bcs:{ocean:'#008C99',sand:'#F2D0A4'}},fontFamily:{sans:['Inter','system-ui','sans-serif']}}},plugins:[]};

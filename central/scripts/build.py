@@ -14,9 +14,9 @@ if (ROOT/'public/examenes').exists():
 for name in ['trabajador-search-client.mjs','campana25n-client.mjs','campana25n-domain.mjs','inicio-render.mjs','cuadro-perfil-client.mjs','convocatorias-client.mjs','session-client.mjs','client.mjs','domain.mjs','bootstrap.js','normalize-worker.js','admin-personal-client.mjs','accesos.mjs','accesos-client.mjs','unidades-client.mjs','inicio-client.mjs','admin-catalogos-client.mjs','firmantes-client.mjs','tarjeton-client.mjs','portal-asistencia.mjs','documento-visor.mjs','foto-client.mjs','menu-orden-client.mjs']:shutil.copy2(ROOT/'src'/name,public/name)
 subprocess.run(['node',str(ROOT/'scripts/patch-bundle.mjs'),str(a.out/'assets/index-C_U711P-.js')],check=True)
 for html in [a.out/'index.html',a.out/'pases/index.html',a.out/'fuerza-trabajo/calculadora-nivelacion.html']:
- s=html.read_text();tag='<script src="/sicip-central/bootstrap.js?v=20261127-disposiciones-seguimiento"></script><link rel="stylesheet" href="/sicip-central/trabajador-search.css?v=20261127-disposiciones-seguimiento"><link rel="stylesheet" href="/sicip-central/central.css?v=20261127-disposiciones-seguimiento">'
+ s=html.read_text();tag='<script src="/sicip-central/bootstrap.js?v=20261201-draft-publico"></script><link rel="stylesheet" href="/sicip-central/trabajador-search.css?v=20261201-draft-publico"><link rel="stylesheet" href="/sicip-central/central.css?v=20261201-draft-publico">'
  s=s.replace('<head>','<head>'+tag,1) if '<head>' in s else s.replace('<head\n','<head\n'+tag,1)
- s=re.sub(r'\?v=[A-Za-z0-9_-]+','?v=20261127-disposiciones-seguimiento',s);html.write_text(s)
+ s=re.sub(r'\?v=[A-Za-z0-9_-]+','?v=20261201-draft-publico',s);html.write_text(s)
 # The calculator must not prefer a hardcoded 2026003 payroll over the active cut.
 p=a.out/'fuerza-trabajo/calculadora-nivelacion.html';s=p.read_text();start=s.index('async function cargarNominas(');end=s.index('\n',start)
 replacement="""async function cargarNominas(){const s=await window.SICIPCentral.load();const c=window.SICIPCentral.current;DATA.nominas=[{id:c.id,nombre:'Base central · '+c.quincena,origen:'Corte activo',data:normalizarTrabajadores(s.people),plazas:s.legacyPlazas}];DATA.activeNominaId=c.id;$('nominaSyncStatus').textContent='Base central · quincena '+c.quincena+' · antigüedad del mismo corte';$('quincena').value=c.quincena;renderNominaSelect()}"""
@@ -35,7 +35,7 @@ p=a.out/'pases/index.html';s=p.read_text()
 s=s.replace("fetch('../data-ft-nomina-2026009.json').then(function(r){return r.json()})","window.SICIPCentralBoot.then(function(){return window.SICIPCentral.collection('trabajadores')})")
 s=s.replace("Base activa cargada: nómina quincenal 09 (","Base central · quincena '+window.SICIPCentral.current.quincena+' (")
 p.write_text(s)
-p=a.out/'sicip-workflows-v524.js';s=p.read_text();start=s.index('  async function showHistorial(btn){');end=s.index('  function injectJefeNav()',start);s=s[:start]+"  async function showHistorial(btn){try{const module=await import('/sicip-central/historial-client.mjs?v=20261127-disposiciones-seguimiento');await module.mountHistorial(btn);}catch(e){toast(e.message);}}\n\n"+s[end:];p.write_text(s)
+p=a.out/'sicip-workflows-v524.js';s=p.read_text();start=s.index('  async function showHistorial(btn){');end=s.index('  function injectJefeNav()',start);s=s[:start]+"  async function showHistorial(btn){try{const module=await import('/sicip-central/historial-client.mjs?v=20261201-draft-publico');await module.mountHistorial(btn);}catch(e){toast(e.message);}}\n\n"+s[end:];p.write_text(s)
 p=a.out/'sicip-workflows-v524.js';s=p.read_text();start=s.index('  async function nomina(){');end=s.index('\n  }',start)+4
 s=s[:start]+"  async function nomina(){return window.SICIPCentral.collection('trabajadores');}"+s[end:];p.write_text(s)
 p=a.out/'fuerza-trabajo/calculadora-nivelacion.html';s=p.read_text().replace('(function init(){','window.SICIPCentralBoot.then(function init(){').replace('})})();','})});');p.write_text(s)
@@ -74,7 +74,7 @@ p.write_text(s)
 p=a.out/'sicip-module-host.js';s=p.read_text().replace("button.removeAttribute('data-sicip-active');","button.removeAttribute('data-sicip-active');\n      button.removeAttribute('aria-current');")
 s=s.replace("button.setAttribute('data-sicip-active', '1');","button.setAttribute('data-sicip-active', '1');\n    button.setAttribute('aria-current','page');")
 p.write_text(s)
-p=a.out/'sw.js';s=p.read_text();s=re.sub("const VERSION = '[^']+';","const VERSION = '20261127-disposiciones-seguimiento';",s,count=1);s=s.replace('  self.skipWaiting();','  // Updates activate at startup or after the user presses Actualizar.',1);start=s.index("self.addEventListener('push',");s=s[:start]+"importScripts('/sicip-central/push-events.js?v=20261127-disposiciones-seguimiento');\n";p.write_text(s)
+p=a.out/'sw.js';s=p.read_text();s=re.sub("const VERSION = '[^']+';","const VERSION = '20261201-draft-publico';",s,count=1);s=s.replace('  self.skipWaiting();','  // Updates activate at startup or after the user presses Actualizar.',1);start=s.index("self.addEventListener('push',");s=s[:start]+"importScripts('/sicip-central/push-events.js?v=20261201-draft-publico');\n";p.write_text(s)
 for html in a.out.rglob('*.html'):
  text=html.read_text();text=re.sub(r"if\s*\(reg\.waiting\)\s*reg\.waiting\.postMessage\(\{\s*type:\s*'SICIP_SKIP_WAITING'\s*\}\);",'',text);html.write_text(text)
 # Personal source spreadsheets now live in D1, not in publicly downloadable JSON assets.
@@ -107,6 +107,7 @@ s=s.replace('tabulador anual','tabulador por quincena').replace('Tabulador anual
 s=s.replace("$('adminTabuladores').style.display=isAdmin?'block':'none'","$('adminTabuladores').style.display='none';$('adminLink').href='../admin?seccion=coberturas';$('adminLink').target='_top';$('adminLink').textContent='Administrar jornadas y tabuladores'")
 p.write_text(s)
 
+
 # Build a single Pages advanced-mode Worker; only API routes execute it.
 subprocess.run([str(ROOT/'node_modules/.bin/esbuild'),str(ROOT/'src/worker.mjs'),'--external:cloudflare:sockets','--bundle','--format=esm','--platform=browser','--target=es2022','--outfile='+str(a.out/'_worker.js')],check=True)
 # All paths pass through the Worker so private legacy JSONs cannot bypass it.
@@ -127,9 +128,15 @@ subprocess.run(['python3',str(ROOT/'scripts/brand_patch.py'),str(a.out)],check=T
 # Replace the legacy label-neighbour heuristic that forced name searches to numeric keyboards.
 shutil.copy2(ROOT/'public/inputs-ux.js',a.out/'sicip-ux-fixes.js')
 
+# Public Draft portal: isolated entrypoint, no SICIP session or private roster.
+draft=a.out/'draft-2026';draft.mkdir(exist_ok=True)
+shutil.copy2(ROOT/'draft/index.html',draft/'index.html')
+subprocess.run([str(ROOT/'node_modules/.bin/esbuild'),str(ROOT/'draft/index.tsx'),'--bundle','--minify','--format=esm','--platform=browser','--target=es2022','--outfile='+str(draft/'draft.js')],check=True)
+subprocess.run([str(ROOT/'node_modules/.bin/tailwindcss'),'-c',str(ROOT/'draft/tailwind.config.cjs'),'-i',str(ROOT/'draft/styles.css'),'-o',str(draft/'draft.css'),'--minify'],check=True)
+
 # Fingerprint the immutable release; this endpoint contains no personal data.
 import hashlib,json
 files=sorted(f for f in a.out.rglob('*') if f.is_file() and f.suffix in ['.js','.mjs','.css','.html','.png','.svg','.ico','.webmanifest'])
 build_id=hashlib.sha256(b''.join(f.relative_to(a.out).as_posix().encode()+hashlib.sha256(f.read_bytes()).digest() for f in files)).hexdigest()
 p=a.out/'sicip-pwa.js';p.write_text(p.read_text().replace('__SICIP_BUILD_ID__',build_id))
-(a.out/'sicip-version.json').write_text(json.dumps({'version':'5.76.0','build':build_id}))
+(a.out/'sicip-version.json').write_text(json.dumps({'version':'5.77.0','build':build_id}))

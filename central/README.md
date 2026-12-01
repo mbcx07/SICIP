@@ -169,3 +169,9 @@ Excel y PDF corresponden al año seleccionado y no contienen totales de vida lab
 ### Contador anual de vacaciones y registros excluidos
 
 El Historial omite PR/EPR (presencia) y 32/33 (estímulos) en consulta y exportaciones, conservando el origen en D1. No se filtran fases de procesamiento ni claves distintas como E32 (suspensión). Vacaciones suma 63, E31, E38, E39, E40 y PAV en días de transacciones, incluidas las programaciones futuras correspondientes al año; no representa exclusivamente disfrute consumado. Otros indicadores mantienen el límite de fecha de consulta. Se unifican días naturales coincidentes cuando la duración coincide con el intervalo, y periodos de vacaciones equivalentes con igual inicio, término y cantidad, sin inventar jornadas.
+
+## Portal público Draft 2026 (5.77)
+
+`/draft-2026/` abre sin matrícula y se enlaza desde Inicio. Consulta exclusivamente `GET /api/public/draft-2026`; las rutas de padrón y trámites mantienen su autenticación. No requiere migración ni importación de datos de SICIP. La fuente de promoción permanece en el Firebase del proyecto Draft.
+
+Instalar también las dependencias de la entrada React pública con `npm ci --prefix central/draft` desde la raíz del repositorio. El build general compila su JS y CSS sin depender de CDN. Detalles de la proyección de datos y limitaciones de la administración original: [draft/README.md](draft/README.md).
