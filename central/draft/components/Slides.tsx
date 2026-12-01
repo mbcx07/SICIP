@@ -26,7 +26,7 @@ export const TitleSlide: React.FC<SlideProps> = ({ active, year = '2026' }) => (
     <div className="relative z-10 w-full min-h-[calc(100dvh-64px)] flex flex-col justify-center px-6 md:px-24 text-white">
       <div className="max-w-4xl space-y-6">
         <div className="inline-block border-l-4 border-imss-gold pl-4 animate-[fadeInRight_1s_ease-out]">
-          <h2 className="text-imss-gold font-bold tracking-[0.2em] uppercase text-sm md:text-base">DRAFT {year}</h2>
+          <h2 className="draft-wordmark text-imss-gold font-bold tracking-[0.2em] uppercase text-sm md:text-base">DRAFT {year}</h2>
         </div>
         <h1 className="text-5xl md:text-7xl font-extrabold leading-tight tracking-tight animate-[fadeInUp_1s_ease-out_0.2s_both]">
           IMSS <br/><span className="text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-300">Baja California Sur</span>
