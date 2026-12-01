@@ -1,3 +1,4 @@
+import {contadoresVacantes} from './draft-contadores.mjs';
 import {jubilablesDraft} from './draft-jubilables.mjs';
 import {suplentesDraft} from './draft-suplentes.mjs';
 import {datosDraft} from './draft-data.mjs';
@@ -34,7 +35,7 @@ export async function draftPublicResponse(request,env,fetcher=fetch){
   const {cut,source,rows}=await datosDraft(env,fetcher);
   const [retirement,substitutes]=await Promise.all([jubilablesDraft(env,cut,rows),suplentesDraft(env)]);
   const result=publicDraft(source.data,source.updated);result.retirement=retirement.publico;result.substituteSummary=substitutes;result.jubilables=[];result.zoneSubstitutes=substitutes.counts;
-  result.positions=plazasPublicas(rows);result.roster={quincena:cut.quincena,updated:cut.created_at};
+  result.positions=plazasPublicas(rows);result.vacancyCounts=contadoresVacantes(result.positions,source.data,substitutes.counts);result.roster={quincena:cut.quincena,updated:cut.created_at};
   return new Response(JSON.stringify(result),{headers});
  }catch{return new Response(JSON.stringify({error:'No se pudieron consultar las plazas vigentes. Intenta de nuevo en unos momentos.'}),{status:503,headers});}
 }

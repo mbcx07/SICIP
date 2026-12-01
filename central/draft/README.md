@@ -25,3 +25,11 @@ Datos faltantes o sexo/CURP contradictorios quedan pendientes. Matrícula única
 `npm ci --prefix central` y `npm ci --prefix central/draft`, después el build general (`central/README.md`). JS y CSS locales; sin CDN de React/Tailwind/Firebase. Migración exclusivamente aditiva: `draft/schema.sql`; no importar snapshots ni modificar cuentas, roles o documentos al desplegar.
 
 La API nunca devuelve el documento de promoción original, aspirantes, asignaciones ni identidades de jubilables/suplentes. Los modos Gestión y Reportes originales no se distribuyen. La proyección no corrige las reglas de acceso del Firebase original: antes de migrar su gestión hay que coordinar y proteger ese proyecto, que actualmente depende de controles en el cliente.
+
+## Corrección del visualizador (5.79)
+
+La presentación pública vuelve a su diseño original: sin bloques de personal en portada/catálogo ni filtros añadidos. Sólo dos números al abrir la vacante, con sus etiquetas originales. `vacancyCounts` cruza especialidad y zona, normaliza equivalencias documentales y resuelve la zona con el hospital del catálogo. Una especialidad sin identificar permanece sin dato; no hereda el total general de la categoría.
+
+**Gestión del DRAFT original es la fuente de esos contadores**: `jubilables` (una persona por matrícula, con especialidad/hospital editables) y `zoneSubstitutes` (cantidad por especialidad/zona). Una recaptura del mismo total reemplaza el valor anterior; no se suma. Un catálogo vacío es una decisión explícita del operador y no revive una importación anterior. El archivo de 08 se trasladó también a ese catálogo, con 71 suplentes, excluyendo TC 02. Los cambios de Gestión se leen al abrir la vacante y en la actualización periódica. No se publican nombres ni matrículas.
+
+Los detalles de promoción existentes (especialidad, localidad, unidad y turno) se conservan y reflejan las ediciones de Gestión. El corte oficial sigue decidiendo que la plaza sea médica y esté vacante; una asignación de Gestión tampoco se publica como disponible. Se añadieron las 20 vacantes faltantes al catálogo original para poder administrarlas, conservando exactamente sus 55 registros previos, incluidos los 32 asignados. No se reemplazan expedientes ni asignaciones. La proyección RJP de SICIP continúa separada y no sustituye la lista que el operador administra en Gestión.
