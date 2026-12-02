@@ -56,3 +56,9 @@ Textos con ajuste de línea, títulos e indicadores centrados, tablas con despla
 ### Reportes institucionales (5.82)
 
 Reportes incorpora encabezado IMSS / OOAD / Departamento de Personal, fecha de corte local, tablas verdes con filas alternadas y estilos propios para PDF horizontal. La presentación PowerPoint usa formato panorámico, portada institucional, resumen ejecutivo, distribución por especialidad y anexos paginados de seis registros con pie y numeración. Aclara que el catálogo de gestión no equivale al universo público validado por ocupación. Se verificó la generación de PowerPoint y su conversión real a PDF con datos sintéticos; no se capturan ni alteran registros al exportar.
+
+### Propuesta económica mensual (5.88.1)
+
+Actualización solicitada el 02/12/2026: sueldo 13,357.96; renta 11,507.88; concepto 15 12,432.92; sobresueldo 4,973.16; estímulos 15,458.30; atención integral 4,102.86; otras ayudas 5,913.58; deducciones 17,361.20. Percepciones 67,746.66; neto mensual estimado 50,385.46. Los beneficios anuales no se modifican.
+
+`salaryConfig.otherHelp` conserva el total de Otras ayudas aportado, sin inventar un reparto entre conceptos. Si existe, reemplaza la suma de tres componentes heredados en la proyección y el editor; esos valores anteriores se conservan por compatibilidad y no se suman otra vez. En fuentes antiguas sin el total agregado, la presentación conserva su suma original. Actualizar por la API auditada con respaldo y control de concurrencia; no inicializar ni reemplazar el resto del estado de promoción.

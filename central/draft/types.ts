@@ -120,6 +120,7 @@ export interface LocationInfo {
 }
 
 export interface SalaryConfig {
+  otherHelp?: number;
   baseSalary: number;
   rentHelpB: number;
   concept15: number;

@@ -44,7 +44,8 @@ export const SalarySlide: React.FC<SlideProps & { salaryConfig?: SalaryConfig }>
   const cfg = salaryConfig || { baseSalary: 12844.20, rentHelpB: 10551.52, concept15: 11697.86, isolatedZone: 4679.14, rentHelpA: 500.00, stimuli: 14544.30, groceryHelp: 400.00, integralAttention: 3860.30, medicalBooks: 4679.14, deductions: 16389.50, annualChristmasBonus: 125313.42, annualSavingsFund: 33840.25, annualCultureHelp: 37695.65, annualVacationPremium: 6031.30 };
 
   const formatter = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
-  const totalPerceptions = cfg.baseSalary + cfg.rentHelpB + cfg.concept15 + cfg.isolatedZone + cfg.rentHelpA + cfg.stimuli + cfg.groceryHelp + cfg.integralAttention + cfg.medicalBooks;
+  const otherHelp = cfg.otherHelp ?? (cfg.rentHelpA + cfg.groceryHelp + cfg.medicalBooks);
+  const totalPerceptions = cfg.baseSalary + cfg.rentHelpB + cfg.concept15 + cfg.isolatedZone + cfg.stimuli + cfg.integralAttention + otherHelp;
   const netMonthly = totalPerceptions - cfg.deductions;
   const totalAnnual = cfg.annualChristmasBonus + cfg.annualSavingsFund + cfg.annualCultureHelp + cfg.annualVacationPremium;
 
@@ -65,10 +66,10 @@ export const SalarySlide: React.FC<SlideProps & { salaryConfig?: SalaryConfig }>
                       ["Sueldo Tabular", cfg.baseSalary],
                       ["Ayuda de Renta (B)", cfg.rentHelpB],
                       ["Concepto 15", cfg.concept15],
-                      ["Zona Aislada (50%)", cfg.isolatedZone],
+                      ["Sobre sueldo", cfg.isolatedZone],
                       ["Estímulos (Asist/Punt)", cfg.stimuli],
                       ["Atención Integral", cfg.integralAttention],
-                      ["Otras Ayudas", cfg.rentHelpA + cfg.groceryHelp + cfg.medicalBooks],
+                      ["Otras Ayudas", otherHelp],
                     ].map(([label, val], i) => (
                       <tr key={i} className="border-b border-gray-100 last:border-0">
                         <td className="py-3 text-gray-600 font-medium">{label}</td>

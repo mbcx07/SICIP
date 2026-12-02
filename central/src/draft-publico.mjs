@@ -19,7 +19,7 @@ export function publicDraft(data,updated=null){
   positions:arr(data.positions).filter(p=>p&&p.status==='AVAILABLE').map(p=>({...project(p,['id','specialty','location','medicalUnit','shift','contractType','contractReason','endDate']),status:'AVAILABLE',isIndefinite:p.isIndefinite===true})),
   locations:arr(data.locations).map(l=>({...project(l,['id','name','description']),imageUrl:link(l?.imageUrl),tourismUrl:link(l?.tourismUrl)})),
   units:arr(data.units).map(u=>({...project(u,['id','name','location','zone','level']),beds:number(u?.beds),services:arr(u?.services).map(text),technology:arr(u?.technology).map(text)})),
-  salaryConfig:Object.fromEntries(salaryKeys.map(k=>[k,number(data.salaryConfig[k])])),
+  salaryConfig:{...Object.fromEntries(salaryKeys.map(k=>[k,number(data.salaryConfig[k])])),...(data.salaryConfig.otherHelp!=null?{otherHelp:number(data.salaryConfig.otherHelp)}:{})},
   contacts:arr(data.contacts).map(c=>project(c,['id','name','phone','email'])),
   appSettings:{draftYear:text(data.appSettings?.draftYear)||'2026'},
   videoUrls:arr(data.videoUrls).map(link).filter(Boolean),

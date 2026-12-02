@@ -478,9 +478,9 @@ const AdminMode: React.FC<AdminProps> = (props) => {
           <div className="p-6 md:p-10 space-y-10">
             <h3 className="text-2xl font-black text-slate-900 uppercase tracking-tight">Parametrización del Tabulador</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {Object.entries(salaryConfig).map(([key, value]) => (
+              {Object.entries(salaryConfig).filter(([key])=>salaryConfig.otherHelp==null||!['rentHelpA','groceryHelp','medicalBooks'].includes(key)).map(([key, value]) => (
                 <div key={key} className="bg-slate-50 p-6 rounded-2xl border border-slate-100 shadow-sm">
-                  <label className="text-[10px] font-black text-slate-400 uppercase mb-2 block">{key.replace(/([A-Z])/g, ' $1')}</label>
+                  <label className="text-[10px] font-black text-slate-400 uppercase mb-2 block">{({baseSalary:'Sueldo tabular',rentHelpB:'Ayuda de renta',concept15:'Concepto 15',isolatedZone:'Sobre sueldo',stimuli:'Estímulos',integralAttention:'Atención integral',otherHelp:'Otras ayudas · total',deductions:'Deducciones aproximadas',annualChristmasBonus:'Aguinaldo anual',annualSavingsFund:'Fondo de ahorro anual',annualCultureHelp:'Ayuda cultural anual',annualVacationPremium:'Prima vacacional anual'} as Record<string,string>)[key]||key.replace(/([A-Z])/g, ' $1')}</label>
                   <input type="number" value={value} onChange={(e) => setSalaryConfig({...salaryConfig, [key]: parseFloat(e.target.value)})} className="w-full bg-white border rounded-xl px-4 py-3 font-bold text-slate-800 outline-none focus:ring-2 focus:ring-imss-green transition-all" />
                 </div>
               ))}
