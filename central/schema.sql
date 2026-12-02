@@ -146,3 +146,4 @@ CREATE TABLE IF NOT EXISTS draft_bcs_operaciones(id TEXT PRIMARY KEY,actor TEXT 
 CREATE TABLE IF NOT EXISTS draft_bcs_archivos(id TEXT PRIMARY KEY,owner TEXT NOT NULL,nombre TEXT NOT NULL,mime TEXT NOT NULL,bytes INTEGER NOT NULL,sha TEXT NOT NULL,fecha TEXT NOT NULL,listo INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS draft_bcs_archivo_chunks(archivo TEXT NOT NULL REFERENCES draft_bcs_archivos(id),numero INTEGER NOT NULL,data TEXT NOT NULL,PRIMARY KEY(archivo,numero));
 CREATE TABLE IF NOT EXISTS draft_bcs_estado(id TEXT PRIMARY KEY,version INTEGER NOT NULL,datos TEXT NOT NULL CHECK(json_valid(datos)),fecha TEXT NOT NULL,actor TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS herramientas_eliminados(uuid TEXT PRIMARY KEY REFERENCES herramientas_casos(uuid),actor TEXT NOT NULL,fecha TEXT NOT NULL);

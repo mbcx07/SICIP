@@ -29,3 +29,9 @@ Fuente confirmada de Nivelación: `Tabulador 26-27.xlsx`, Hoja1, 292 categorías
 ## Historial de nivelación como relación (5.85)
 
 La tabla del historial muestra las mismas doce columnas y valores del PDF, además de selección, operador y acceso al caso. Filtros por columna se aplican en servidor a todas las páginas, totales y selección global. Mantiene filtros por operador, fecha local, lote y estado. Se puede marcar individualmente, seleccionar los registros consultados o todos los resultados filtrados (máximo 5000). Cambiar filtros limpia la selección. Imprimir/PDF y Excel utilizan únicamente los seleccionados y releen sus registros antes de generar el documento; no se imprime implícitamente toda la consulta. Una actualización automática no altera selecciones activas. Se conservan permisos, capturas y auditoría anteriores, sin migraciones destructivas.
+
+## Filtros desplegables y eliminación (5.86)
+
+Cada encabezado abre un cuadro independiente con valores únicos, conteos, búsqueda y selección por casillas, como Excel; no hay fila de entradas en la tabla. Los valores se consultan en servidor con paginación y respetan los demás filtros. Seleccionar todo utiliza exclusiones para conservar correctamente valores aún no descargados. Los filtros se pueden quitar o cancelar, y los activos se distinguen en dorado. Las entradas de operador/día/lote están agrupadas en un apartado plegable. Tabla y casillas centradas.
+
+El botón Eliminar requiere confirmación y versión vigente. Marca el registro en `herramientas_eliminados` y registra el actor/fecha en auditoría, sin borrar el cálculo original ni sus tarifas. Los eliminados no se listan, no aportan valores al filtro y no se pueden imprimir por selección anterior. La migración es exclusivamente aditiva (`CREATE TABLE IF NOT EXISTS`); conservar respaldos y registros existentes.
