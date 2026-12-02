@@ -39,3 +39,9 @@ El botón Eliminar requiere confirmación y versión vigente. Marca el registro 
 ### Encabezados estables (5.86.1)
 
 La celda completa del título abre su filtro, sin botón o flecha adicional junto al texto. Altura de 72 px y columnas de ancho fijo; activar o quitar un filtro conserva el contenido y las dimensiones del encabezado. El filtro activo se indica con una línea dorada superpuesta, sin modificar el espacio del texto. Verificado mediante comparación de dimensiones antes/después de filtrar, junto con selección PDF, eliminación y vista móvil.
+
+## Aviso R51 / CRM (5.87)
+
+Se cotejó 1A74-003-037, punto 5.2.18, páginas 8–9. Con cambio de rama registrado en categoría igual, paga 100% de la diferencia. Sin requisito, para los supuestos de autorización del punto, paga la diferencia sin exceder 35% del salario de la persona nivelada. El porcentaje límite se calcula sobre el salario, no sobre la diferencia. La base de cómputo sigue el Excel aportado: SMI actual (con concepto 22) / 30 × días a pagar. El cálculo numérico anterior se conserva; se añade desglose estructurado con si topa, porcentaje pagado de diferencia, porcentaje de diferencia respecto del salario y porcentaje de pago respecto de esa base, incluyendo casos sin diferencia o al límite.
+
+El aviso aparece en revisión y en el detalle de cálculos nuevos, con sustento en línea y enlace al PDF original autenticado desde la captura R51/CRM. Se conserva esa explicación en el resultado de cada caso nuevo. Las capturas anteriores no se recalculan ni se modifican. Casos de prueba: inferior/igual/superior al límite, con requisito y diferencia cero; navegador PC/móvil y PDF normativo disponible.
