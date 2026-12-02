@@ -35,3 +35,7 @@ La tabla del historial muestra las mismas doce columnas y valores del PDF, adem�
 Cada encabezado abre un cuadro independiente con valores únicos, conteos, búsqueda y selección por casillas, como Excel; no hay fila de entradas en la tabla. Los valores se consultan en servidor con paginación y respetan los demás filtros. Seleccionar todo utiliza exclusiones para conservar correctamente valores aún no descargados. Los filtros se pueden quitar o cancelar, y los activos se distinguen en dorado. Las entradas de operador/día/lote están agrupadas en un apartado plegable. Tabla y casillas centradas.
 
 El botón Eliminar requiere confirmación y versión vigente. Marca el registro en `herramientas_eliminados` y registra el actor/fecha en auditoría, sin borrar el cálculo original ni sus tarifas. Los eliminados no se listan, no aportan valores al filtro y no se pueden imprimir por selección anterior. La migración es exclusivamente aditiva (`CREATE TABLE IF NOT EXISTS`); conservar respaldos y registros existentes.
+
+### Encabezados estables (5.86.1)
+
+La celda completa del título abre su filtro, sin botón o flecha adicional junto al texto. Altura de 72 px y columnas de ancho fijo; activar o quitar un filtro conserva el contenido y las dimensiones del encabezado. El filtro activo se indica con una línea dorada superpuesta, sin modificar el espacio del texto. Verificado mediante comparación de dimensiones antes/después de filtrar, junto con selección PDF, eliminación y vista móvil.
