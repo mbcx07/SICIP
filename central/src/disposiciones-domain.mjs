@@ -12,7 +12,7 @@ export function validarDisposicion(raw,hoy){const d={},require=(v,msg)=>{if(!v)t
  for(const [key,max]of Object.entries({oficina:15,estado:25,matricula:30,nombre:220,situacion:25,tipo:20,movimiento:30,numero_oficio:120,juzgado:220,expediente:120,tipo_beneficio:50,beneficiario:220,mes_inclusion:7,quincena_inclusion:7,medio:15,observaciones:2500,respuesta_referencia:300,tesoreria_referencia:300,bancarios:20,medio_pago:30,busqueda_nominal:25,busqueda_siap:25,busqueda_ptdam:25,calculo_referencia:1500,relacionada:36,otra_disposicion:250,analisis:4000,conclusion:4000})){require(raw[key]==null||typeof raw[key]==='string','Campo inválido: '+key);d[key]=String(raw[key]||'').trim();require(d[key].length<=max,'Campo demasiado largo: '+key);}
  for(const key of ['fecha_oficio','fecha_recepcion','fecha_gestion','fecha_inicio','fecha_inclusion','sello_juridico','respuesta_fecha','tesoreria_fecha','retro_desde','retro_hasta','fecha_compromiso','fecha_conclusion']){d[key]=raw[key]||'';require(!d[key]||fechaValida(d[key]),'Fecha inválida: '+key);}
  d.sin_matricula=raw.sin_matricula===true;d.respuesta_enviada=raw.respuesta_enviada===true;if(d.respuesta_enviada)d.estado='RESPONDIDA';
- const recepcion=['RECIBIDA','BUSQUEDA','ANALISIS','DATOS_PENDIENTES'].includes(d.estado);
+ const recepcion=['RECIBIDA','BUSQUEDA','ANALISIS','DATOS_PENDIENTES','RESPONDIDA'].includes(d.estado);
  require(OFICINAS[d.oficina]&&ESTADOS[d.estado],'Selecciona oficina y estado.');
  require((!d.tipo&&recepcion)||DISPOSICIONES[d.tipo],'Indica el tipo de disposición.');
  require(d.tipo!=='OTRA'||d.otra_disposicion,'Especifica qué tipo de disposición se recibió.');if(d.tipo!=='OTRA')d.otra_disposicion='';
