@@ -29,3 +29,9 @@ Cada trabajador debe confirmar cada dirección mediante el código enviado desde
 ## Verificación
 
 Pruebas de API: privacidad por matrícula, contacto obligatorio, correo válido/confirmado, cuotas de códigos, endpoints push, cambio de propietario, entrega única, estados, reintentos e idempotencia. Cifrado descifrado y VAPID verificado con implementación independiente node:crypto. Service worker probado sin ventanas abiertas y navegación restringida al mismo origen. Navegador: registro de contacto/dispositivo simulado, seguimiento, cámara simulada con QR decodificado usando jsQR real, impresión PECV y móvil. Las pruebas usan cuentas y datos sintéticos, sin mensajes reales. Pases, contratación y vacaciones conservan sus pruebas de regresión.
+
+## Disposiciones y cierre de perfil (5.89)
+
+El cron genera desde las 09:00 de Baja California Sur un aviso por disposición, operador creador y fecha compromiso, sólo el día capturado para entrega a Jurídicos y mientras esté abierta. Usa los correos verificados y las suscripciones existentes. No incluye nombres de afectados, beneficiarios ni montos en el aviso. El enlace abre la disposición después de autenticar y comprobar permisos. Clave idempotente por oficio/fecha/operador; la fecha cambiada, el cierre o el cambio de día invalidan los envíos pendientes antes de expandir y antes de entregar al proveedor. No ejecutar cron manual en producción para probar. Conservar secretos de correo y VAPID al desplegar (`--keep-vars`).
+
+Perfil permite cerrar con datos personales completos y al menos un correo registrado y verificado. Un segundo correo pendiente no bloquea módulos ni se usa para envíos. El botón Confirmar y cerrar perfil queda visible al terminar los pasos de registro/vinculación, deshabilitado sólo si falta un requisito o hay cambios sin guardar. No se cambian cuentas, roles, contraseñas ni marcas de verificación al corregir este comportamiento.

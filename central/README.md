@@ -190,3 +190,11 @@ La calculadora de Personal captura días laborados (8 por defecto), sin fechas i
 ### Selectores de herramientas (5.83.1)
 
 Las categorías se muestran por nombre y jornada, sin números de fila de Excel. Duplicados idénticos se presentan una sola vez; las variantes de Conceptos con tarifas distintas se distinguen por su tarifa 002. Los identificadores internos y las filas de las fuentes se conservan para reproducir cálculos. El selector de bases muestra una opción por quincena, prioriza el corte activo y luego el último validado; no borra cargas históricas. Al copiar un cálculo anterior conserva explícitamente su corte original.
+
+## Disposiciones: compromiso y respuesta a Jurídicos (5.89)
+
+Firmantes de nuevos informes: Lic. Moisés Beltrán Castro, Natalia Quróz Vargas y Lic. Yerazka Penélope Aguilar Salazar, conforme a la indicación del administrador. Los informes ya emitidos conservan sus firmantes y contenido históricos; se puede emitir uno nuevo con la configuración corregida. No sobrescribir informes ni eventos.
+
+El tablero incluye Editar visible por registro, fecha de recepción, compromiso de entrega a Jurídicos y quincena de inclusión. Captura y actualización conservan folio, autor y control de versión. La casilla «Confirmo que ya envié la respuesta a Jurídicos», con fecha y referencia del envío, guarda estado RESPONDIDA y fecha de conclusión: semáforo verde y proceso finalizado. Desmarcarla permite registrar una reapertura con motivo. El compromiso es una fecha capturada por el área, no un plazo legal inferido. Las altas siguen siendo recepciones; no se puede crear una disposición ya cerrada.
+
+Recordatorios centralizados y corrección de cierre del perfil: [notifications/README.md](notifications/README.md). La revisión de 99034023 detectó el bloqueo por un segundo correo no verificado pese a tener uno vinculado y todos los campos completos; tres perfiles presentaban esa combinación. Se corrigió la condición compartida sin modificar permisos ni datos personales. Probado también con cuenta sintética AREA_PERSONAL y accesos limitados a Inicio, Mis trámites, Pases y Disposiciones.
