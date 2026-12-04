@@ -198,7 +198,7 @@ const AdminMode: React.FC<AdminProps> = (props) => {
       setPositions(positions.map(p => p.id === target.id ? { ...p, status: 'ASSIGNED', assignment: newAssignment } : p));
       closeAllModals();
       setSelectedFiles({});
-      alert("Documentos cargados. Guarda los cambios en la nube para confirmar el registro.");
+      alert("Asignación preparada. Guarda los cambios en la nube para confirmarla y retirar la plaza de la publicidad.");
     } catch (err: any) { alert("Error al guardar registro: " + err.message); }
     setUploading(false);
   };
@@ -256,7 +256,7 @@ const AdminMode: React.FC<AdminProps> = (props) => {
                   <tr><th className="px-6 md:px-8 py-5">No. Plaza</th><th className="px-6 md:px-8 py-5">Especialidad</th><th className="px-6 md:px-8 py-5">Asignación</th><th className="px-6 md:px-8 py-5 w-48">Avance</th><th className="px-6 md:px-8 py-5 text-right">Acciones</th></tr>
                 </thead>
                 <tbody className="divide-y divide-slate-50">
-                  {positions.filter(p => p.specialty.toLowerCase().includes(searchTerm.toLowerCase())).map(p => (
+                  {positions.filter(p => p.specialty.toLowerCase().includes(searchTerm.toLowerCase())).sort((a,b)=>a.id.localeCompare(b.id,'es',{numeric:true})).map(p => (
                     <tr key={p.id} className="hover:bg-slate-50">
                       <td className="px-6 md:px-8 py-5 font-mono font-bold text-slate-400 text-sm">#{p.id}</td>
                       <td className="px-6 md:px-8 py-5 font-black text-slate-800 uppercase text-xs">{p.specialty}<br/><span className="text-[10px] font-bold text-slate-400">{p.medicalUnit}</span></td>
