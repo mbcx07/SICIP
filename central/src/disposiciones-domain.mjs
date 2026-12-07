@@ -1,10 +1,10 @@
 export const OFICINAS={FUERZA:'Oficina de Fuerza de Trabajo',RETIRO:'Oficina de Retiro Laboral'};
 export const DISPOSICIONES={FAMILIAR:'Familiar · pensión alimenticia',MERCANTIL:'Mercantil · embargo',OTRA:'Otra disposición'};
-export const MOVIMIENTOS={INCLUSION:'Inclusión',MODIFICACION:'Modificación',RETENCION:'Retención',CANCELACION:'Cancelación',INFORMACION:'Solicitud de información',REEXPEDICION:'Reexpedición de cheques',INFORME_CANTIDADES:'Informe de cantidades aplicadas'};
+export const MOVIMIENTOS={INCLUSION:'Inclusión',MODIFICACION:'Modificación',ACTUALIZACION_CUENTA:'Actualización de Cuenta Bancaria',RETENCION:'Retención',CANCELACION:'Cancelación',INFORMACION:'Solicitud de información',REEXPEDICION:'Reexpedición de cheques',INFORME_CANTIDADES:'Informe de cantidades aplicadas'};
 export const ESTADOS={RECIBIDA:'Recibida',BUSQUEDA:'En búsqueda / validación',ANALISIS:'En análisis',DATOS_PENDIENTES:'Pendiente de datos',PROGRAMADA:'Programada',APLICADA:'Aplicada / en seguimiento',NO_TRABAJADOR:'Respondida: no trabajador IMSS',RESPONDIDA:'Finalizada · respuesta enviada a Jurídicos',CONCLUIDA:'Concluida',ANULADA:'Registro anulado por corrección'};
 export const FIRMANTES=[{nombre:'Lic. Moisés Beltrán Castro',cargo:'Jefe del Departamento de Personal'},{nombre:'Natalia Quróz Vargas',cargo:'Jefa de la Oficina de Retiro Laboral'},{nombre:'Lic. Yerazka Penélope Aguilar Salazar',cargo:'Jefa de la Oficina de Fuerza de Trabajo'}];
 export const BUSQUEDAS={PENDIENTE:'Pendiente',COINCIDE:'Coincidencia localizada',SIN_COINCIDENCIA:'Sin coincidencia',NO_APLICA:'No aplica'};
-export const MOVIMIENTOS_RETIRO=['INCLUSION','RETENCION','CANCELACION'];
+export const MOVIMIENTOS_RETIRO=['INCLUSION','RETENCION','CANCELACION','ACTUALIZACION_CUENTA'];
 export const fechaValida=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
 export function periodoQuincena(q){if(!/^20\d{2}0(?:0[1-9]|1\d|2[0-4])$/.test(q||''))throw Error('Selecciona una quincena válida.');const year=Number(q.slice(0,4)),n=Number(q.slice(-2)),month=Math.ceil(n/2);return {quincena:q,desde:`${year}-${String(month).padStart(2,'0')}-${n%2?'01':'16'}`,hasta:new Date(Date.UTC(year,month-(n%2?1:0),n%2?15:0)).toISOString().slice(0,10)};}
 export function quincenaActual(day){return day.slice(0,4)+'0'+String((Number(day.slice(5,7))-1)*2+(Number(day.slice(8,10))<=15?1:2)).padStart(2,'0');}
@@ -17,15 +17,15 @@ export function validarDisposicion(raw,hoy){const d={},require=(v,msg)=>{if(!v)t
  require((!d.tipo&&recepcion)||DISPOSICIONES[d.tipo],'Indica el tipo de disposición.');
  require(d.tipo!=='OTRA'||d.otra_disposicion,'Especifica qué tipo de disposición se recibió.');if(d.tipo!=='OTRA')d.otra_disposicion='';
  require((!d.movimiento&&recepcion)||MOVIMIENTOS[d.movimiento],'Indica el movimiento analizado.');
- require(d.oficina!=='RETIRO'||!d.movimiento||MOVIMIENTOS_RETIRO.includes(d.movimiento),'Retiro Laboral admite inclusión, retención o cancelación.');
+ require(d.oficina!=='RETIRO'||!d.movimiento||MOVIMIENTOS_RETIRO.includes(d.movimiento),'Retiro Laboral admite inclusión, retención, cancelación o actualización de cuenta bancaria.');
  require((!d.situacion&&recepcion)||['ACTIVO','JUBILADO','PENSIONADO','NO_LOCALIZADO'].includes(d.situacion),'Indica la situación de la persona.');
  require(!d.situacion||d.oficina!=='FUERZA'||['ACTIVO','NO_LOCALIZADO'].includes(d.situacion),'Las disposiciones de jubilados y pensionados corresponden a Retiro Laboral.');
  require(!d.situacion||d.oficina!=='RETIRO'||['JUBILADO','PENSIONADO'].includes(d.situacion),'Retiro Laboral corresponde a jubilados o pensionados.');
- require(d.numero_oficio&&d.fecha_recepcion&&d.fecha_gestion&&(recepcion||d.fecha_oficio),'Captura oficio, recepción y fecha de gestión; completa la fecha del oficio al analizar.');
+ require(d.numero_oficio&&d.fecha_recepcion&&d.fecha_gestion,'Captura el número de oficio, la recepción y la fecha de gestión.');
  require((!d.fecha_oficio||d.fecha_oficio<=d.fecha_recepcion)&&d.fecha_recepcion<=d.fecha_gestion&&d.fecha_gestion<=hoy,'Las fechas deben seguir el orden oficio, recepción y gestión; la gestión no puede ser futura.');
  require(['FISICO','DIGITAL'].includes(d.medio),'Indica si la recepción fue física o digital.');
  require((!d.matricula||/^[A-Za-z0-9._-]{1,30}$/.test(d.matricula))&&(recepcion||d.sin_matricula||d.matricula),'Selecciona una matrícula o indica que no está localizada.');
- if(!recepcion&&d.sin_matricula)require(d.nombre,'Captura el nombre de la persona afectada.');
+ if(!recepcion&&d.sin_matricula)require(d.nombre,'Captura el nombre de la persona a quien se aplica el descuento.');
  require(!d.fecha_compromiso||d.fecha_compromiso>=d.fecha_recepcion,'El compromiso de seguimiento no puede ser anterior a la recepción.');
  require(!d.fecha_conclusion||d.fecha_conclusion>=d.fecha_recepcion&&d.fecha_conclusion<=d.fecha_gestion,'La conclusión debe ubicarse entre la recepción y la gestión registrada.');
  if(d.estado==='CONCLUIDA')require(d.analisis.length>=5&&d.conclusion.length>=5&&d.fecha_conclusion,'Para concluir registra el análisis, la conclusión y su fecha.');
