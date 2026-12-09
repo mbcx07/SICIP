@@ -1,3 +1,5 @@
+// Compare against server values, not defaults displayed by the form.
+export function baseAutoguardado(guardado,visible){return Object.fromEntries(Object.entries(visible).map(([k,v])=>[k,typeof v==='boolean'?guardado[k]===true:String(guardado[k]??'')]));}
 // Serial saves with immutable retry requests. Acknowledgements never replace newer input.
 export function crearAutoguardado({leer,preparar,inicial=null,validar=()=>'',estado=()=>{},demora=600}){
  let confirmado=inicial===null?null:structuredClone(inicial),operacion=null,enCurso=null,timer=null,error=null,parado=false;
