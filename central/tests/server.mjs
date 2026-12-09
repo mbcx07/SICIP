@@ -7,6 +7,12 @@ let snapshot=fixture();if(process.argv[3]){snapshot=JSON.parse(await fs.readFile
 let draftSource=null;if(process.env.SICIP_TEST_DRAFT){const d=await (await import('./draft-fixture.mjs')).draftFixture(DB);snapshot=d.snapshot;draftSource=d.draftSource;const {decodeDraft}=await import('../src/draft-data.mjs');await DB.prepare("INSERT INTO draft_bcs_estado VALUES('principal',1,?,'today','TESTADMIN')").bind(JSON.stringify(decodeDraft({mapValue:{fields:draftSource.fields}}))).run();}
 const {seedCatalogo}=await import('../src/recepcion-catalogo-seed.mjs');await seedCatalogo(DB);
 if(process.env.SICIP_TEST_CONVOCATORIAS){snapshot.plazas[0].tipo_plaza_codigo='1';snapshot.personas[0].categoria_padron='Jefatura sintética';}
+if(process.env.SICIP_TEST_CATEGORIAS_MEDICAS){
+ for(let i=1;i<=52;i++){const mat='MNF'+String(i).padStart(3,'0');snapshot.personas.push({matricula:mat,nombre:'MÉDICO NO FAMILIAR DE PRUEBA '+i,tipo_contratacion_codigo:i===1?'2':'8',tipo_contratacion_clave:i===1?'02':'08',status_codigo:'1',puesto_padron:'20360180',categoria_padron:'MEDICO NO FAMILIAR 80'});}
+ for(let i=1;i<=2;i++)snapshot.personas.push({matricula:'MF00'+i,nombre:'MÉDICO FAMILIAR DE PRUEBA '+i,tipo_contratacion_codigo:i===1?'2':'8',tipo_contratacion_clave:i===1?'02':'08',status_codigo:'1',puesto_padron:i===1?'20360180':'20360280',categoria_padron:i===1?'MEDICO NO FAMILIAR 80':'MEDICO FAMILIAR 80'});
+ for(const [id,ocupante,puesto,categoria]of [['201','MF001','20360280','MEDICO FAMILIAR 80'],['202',null,'20360280','MEDICO FAMILIAR 80'],['301','MNF001','20360180','MEDICO NO FAMILIAR 80'],['302',null,'20360180','MEDICO NO FAMILIAR 80']])snapshot.plazas.push({plaza_id:id,ocupante_matricula:ocupante,titular_matricula:null,puesto,categoria,tipo_contratacion_codigo:'2',departamento:'DEP1',departamento_nombre:'Unidad de prueba'});
+ Object.assign(snapshot.counts,{personas:snapshot.personas.length,plazas:snapshot.plazas.length,ocupadas:3,sin_ocupante:3});
+}
 await seed(DB,snapshot,'11111111-1111-4111-8111-111111111111',true);
 if(process.env.SICIP_TEST_PASES_HISTORIAL){
  const {gzipSync}=await import('node:zlib');const rows=[{id:'old-part',clase:'INCIDENCIA',concepto:'PIP',inicio:'2026-01-10',estado_origen:'V'},{id:'old-ofic',clase:'INCIDENCIA',concepto:'PIO',inicio:'2026-10-10',estado_origen:'V'},{id:'old-med',clase:'INCIDENCIA',concepto:'PIM',inicio:'2026-11-10',estado_origen:'V'},{id:'pending',clase:'INCIDENCIA',concepto:'PIP',inicio:'2026-11-15',estado_origen:'E'}];

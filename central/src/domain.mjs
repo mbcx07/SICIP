@@ -4,6 +4,17 @@ export const TC = Object.freeze({'01':'Confianza','02':'Base','03':'Temporal','0
 export const text = v => v == null ? '' : String(v).trim();
 export const searchKey = v => text(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\//g,' ').replace(/\s+/g,' ');
 export const tcKey = v => /^\d+$/.test(text(v)) ? String(Number(v)).padStart(2,'0') : text(v);
+// Position code and exact category text distinguish MF from MNF; unit/service names never classify.
+export function categoriaMedica(row={}){
+ const puesto=text(row.puesto||row.puesto_padron);
+ if(/^203601[0-9]{2}$/.test(puesto))return 'MNF';
+ if(/^203602[0-9]{2}$/.test(puesto))return 'MF';
+ if(/^[0-9]{8}$/.test(puesto))return '';
+ const categoria=searchKey(row.categoria||row.descripcion||row.categoria_padron);
+ if(/^medico no familiar(?: [0-9]+)?$/.test(categoria))return 'MNF';
+ if(/^medico familiar(?: [0-9]+)?$/.test(categoria))return 'MF';
+ return '';
+}
 const nullable = v => ['', '0', '#N/A'].includes(text(v)) ? null : text(v);
 const required = (value,msg) => {if(!value) throw Error(msg);};
 const validKey = v => typeof v==='string' && /^[\p{L}\p{N}._:-]{1,120}$/u.test(v);
