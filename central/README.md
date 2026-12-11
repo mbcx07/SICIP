@@ -224,3 +224,9 @@ Para formularios anteriores que siguen abiertos, una actualización que omite si
 ### Consulta por categoría médica (5.91.2)
 
 La consulta compartida de personas y plazas incorpora Categoría: todas, médicos familiares o médicos no familiares. Prioriza el puesto vigente (203602xx / 203601xx); un puesto numérico vigente de otra categoría prevalece sobre una descripción anterior. En registros sin código válido permite la descripción médica exacta normalizada. No clasifica por unidad, servicio ni coincidencias parciales de texto. Personas sin plaza usan su categoría del padrón. El filtro se combina con búsqueda, contratación, ocupación y paginación, sin modificar datos ni ampliar permisos. La página pública DRAFT conserva su presentación y catálogos.
+
+### Publicidad Mini Draft de Enfermería (5.92)
+
+Inicio muestra un aviso institucional adaptado del cartel, visible para los usuarios del 11 al 18 de diciembre de 2026 en horario de Baja California Sur (UTC−7). Destaca Aula 2 de la Jefatura de Servicios de Desarrollo de Personal, OOAD Baja California Sur, La Paz. Conserva categorías participantes, contacto para la cita, Draft del 15 al 18, vacantes definitivas nacionales e interinas del OOAD e inicio de labores condicionado al 16/01/2027. La fecha de inicio de labores no extiende la vigencia del anuncio.
+
+La visibilidad usa la hora del servidor recibida en Inicio; un temporizador lo oculta al llegar al 19/12 a las 00:00 locales, incluso con la vista abierta. También se reevalúa en respuestas de actualización que no cambian las estadísticas. El anuncio conserva su nodo y el desplegable al refrescar, y cancela el temporizador al desmontar Inicio. No requiere migraciones ni modifica datos de personas, trámites o DRAFT médico.
