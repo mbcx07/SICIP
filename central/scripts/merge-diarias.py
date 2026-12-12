@@ -33,7 +33,7 @@ def key(mid,r):
  if not ref or ref=='0':identity += [r.get('duracion'),r.get('horario'),r.get('turno')]
  return 'i:'+hashlib.sha256(json.dumps(identity,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
 def group_key(mid,r):return (mid,r['inicio'],r['concepto'],numeric_id(r.get('plaza')),numeric_id(r.get('puesto')))
-def core(r):return {k:r.get(k) for k in ['concepto','inicio','fin','duracion','plaza','puesto','jornada','horario','turno','sustituye','plaza_sustituida','puesto_sustituido','referencia','estado_origen']}
+def core(r):return {k:r.get(k) for k in ['concepto','inicio','fin','duracion','importe','hora_inicial','hora_final','plaza','puesto','jornada','horario','turno','sustituye','plaza_sustituida','puesto_sustituido','referencia','estado_origen']}
 def xml_rows(sheet):
  with sheet._get_source() as src:
   for _,node in ET.iterparse(src,events=['end']):

@@ -26,6 +26,14 @@ class DiariasTests(unittest.TestCase):
  def test_auxiliary_without_status_is_not_confirmed(self):
   row={'Matricula':'123','Incidencia':'72','Fecha':'20/07/2026','Duracion':8,'Serial':'500','Plaza':'101','Puesto':'CAT1'}
   _,r,error=m.daily_fact({m.norm(k):v for k,v in row.items()});self.assertIsNone(error);self.assertEqual(r['estado_origen'],'PENDIENTE_VALIDAR')
+ def test_amount_and_pass_time_corrections_replace_existing_reference(self):
+  with tempfile.TemporaryDirectory() as tmp:
+   d=Path(tmp);head='Matricula,Concepto,Fecha inicial,Fecha Final,Duracion,Importe,Transaccion,Plaza,Puesto,Hora inicial,Hora final\n'
+   (d/'base.json').write_text(json.dumps({'fuentes':[],'cobertura':{},'historiales':[]}))
+   (d/'old.csv').write_text(head+'123,37,01/11/2026,01/11/2026,2,100,500,101,CAT1,08:00,10:00\n')
+   (d/'corrected.csv').write_text(head+'123,37,01/11/2026,01/11/2026,2,-100,500,101,CAT1,08:00,10:00\n'+'123,37,01/11/2026,01/11/2026,2,-100,500,101,CAT1,09:00,11:00\n')
+   with contextlib.redirect_stdout(io.StringIO()):out=m.merge(d/'base.json',[d/'old.csv',d/'corrected.csv'],d/'out.json',d/'audit.json')
+   rows=out['historiales'][0]['registros'];self.assertEqual(len(rows),1);self.assertEqual(rows[0]['importe'],-100);self.assertEqual(rows[0]['hora_inicial'],'09:00');self.assertEqual(rows[0]['hora_final'],'11:00');self.assertEqual(out['conteos']['referencias_actualizadas'],2)
  def test_identifiers_and_dates(self):
   self.assertEqual(m.numeric_id('1.234E+8'),'123400000');self.assertEqual(m.date('46230'),'2026-07-27');self.assertEqual(m.date('16/10/2026'),'2026-10-16');self.assertEqual(m.norm('Matrícula'),'matricula')
  def test_transactions_stable_reference_dedup_and_correction(self):
