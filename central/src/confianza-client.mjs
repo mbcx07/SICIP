@@ -3,7 +3,7 @@ import {vincularBusquedaTrabajador} from './trabajador-search-client.mjs';
 import {formato,ajustar,esc} from './confianza-print.mjs';
 
 const grupos={
- 'Nombramiento y propuesta':'tipo Tipo|inicio Inicio de labores|fecha Elaboración|numero Número de propuesta|convocatoria Convocatoria|emision Modalidad|oficio Oficio de la Comisión|motivo Motivo|lugar Lugar|ooad OOAD|quincena Quincena de inclusión',
+ 'Nombramiento y propuesta':'tipo Tipo de nombramiento|inicio Inicio de labores|fecha Fecha de elaboración|numero Número de propuesta|convocatoria Convocatoria|emision Modalidad|oficio Oficio de la Comisión|motivo Motivo|lugar Lugar|ooad OOAD|quincena Quincena de inclusión',
  'Plaza a ocupar':'unidad Unidad de servicio|puesto Clave y nombre del puesto|clave Clave de categoría|categoria Categoría|sueldo Sueldo mensual|marca Marca de ocupación|marcaTexto Descripción de marca|departamento Clave departamental|descripcion Departamento|area Área de responsabilidad|descanso Descansos|sexo Sexo señalado en la propuesta|turno Turno|claveHorario Clave de horario|horario Horario',
  'Candidato y procedencia':'nombre Nombre|origen Adscripción de origen|departamentoOrigen Clave departamental|ip Adscripción IP|procedencia Contratación de origen|claveOrigen Clave de categoría|categoriaOrigen Categoría de origen|sueldoOrigen Sueldo mensual de origen|plazaOrigen Plaza de origen|especialidad Clave de especialidad|especialidadNombre Especialidad|umf Unidad de atención médica|rfc RFC|curp CURP|nss Número de afiliación',
  'Último ocupante y titular':'anterior Matrícula anterior|nombreAnterior Nombre anterior|baja Marca de baja|motivoBaja Motivo de baja|fechaBaja Fecha de baja|titular Matrícula titular|nombreTitular Nombre titular|bajaTitular Marca de baja titular|motivoTitular Motivo de baja titular|fechaTitular Fecha de baja titular|lugarTitular Lugar de baja',
@@ -15,11 +15,11 @@ const btn=(id,t)=>`<button type="button" data-act="${id}">${t}</button>`;
 const fmt=s=>new Date(s).toLocaleString('es-MX',{timeZone:'America/Mazatlan'});
 function field(x,d){
  const [k,...label]=x.split(' '),v=d[k]??'',attr='name="'+k+'" '+(['inicio','tipo','nombre','unidad','categoria','fecha','puesto'].includes(k)?'required':'');
- return `<label>${esc(label.join(' '))}${opciones[k]?`<select ${attr}><option value="">Seleccionar…</option>${opciones[k].map(y=>`<option ${y===v?'selected':''}>${y}</option>`).join('')}</select>`:`<input ${attr} type="${['inicio','fecha'].includes(k)?'date':'text'}" maxlength="200" value="${esc(v)}">`}</label>`;
+ return `<label>${esc(label.join(' '))}${attr.includes('required')?' *':''}${opciones[k]?`<select ${attr}><option value="">Seleccionar…</option>${opciones[k].map(y=>`<option ${y===v?'selected':''}>${y}</option>`).join('')}</select>`:`<input ${attr} type="${['inicio','fecha'].includes(k)?'date':'text'}" maxlength="200" value="${esc(v)}">`}</label>`;
 }
 export function abrir(button,uuid){
  const p=document.createElement('section');p.className='sicip-coberturas personal-module';p.dataset.sicipModulePanel='confianza';
- p.innerHTML=`<header class="coverage-head"><div><h1>Confianza B</h1><p>Propuesta de ocupación · CB-14 y nombramiento · CB-15</p></div></header><div class="coverage-actions">${btn('nuevo','Nuevo registro')+btn('lista','Relación')+btn('log','Impresiones')}</div><p role="status"></p><div data-content></div>`;
+ p.innerHTML=`<header class="coverage-head"><div><h1>Confianza B</h1><p>Propuesta de ocupación · CB-14 y nombramiento · CB-15</p></div></header><div class="coverage-actions">${btn('nuevo','Nuevo movimiento')+btn('lista','Relación')+btn('log','Impresiones')}</div><p role="status"></p><div data-content></div>`;
  window.SICIPModuleHost.mount(p,button);
  const find=s=>p.querySelector(s),box=find('[data-content]'),msg=t=>find('[role=status]').textContent=t;
  let sec=0,dirty=false;
@@ -27,33 +27,117 @@ export function abrir(button,uuid){
   if(b)b.disabled=true;
   try{await fn();}catch(e){msg(e.message);find('[role=status]').scrollIntoView({block:'center'});}finally{if(b)b.disabled=false;}
  }
- function nuevo(){
-  ++sec;msg('Selecciona al candidato y la plaza de destino.');
-  box.innerHTML='<form class="coverage-card"><div class="coverage-grid"><label>Trabajador<input name="m" required></label><label>Plaza a ocupar<input name="p" required inputmode="numeric" pattern="[0-9]+" list="cb-plazas" autocomplete="off"><datalist id="cb-plazas"></datalist></label></div><button class="primary">Cargar datos</button></form>';
-  const f=find('form'),{m,p:pl}=f.elements;
-  vincularBusquedaTrabajador(m,{notify:false,onSelect:x=>m.value=x.matricula});
-  let timer;
-  pl.oninput=()=>{clearTimeout(timer);const v=pl.value;find('datalist').innerHTML='';if(!/^\d+$/.test(v))return;
-   timer=setTimeout(()=>run(async()=>{const rows=await api('plazas?p='+v);if(pl.isConnected&&pl.value===v)find('datalist').innerHTML=rows.map(r=>`<option value="${esc(r.plaza)}">${esc(r.categoria+' · '+r.unidad)}</option>`).join('');}),180);};
-  f.onsubmit=e=>{e.preventDefault();run(async()=>{const r=await api('datos?'+new URLSearchParams(new FormData(f)));if(f.isConnected)editar({uuid:crypto.randomUUID(),version:0,datos:r.datos},r.aviso);},e.submitter);};
- }
- function editar(r,note=''){
-  ++sec;dirty=false;const d=r.datos;msg(note||'Revisa los datos antes de imprimir.');
-  box.innerHTML=`<form><h2>${esc(d.nombre)} · ${esc(d.matricula)}</h2><p>Plaza ${esc(d.plaza)} · Corte ${esc(d.corte)}</p>${Object.entries(grupos).map(([title,fields],i)=>`<details class="coverage-card" ${i<2?'open':''}><summary><b>${title}</b></summary><div class="coverage-grid">${fields.split('|').map(x=>field(x,d)).join('')}</div></details>`).join('')}<div class="coverage-actions"><button class="primary">Guardar cambios</button>${btn('CB14','Propuesta CB-14')+btn('CB15','Nombramiento CB-15')}</div></form>`;
-  const f=find('form');f.oninput=()=>dirty=true;
-  f.addEventListener('invalid',e=>e.target.closest('details').open=true,true);
-  const guardar=async()=>{
-   if(!f.reportValidity())return false;
-   if(!r.version||dirty){
-    const datos={...d,...Object.fromEntries(new FormData(f))};
-    f.inert=true;
-    try{r=await api('guardar',{uuid:r.uuid,version:r.version,datos});dirty=false;msg('Registro guardado en línea · '+r.id);}finally{f.inert=false;}
+ function nuevo(){editar(null);}
+ function editar(r){
+  ++sec;dirty=false;msg('');
+  const sections=Object.entries(grupos);
+  box.innerHTML=`<section class="coverage-card">
+   <h2>1. Trabajador y plaza a ocupar</h2>
+   ${r?`<b>${esc(r.datos.nombre)} · Matrícula ${esc(r.datos.matricula)} · Plaza ${esc(r.datos.plaza)} · Corte ${esc(r.datos.corte)}</b>`:
+   `<p>Selecciona una coincidencia o escribe la matrícula completa. Al indicar la plaza de destino, SICIP consulta el padrón automáticamente.</p>
+   <div class="coverage-grid" data-picker><label>Trabajador<input name="m"></label><label>Plaza a ocupar<input name="p" inputmode="numeric" autocomplete="off" placeholder="Número de plaza" list="cb-plazas"><datalist id="cb-plazas"></datalist></label></div>
+   <p data-lookup role="status" aria-live="polite"></p><button type="button" data-retry hidden>Reintentar consulta</button>`}
+  </section>
+  <form novalidate>
+   <section class="coverage-card"><h2>2. Movimiento nominal</h2>
+   <p>Revisa los datos del padrón. Selecciona el tipo de nombramiento y la fecha de inicio. Completa la clave y el nombre del puesto si no hay convocatoria. Los campos con * son obligatorios.</p>
+   <p data-review></p>
+   <div class="coverage-actions"><button type="submit" class="primary" data-save></button>${btn('CB14','Imprimir propuesta')+btn('CB15','Imprimir nombramiento')}</div>
+   <p data-feedback role="status" aria-live="polite"></p></section>
+   <fieldset style="min-width:0;border:0;padding:0;margin:0" data-fields></fieldset>
+  </form>`;
+  const f=box.querySelector('form'),fields=f.querySelector('fieldset'),save=f.querySelector('[data-save]'),feedback=f.querySelector('[data-feedback]');
+  const prints=f.querySelectorAll('[data-act]'),lookup=box.querySelector('[data-lookup]'),retry=box.querySelector('[data-retry]');
+  const m=box.querySelector('[name=m]'),pl=box.querySelector('[name=p]');
+  const notice=(text,error=false)=>{feedback.textContent=text;feedback.style.color=error?'#a32028':'#00563f';};
+  function actions(){
+   save.textContent=r?.version?'Guardar cambios':'Registrar movimiento nominal';
+   save.disabled=Boolean(r?.version&&!dirty);
+   prints.forEach(b=>b.disabled=!r?.version||dirty);
+  }
+  function render(note=''){
+   const d=r?.datos||{};
+   fields.disabled=!r;
+   fields.innerHTML=sections.map(([title,items],i)=>{
+    const content=`<div class="coverage-grid">${items.split('|').map(x=>field(x,d)).join('')}</div>`;
+    return i<2?`<section class="coverage-card"><h3>${title}</h3>${content}</section>`:
+     `<details class="coverage-card"><summary style="cursor:pointer"><b>${title}</b> · Revisar y completar</summary>${content}</details>`;
+   }).join('');
+   f.querySelector('[data-review]').textContent=note;
+   notice(r?.version?'Registro guardado. Elige el formato que deseas imprimir.':r?'Revisa los apartados de abajo. Al registrar se habilitan las dos impresiones.':'Primero identifica al trabajador y la plaza para habilitar la captura.');
+   actions();
+  }
+  render();
+  let ticket=0,timer,plTimer,selected='',loaded='';
+  if(!r){
+   const key=()=>m.value.trim()+'|'+pl.value.trim();
+   const consult=async()=>{
+    clearTimeout(timer);
+    const n=++ticket,mat=m.value.trim(),num=pl.value.trim();
+    if(!f.isConnected||loaded===key())return;
+    retry.hidden=true;
+    if(!mat||!num||(!/^\d+$/.test(mat)&&mat!==selected)||!/^\d{1,15}$/.test(num)){
+     lookup.textContent=!mat?'Indica la matrícula o busca al trabajador.':!/^\d+$/.test(mat)&&mat!==selected?'Selecciona al trabajador de la lista de coincidencias.':'Escribe el número de la plaza a ocupar.';
+     return;
+    }
+    lookup.textContent='Consultando matrícula y plaza en el padrón…';
+    try{
+     const result=await api('datos?'+new URLSearchParams({m:mat,p:num}));
+     if(n!==ticket||!f.isConnected)return;
+     if(!result?.datos?.matricula)throw Error('No se recibió la ficha del trabajador.');
+     const d=result.datos;
+     r={uuid:crypto.randomUUID(),version:0,datos:d};
+     render(result.aviso);loaded=key();
+     lookup.textContent=[d.nombre,'Matrícula '+d.matricula,'Plaza '+d.plaza,d.categoria,d.unidad,'Quincena '+d.corte].filter(Boolean).join(' · ');
+    }catch(e){if(n===ticket&&f.isConnected){r=null;loaded='';lookup.textContent=e.message;retry.hidden=false;}}
+   };
+   function changed(){
+    clearTimeout(timer);++ticket;
+    if(loaded&&key()!==loaded){
+     if(box.inert)return;if(dirty&&!confirm('¿Cambiar de trabajador o plaza y descartar los cambios sin guardar?')){
+      [m.value,pl.value]=loaded.split('|');selected=m.value;return;
+     }
+     r=null;loaded='';dirty=false;render();
+    }
+    if(!r){lookup.textContent='';retry.hidden=true;timer=setTimeout(consult,450);}
    }
-   return true;
+   vincularBusquedaTrabajador(m,{notify:false,onClear:()=>{selected='';changed();},onSelect:x=>{selected=m.value=String(x.matricula);changed();consult();}});
+   pl.oninput=()=>{
+    changed();clearTimeout(plTimer);const v=pl.value.trim(),list=box.querySelector('datalist');list.replaceChildren();
+    if(!/^\d+$/.test(v))return;
+    plTimer=setTimeout(async()=>{
+     try{const rows=await api('plazas?p='+v);if(pl.isConnected&&pl.value.trim()===v)list.innerHTML=rows.map(x=>`<option value="${esc(x.plaza)}">${esc(x.categoria+' · '+x.unidad)}</option>`).join('');}
+     catch(e){if(!r&&pl.value.trim()===v)lookup.textContent=e.message;}
+    },160);
+   };
+   pl.onchange=consult;retry.onclick=consult;
+   pl.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();consult();}};
+   save.onclick=e=>{if(!r){e.preventDefault();consult();lookup.scrollIntoView({block:'center'});}};
+  }
+  f.oninput=()=>{dirty=true;actions();notice('Cambios sin guardar. Guarda el movimiento antes de imprimir.');};
+  f.onsubmit=async e=>{
+   e.preventDefault();
+   if(!r||f.inert)return;
+   const missing=[...f.querySelectorAll('[required]')].filter(el=>!el.value.trim());
+   if(missing.length){
+    for(const el of missing){const section=el.closest('details');if(section)section.open=true;}
+    const labels=missing.map(el=>el.closest('label').firstChild.textContent.replace(' *',''));
+    notice('Completa estos campos para registrar el movimiento. '+labels.join(', '),true);
+    missing[0].focus();missing[0].reportValidity();return;
+   }
+   const datos={...r.datos,...Object.fromEntries(new FormData(f))};
+   box.inert=true;notice('Guardando el movimiento en SICIP…');
+   try{
+    r=await api('guardar',{uuid:r.uuid,version:r.version,datos});
+    if(!f.isConnected)return;
+    dirty=false;
+    if(m){m.disabled=pl.disabled=true;clearTimeout(timer);++ticket;}
+    actions();notice('Movimiento '+r.id+' registrado. Elige Imprimir propuesta o Imprimir nombramiento.');
+   }catch(e){notice(e.message,true);}
+   finally{box.inert=false;feedback.scrollIntoView({block:'center'});}
   };
-  f.onsubmit=e=>{e.preventDefault();run(guardar,e.submitter);};
-  for(const b of f.querySelectorAll('[data-act]'))b.onclick=()=>run(async()=>{
-   if(!await guardar()||!f.isConnected)return;
+  for(const b of prints)b.onclick=()=>run(async()=>{
+   if(!r?.version||dirty||!f.isConnected)return;
    const t=b.dataset.act,dialog=mostrarDocumento(formato(r.datos,t),{titulo:t==='CB14'?'Propuesta CB-14':'Nombramiento CB-15'});
    const print=dialog.querySelector('[data-print]'),frame=dialog.querySelector('iframe'),status=dialog.querySelector('[data-status]');
    const original=print.onclick;
@@ -83,7 +167,7 @@ export function abrir(button,uuid){
    X.utils.book_append_sheet(w,s,'Confianza B');X.writeFile(w,'Confianza-B.xlsx');
   },e.target);
  }
- for(const b of p.querySelectorAll(':scope > .coverage-actions button'))b.onclick=()=>{if(dirty&&!confirm('¿Salir sin guardar los cambios?'))return;dirty=false;run(()=>b.dataset.act==='nuevo'?nuevo():lista(b.dataset.act==='log'),b);};
+ for(const b of p.querySelectorAll(':scope > .coverage-actions button'))b.onclick=()=>{if(box.inert)return;if(dirty&&!confirm('¿Salir sin guardar los cambios?'))return;dirty=false;run(()=>b.dataset.act==='nuevo'?nuevo():lista(b.dataset.act==='log'),b);};
  if(uuid)run(async()=>{const row=(await api('historial')).find(r=>r.uuid===uuid);if(row)editar(row);else msg('Registro no disponible.');});
  else nuevo();
 }

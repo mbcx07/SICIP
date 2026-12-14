@@ -16,7 +16,7 @@ export async function confianzaAPI(request,env,{session,account,cleanUser,body,c
  if(request.method==='GET'){
   if(path==='historial')return json((await all('SELECT * FROM confianza_b WHERE eliminado=0 ORDER BY actualizado DESC')).map(decode));
   if(path==='impresiones')return json((await all("SELECT e.*,b.id numero FROM confianza_eventos e JOIN confianza_b b ON b.uuid=e.registro WHERE accion IN ('CB14','CB15') ORDER BY fecha DESC")).map(decode));
-  const c=await current(env),m=q.get('m'),p=q.get('p');
+  const c=await current(env),m=(q.get('m')||'').trim(),p=(q.get('p')||'').trim().replace(/^0+(?=\d)/,'');
   if(path==='plazas'){
    assert(/^\d{1,15}$/.test(p),400,'Escribe el número de plaza.');
    return json(await all("SELECT plaza,json_extract(json,'$.categoria') categoria,json_extract(json,'$.departamento_nombre') unidad FROM plazas WHERE corte=? AND plaza LIKE ? ORDER BY length(plaza),plaza LIMIT 15",c.id,p+'%'));
@@ -25,7 +25,8 @@ export async function confianzaAPI(request,env,{session,account,cleanUser,body,c
   const get=async(s,...v)=>JSON.parse((await sql(s,...v).first())?.json||'null');
   const persona=id=>get('SELECT json FROM personas WHERE corte=? AND matricula=?',c.id,id);
   const a=await persona(m),z=await get('SELECT json FROM plazas WHERE corte=? AND plaza=?',c.id,p);
-  assert(a&&z,404,'Verifica matrícula y plaza en el corte actual.');
+  assert(a,404,'No se encontró la matrícula en la quincena '+c.quincena+'. Selecciona al trabajador por nombre.');
+  assert(z,404,'No se encontró la plaza en la quincena '+c.quincena+'. Verifica el número de destino.');
   const origen=(await all('SELECT json FROM plazas WHERE corte=? AND ocupante=?',c.id,m)).map(x=>JSON.parse(x.json));
   const o=origen.length===1?origen[0]:{},t=z.titular_matricula?await persona(z.titular_matricula):null;
   const conv=JSON.parse((await sql('SELECT payload FROM convocatorias WHERE plaza=? ORDER BY inicio DESC LIMIT 1',p).first())?.payload||'null');

@@ -2,7 +2,7 @@ export const OFICINAS={FUERZA:'Oficina de Fuerza de Trabajo',RETIRO:'Oficina de 
 export const DISPOSICIONES={FAMILIAR:'Familiar · pensión alimenticia',MERCANTIL:'Mercantil · embargo',OTRA:'Otra disposición'};
 export const MOVIMIENTOS={INCLUSION:'Inclusión',MODIFICACION:'Modificación',ACTUALIZACION_CUENTA:'Actualización de Cuenta Bancaria',RETENCION:'Retención',CANCELACION:'Cancelación',INFORMACION:'Solicitud de información',REEXPEDICION:'Reexpedición de cheques',INFORME_CANTIDADES:'Informe de cantidades aplicadas'};
 export const ESTADOS={RECIBIDA:'Recibida',BUSQUEDA:'En búsqueda / validación',ANALISIS:'En análisis',DATOS_PENDIENTES:'Pendiente de datos',PROGRAMADA:'Programada',APLICADA:'Aplicada / en seguimiento',NO_TRABAJADOR:'No trabajador IMSS',RESPONDIDA:'Finalizada · respuesta enviada a Jurídicos',CONCLUIDA:'Pendiente de respuesta a Jurídicos',ANULADA:'Eliminado por error de captura'};
-export const FIRMANTES=[{nombre:'Lic. Moisés Beltrán Castro',cargo:'Jefe del Departamento de Personal'},{nombre:'Natalia Quróz Vargas',cargo:'Jefa de la Oficina de Retiro Laboral'},{nombre:'Lic. Yerazka Penélope Aguilar Salazar',cargo:'Jefa de la Oficina de Fuerza de Trabajo'}];
+export const FIRMANTES=[{nombre:'Lic. Moisés Beltrán Castro',cargo:'Jefe del Departamento de Personal'},{nombre:'Lic. Natalia Quiroz Vargas',cargo:'Jefa de la Oficina de Retiro Laboral'},{nombre:'Lic. Yerazka Penélope Aguilar Salazar',cargo:'Jefa de la Oficina de Fuerza de Trabajo'}];
 export const BUSQUEDAS={PENDIENTE:'Pendiente',COINCIDE:'Coincidencia localizada',SIN_COINCIDENCIA:'Sin coincidencia',NO_APLICA:'No aplica'};
 export const MOVIMIENTOS_RETIRO=['INCLUSION','RETENCION','CANCELACION','ACTUALIZACION_CUENTA'];
 export const fechaValida=v=>/^\d{4}-\d{2}-\d{2}$/.test(v||'')&&Number.isFinite(Date.parse(v))&&new Date(v).toISOString().slice(0,10)===v;
@@ -58,3 +58,9 @@ export function semaforoDisposicion(d,hoy){
 }
 
 export const tipoDisposicion=d=>d.tipo==='OTRA'?'Otra · '+(d.otra_disposicion||'Sin especificar'):DISPOSICIONES[d.tipo]||'Por determinar';
+
+// Corrige únicamente la presentación de la firma en las copias de informes históricos.
+export function nombreFirmante(nombre){
+ return /^(?:lic\.\s*)?natalia\s+qu(?:i)?r[oó][zs]\s+vargas$/i.test(String(nombre||'').trim())
+  ? FIRMANTES.find(f=>f.cargo==='Jefa de la Oficina de Retiro Laboral').nombre : nombre;
+}

@@ -1,0 +1,30 @@
+"""Prueba local con el servidor sintético de SICIP en el puerto 8010."""
+from playwright.sync_api import sync_playwright
+with sync_playwright() as w:
+ b=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
+ p=b.new_page();p.set_default_timeout(6000);p.on('pageerror',lambda e:print('Error',str(e)[:180]))
+ p.goto('http://127.0.0.1:8010/login');p.locator('input[type=text]').first.fill('TESTADMIN');p.locator('input[type=password]').first.fill('PruebaSegura123!');p.get_by_role('button',name='Iniciar Sesión',exact=True).click();p.wait_for_function('window.SICIPCentral?.user');p.wait_for_timeout(1500)
+
+ p.get_by_text('Departamento de Personal',exact=True).first.click();p.locator('[data-personal-confianza]').click()
+ f=p.locator('[data-sicip-module-panel=confianza]')
+ f.locator('[name=m]').fill('TESTADMIN')
+ f.locator('[role=option]').first.click()
+ f.locator('[name=p]').fill('99999')
+ f.get_by_text('No se encontró la plaza',exact=False).wait_for()
+ f.locator('[name=p]').fill('00102')
+ f.locator('[data-lookup]').filter(has_text='Plaza 102').wait_for()
+ f.get_by_role('button',name='Registrar movimiento nominal').click()
+ assert 'Completa' in f.locator('[data-feedback]').inner_text()
+ for k,v in dict(inicio='2027-01-01',unidad='Unidad de prueba',categoria='N51 JEFE SERVICIO UMH 80',puesto='DO.PM.CPAS.4.1.6 JEFE DE SERVICIO DE GINECO-OBSTETRICIA').items():f.locator('[name='+k+']').fill(v)
+ f.locator('[name=tipo]').select_option('INTERINO')
+ f.get_by_role('button',name='Registrar movimiento nominal').click()
+ f.locator('[data-feedback]').filter(has_text='registrado').wait_for()
+ for t in ['CB14','CB15']:
+  f.locator('[data-act='+t+']').click();p.wait_for_timeout(500);
+  d=p.locator('dialog[open]').last;assert d.locator('[data-print]').is_enabled()
+  frame=d.locator('iframe').element_handle().content_frame();frame.evaluate('window.print=()=>{}');d.locator('[data-print]').click();p.wait_for_timeout(300);assert not d.locator('[data-status]').inner_text();d.locator('[data-close]').click()
+ f.locator('[data-act=log]').click();f.locator('tbody tr').first.wait_for();print('Impresiones',f.locator('tbody tr').count());assert f.locator('tbody tr').count()>=2
+ f.locator('[data-act=lista]').click();f.locator('[data-act=edit]').first.click();f.locator('[name=unidad]').fill('Cambio');f.get_by_text('Guardar cambios').click();p.wait_for_timeout(300)
+ f.locator('[data-act=lista]').click();f.get_by_text('Cambio').wait_for()
+ with p.expect_download() as dl:f.locator('[data-act=excel]').click()
+ print(dl.value.suggested_filename);p.on('dialog',lambda d:d.accept());f.locator('[data-act=del]').first.click();f.get_by_text('Cambio').wait_for(state='detached');print('OK')
