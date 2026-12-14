@@ -29,7 +29,7 @@ export function validarDisposicion(raw,hoy){const d={},require=(v,msg)=>{if(!v)t
  require(!d.situacion||d.oficina!=='RETIRO'||['JUBILADO','PENSIONADO'].includes(d.situacion),'Retiro Laboral corresponde a jubilados o pensionados.');
  require(d.numero_oficio&&d.fecha_recepcion&&d.fecha_gestion,'Captura el número de oficio, la recepción y la fecha de gestión.');
  require((!d.fecha_oficio||d.fecha_oficio<=d.fecha_recepcion)&&d.fecha_recepcion<=d.fecha_gestion&&d.fecha_gestion<=hoy,'Las fechas deben seguir el orden oficio, recepción y gestión; la gestión no puede ser futura.');
- require(['FISICO','DIGITAL'].includes(d.medio),'Indica si la recepción fue física o digital.');
+ require(!d.medio||['FISICO','DIGITAL'].includes(d.medio),'Indica si la recepción fue física o digital.');
  require((!d.matricula||/^[A-Za-z0-9._-]{1,30}$/.test(d.matricula))&&(recepcion||d.sin_matricula||d.matricula),'Selecciona una matrícula o indica que no está localizada.');
  if(!recepcion&&d.sin_matricula)require(d.nombre,'Captura el nombre de la persona a quien se aplica el descuento.');
  require(!d.fecha_compromiso||d.fecha_compromiso>=d.fecha_recepcion,'El compromiso de seguimiento no puede ser anterior a la recepción.');

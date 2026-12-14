@@ -38,7 +38,7 @@ async def main():
    assert await field.input_value() == ''
    assert not await field.get_attribute('placeholder')
    await form.get_by_role('button', name='Terminar edición', exact=True).click()
-   await panel.locator('[data-edit]').wait_for()
+   await panel.locator('[data-filters]').wait_for()
    await panel.locator('[data-disposiciones-actions] [data-list]').click()
    row = panel.locator('tbody tr').filter(has_text=folio)
    await row.wait_for()

@@ -1,6 +1,6 @@
 import {crearAutoguardado,baseAutoguardado} from './disposiciones-autoguardado.mjs';
 import {vincularBusquedaTrabajador} from './trabajador-search-client.mjs';
-import {OFICINAS,DISPOSICIONES,MOVIMIENTOS,ESTADOS,BUSQUEDAS,MOVIMIENTOS_RETIRO,pendientesDisposicion,periodoQuincena,SEMAFOROS,semaforoDisposicion,tipoDisposicion,respuestaConfirmada,estadoDisposicion} from './disposiciones-domain.mjs';
+import {OFICINAS,DISPOSICIONES,MOVIMIENTOS,ESTADOS,MOVIMIENTOS_RETIRO,pendientesDisposicion,periodoQuincena,SEMAFOROS,semaforoDisposicion,tipoDisposicion,respuestaConfirmada,estadoDisposicion} from './disposiciones-domain.mjs';
 import {informeDisposicionesHTML,filasDisposiciones,esc,fecha} from './disposiciones-print.mjs';
 import {mostrarDocumento} from './documento-visor.mjs';
 const S=()=>window.SICIPCentral,A=(p,o)=>S().api('/api/disposiciones'+p,o),post=(p,d)=>A(p,{method:'POST',body:JSON.stringify(d)});
@@ -24,31 +24,102 @@ export async function openDisposiciones(button,initialId=null){const p=document.
    confirm.disabled=true;cancel.disabled=true;reason.readOnly=true;status.textContent='Confirmando eliminación en la nube…';try{await A('/registros/'+registro.uuid,{method:'PUT',body:operation});list();msg('Registro '+registro.folio+' eliminado de la lista. El historial se conserva.');}catch(e){status.textContent=e.message;confirm.textContent='Reintentar eliminación';confirm.disabled=false;cancel.disabled=false;}
   };
  }
- function reception(initial={}){active='form';++seq;msg('');const key=crypto.randomUUID();view.innerHTML=`<form data-disposicion data-reception class="coverage-card"><h2>Registrar recepción</h2><p>Da de alta el oficio al recibirlo. Los cambios se guardan automáticamente al completar los datos obligatorios; la fecha del oficio es opcional.</p><div class="coverage-grid">${select('oficina','Oficina responsable',OFICINAS,initial.oficina||'')}${label('numero_oficio','No. de oficio','text','','required maxlength="120"')}${label('fecha_oficio','Fecha del oficio (si se conoce)','date')}${label('fecha_recepcion','Fecha de recepción','date',config.hoy,'required')}${select('medio','Medio de recepción',{FISICO:'Físico',DIGITAL:'Digital'},'DIGITAL')}${select('tipo','Tipo de disposición',{'':'Por determinar',...DISPOSICIONES},initial.tipo||'',false)}</div><label data-other-type hidden>Especifica el tipo de disposición<textarea name="otra_disposicion" maxlength="250" rows="2">${esc(initial.otra_disposicion||'')}</textarea></label><div class="coverage-grid">${label('fecha_compromiso','Fecha compromiso de entrega a Jurídicos','date','','required')}${label('quincena_inclusion','Quincena de inclusión (si se conoce)','text','','pattern="20[0-9]{2}0(0[1-9]|1[0-9]|2[0-4])"')}${label('juzgado','Juzgado / autoridad remitente (opcional)','text',initial.juzgado||'','maxlength="220"')}${label('expediente','Expediente / referencia (opcional)','text',initial.expediente||'','maxlength="120"')}</div><p class="coverage-note">El día del compromiso recibirás un recordatorio en tus correos vinculados. Al responder a Jurídicos, marca «Respuesta enviada» en el tablero, registra la fecha y referencia y confirma para finalizar.</p><details ${initial.matricula?'open':''}><summary>Persona mencionada en el oficio (opcional)</summary><div class="coverage-grid">${label('matricula','Buscar por nombre, matrícula o plaza','search',initial.matricula||'')}${label('nombre','Nombre indicado en el oficio','text',initial.nombre||'','maxlength="220"')}</div></details><label>Notas de recepción<textarea name="observaciones" maxlength="2500"></textarea></label><div class="coverage-actions"><button type="submit" class="primary">Terminar recepción</button><button type="button" data-cancel>Volver al tablero</button></div><p data-save-status role="status"></p></form>`;
- const f=view.querySelector('form'),el=f.elements;let registro=null,auto,persona={matricula:initial.matricula||'',nombre:initial.nombre||''};el.oficina.required=true;
- const other=()=>{f.querySelector('[data-other-type]').hidden=el.tipo.value!=='OTRA';el.otra_disposicion.required=el.tipo.value==='OTRA';};el.tipo.onchange=other;other();
- vincularBusquedaTrabajador(el.matricula,{notify:false,onSelect:p=>{persona={matricula:p.matricula,nombre:p.nombre};el.nombre.value=p.nombre;auto?.cambio();},onClear:()=>{if(!el.matricula.value.trim()){persona={matricula:'',nombre:''};el.nombre.value='';auto?.cambio();}}});
- const leer=()=>{const datos=Object.fromEntries(new FormData(f));datos.matricula=persona.matricula;datos.nombre=persona.matricula?persona.nombre:el.nombre.value;datos.estado='RECIBIDA';datos.fecha_gestion=config.hoy;datos.sin_matricula=!datos.matricula&&!!datos.nombre;datos.relacionada=initial.relacionada||'';return datos;};
- auto=conectarGuardado(f,{leer,inicial:null,etiqueta:()=>registro?.folio||'',preparar:(patch,requestKey)=>{const body=registro?{version:registro.version,request_key:requestKey,motivo:'Actualización automática de la recepción.',datos:{...patch,fecha_gestion:config.hoy}}:{uuid:key,datos:leer()},path=registro?'/registros/'+registro.uuid:'/registros',method=registro?'PUT':'POST',serialized=JSON.stringify(body);return async()=>{registro=await A(path,{method,body:serialized});f.querySelector('h2').textContent='Recepción registrada · '+registro.folio;};},terminar:()=>detail(registro.uuid)});
-
+ function form(existing=null,initial={}){
+  active='form';++seq;msg('');
+  const d=existing?.datos||initial,key=crypto.randomUUID();
+  let registro=existing,auto,matricula=d.matricula||'';
+  view.innerHTML=`<form data-disposicion ${existing?'':'data-reception'} class="coverage-card">
+   <h2>${existing?'Editar recepción · '+esc(existing.folio):'Nueva recepción'}</h2>
+   <div class="coverage-grid">
+    ${select('oficina','Oficina responsable',OFICINAS,d.oficina)}
+    ${label('numero_oficio','Oficio(s) de recepción','text',d.numero_oficio,'required maxlength="120" pattern=".*\\S.*"')}
+    ${label('fecha_recepcion','Fecha de recepción','date',d.fecha_recepcion||config.hoy,'required max="'+config.hoy+'"')}
+    ${label('matricula','Buscar trabajador por matrícula, nombre o plaza','search',matricula)}
+    ${label('nombre','Persona a quien se aplica el descuento','text',d.nombre,'maxlength="220"')}
+    ${label('beneficiario','Beneficiario','text',d.beneficiario,'maxlength="220"')}
+    ${select('movimiento','Tipo de movimiento',MOVIMIENTOS,d.movimiento)}
+    ${label('quincena_inclusion','Quincena de inclusión','text',d.quincena_inclusion,'pattern="20[0-9]{2}0(0[1-9]|1[0-9]|2[0-4])" maxlength="7" inputmode="numeric"')}
+    ${label('fecha_compromiso','Fecha de compromiso con Jurídicos','date',d.fecha_compromiso,'required')}
+   </div>
+   <div class="coverage-actions"><label class="vac-inline-check"><input type="checkbox" data-sent disabled>Respuesta enviada a Jurídicos</label><span data-light></span></div>
+   <div data-proof hidden><div class="coverage-grid">
+    ${label('respuesta_fecha','Fecha de envío','date',d.respuesta_fecha||config.hoy,'disabled max="'+config.hoy+'"')}
+    ${label('respuesta_referencia','Referencia del envío','text',d.respuesta_referencia,'disabled maxlength="300" pattern=".*\\S.*"')}
+   </div></div>
+   <p data-save-status role="status">Guardado automático al completar oficina, oficio, recepción y compromiso.</p>
+   <div class="coverage-actions"><button type="submit" class="primary">${existing?'Terminar edición':'Terminar recepción'}</button><button type="button" data-cancel>Volver al tablero</button></div>
+  </form>`;
+  const f=view.querySelector('form'),el=f.elements,sent=f.querySelector('[data-sent]');
+  function seguimiento(){
+   const confirmado=registro&&respuestaConfirmada(registro.datos);
+   sent.disabled=!registro||!!confirmado;
+   if(confirmado)sent.checked=true;
+   f.querySelector('[data-proof]').hidden=!sent.checked||!!confirmado;
+   for(const field of [el.respuesta_fecha,el.respuesta_referencia]){
+    field.disabled=!sent.checked||!!confirmado;
+    field.required=!field.disabled;
+   }
+   f.querySelector('[data-light]').innerHTML=registro?signal(registro).split('<small>')[0]:'Disponible al guardar la recepción';
+  }
+  const finish=f.querySelector('[type=submit]'),normal=finish.textContent;
+  let confirmando=false;
+  sent.onchange=()=>{
+   seguimiento();
+   finish.textContent=sent.checked?'Confirmar envío y terminar':normal;
+  };
+  seguimiento();
+  el.oficina.required=true;
+  function movimientos(){
+   for(const option of el.movimiento.options){
+    option.hidden=option.disabled=!!option.value&&el.oficina.value==='RETIRO'&&!MOVIMIENTOS_RETIRO.includes(option.value);
+   }
+   if(el.movimiento.selectedOptions[0]?.disabled)el.movimiento.value='';
+  }
+  el.oficina.onchange=movimientos;movimientos();
+  el.nombre.readOnly=!!matricula;
+  vincularBusquedaTrabajador(el.matricula,{notify:false,onSelect:p=>{
+   matricula=p.matricula;el.nombre.value=p.nombre;el.nombre.readOnly=true;
+   el.matricula.setCustomValidity('');auto.cambio();
+  },onClear:()=>{
+   if(matricula)el.nombre.value='';
+   matricula='';el.nombre.readOnly=false;
+   el.matricula.setCustomValidity(el.matricula.value.trim()?'Selecciona una coincidencia o borra la búsqueda para escribir el nombre.':'');
+   auto.cambio();
+  }});
+  const leer=()=>{
+   const datos=Object.fromEntries(new FormData(f));
+   datos.matricula=matricula;
+   datos.sin_matricula=!matricula&&!!datos.nombre.trim();
+   if(sent.checked){
+    datos.respuesta_enviada=true;
+    datos.respuesta_fecha=el.respuesta_fecha.value;
+    datos.respuesta_referencia=el.respuesta_referencia.value;
+   }
+   return datos;
+  };
+  auto=conectarGuardado(f,{leer,
+   pausa:()=>sent.checked&&!sent.disabled&&!confirmando?'Para finalizar, revisa la referencia y pulsa «Confirmar envío y terminar».':'',
+   confirmar:value=>{confirmando=value;},inicial:existing?baseAutoguardado(d,leer()):null,etiqueta:()=>registro?.folio||'',
+   preparar:(patch,requestKey)=>{
+    const id=registro?.uuid;
+    if(patch.oficina&&registro&&patch.oficina!==registro.datos.oficina)patch.situacion='';
+    const datos={...patch,fecha_gestion:config.hoy};
+    const body=JSON.stringify(id?{version:registro.version,request_key:requestKey,motivo:patch.respuesta_enviada?'Respuesta enviada a Jurídicos.':'Actualización de recepción.',datos}:{uuid:key,datos:{...datos,estado:'RECIBIDA',relacionada:d.relacionada||''}});
+    return async()=>{
+     registro=await A(id?'/registros/'+id:'/registros',{method:id?'PUT':'POST',body});
+     f.querySelector('h2').textContent='Recepción · '+registro.folio;
+     seguimiento();
+    };
+   },terminar:()=>list()});
  }
-
- function form(existing=null,initial={}){if(!existing)return reception(initial);active='form';++seq;msg('');const d={oficina:'',estado:'RECIBIDA',fecha_recepcion:config.hoy,fecha_gestion:config.hoy,medio:'DIGITAL',bancarios:'PENDIENTES',medio_pago:'PENDIENTE',busqueda_nominal:'PENDIENTE',busqueda_siap:'PENDIENTE',busqueda_ptdam:'PENDIENTE',...(existing?.datos||initial)};view.innerHTML=`<form data-disposicion class="coverage-card"><h2>Editar y actualizar seguimiento · ${esc(existing.folio)}</h2><p>Los cambios se guardan automáticamente en línea. Revisa la confirmación de guardado antes de salir.</p><h3>1. Oficina, persona y oficio</h3><div class="coverage-grid">${select('oficina','Oficina responsable',OFICINAS,d.oficina)}${select('situacion','Situación de la persona',{ACTIVO:'Activo',JUBILADO:'Jubilado',PENSIONADO:'Pensionado',NO_LOCALIZADO:'No localizado'},d.situacion)}${label('matricula','Buscar trabajador por nombre, matrícula o plaza','search',d.matricula)}${label('nombre','Nombre de la persona a quien se aplica el descuento','text',d.nombre,'required maxlength="220"')}</div><label class="vac-inline-check"><input type="checkbox" name="sin_matricula" ${d.sin_matricula?'checked':''}>Captura manual / persona no localizada en el padrón</label><div class="coverage-grid">${label('numero_oficio','No. de oficio','text',d.numero_oficio,'required maxlength="120"')}${label('fecha_oficio','Fecha del oficio (opcional)','date',d.fecha_oficio)}${label('fecha_recepcion','Fecha de recepción','date',d.fecha_recepcion,'required')}${select('medio','Medio de recepción',{FISICO:'Físico',DIGITAL:'Digital'},d.medio)}${label('juzgado','Juzgado / autoridad','text',d.juzgado,'maxlength="220"')}${label('expediente','Expediente judicial / referencia','text',d.expediente,'maxlength="120"')}</div><h3>2. Tipo de disposición y movimiento</h3><div class="coverage-grid" data-movimiento>${select('tipo','Tipo de disposición',DISPOSICIONES,d.tipo)}${select('movimiento','Tipo de movimiento',MOVIMIENTOS,d.movimiento)}${label('quincena_inclusion','Quincena de inclusión (si se conoce)','text',d.quincena_inclusion,'pattern="20[0-9]{2}0(0[1-9]|1[0-9]|2[0-4])" maxlength="7" inputmode="numeric"')}</div><label data-other-type hidden>Especifica el tipo de disposición<textarea name="otra_disposicion" maxlength="250" rows="2">${esc(d.otra_disposicion||'')}</textarea></label><h3>3. Seguimiento, análisis y conclusión</h3><div class="coverage-grid">${select('estado','Estado del seguimiento',Object.fromEntries(Object.entries(ESTADOS).filter(([k])=>k!=='RESPONDIDA'||d.estado==='RESPONDIDA')),d.estado)}</div><label>Análisis realizado<textarea name="analisis" maxlength="4000">${esc(d.analisis||'')}</textarea></label><label>Conclusión del trámite<textarea name="conclusion" maxlength="4000">${esc(d.conclusion||'')}</textarea></label><div class="coverage-grid">${label('fecha_conclusion','Fecha de conclusión','date',d.fecha_conclusion||'')}${label('fecha_compromiso','Fecha compromiso de entrega a Jurídicos','date',d.fecha_compromiso||'')}</div><p class="coverage-note">Para terminar utiliza la casilla de la columna «Respuesta a Jurídicos» en el tablero. El operador que dio de alta el registro recibe el recordatorio el día del compromiso; una respuesta registrada detiene los recordatorios.</p><details data-respuesta ${['NO_TRABAJADOR','RESPONDIDA'].includes(d.estado)?'open':''}><summary>4. Búsqueda y respuestas a Jurídicos / Tesorería</summary><div class="coverage-grid">${select('busqueda_nominal','Plantilla nominal',BUSQUEDAS,d.busqueda_nominal)}${select('busqueda_siap','SIAP nacional',BUSQUEDAS,d.busqueda_siap)}${select('busqueda_ptdam','Layout médico / PTDAM',BUSQUEDAS,d.busqueda_ptdam)}${label('sello_juridico','Fecha del sello de recibido en Jurídicos','date',d.sello_juridico)}${label('respuesta_fecha','Fecha de respuesta a Jurídicos','date',d.respuesta_fecha)}${label('respuesta_referencia','Referencia de respuesta a Jurídicos','text',d.respuesta_referencia,'maxlength="300"')}${label('tesoreria_fecha','Fecha de comunicación a Tesorería','date',d.tesoreria_fecha)}${label('tesoreria_referencia','Referencia de Tesorería / reexpedición','text',d.tesoreria_referencia,'maxlength="300"')}${select('bancarios','Situación de los datos bancarios',{PENDIENTES:'Pendientes',SOLICITADOS:'Solicitados a Jurídicos',COMPLETOS:'Completos',NO_APLICA:'No aplica'},d.bancarios)}${select('medio_pago','Medio de pago / retención',{PENDIENTE:'Por determinar',TRANSFERENCIA:'Transferencia',CHEQUE_BENEFICIARIO:'Cheque a nombre del beneficiario',CHEQUE_CONSEJO:'Cheque al Consejo de la Judicatura',RETENCION_TRABAJADOR:'Cheque a nombre del trabajador, retenido',NO_APLICA:'No aplica'},d.medio_pago)}</div></details><details><summary>5. Control de cálculo y descuentos</summary><p>Captura los importes y porcentajes validados para este oficio. El tablero conserva el cálculo reportado por el área.</p><div class="coverage-grid">${label('porcentaje','Porcentaje ordenado','number',d.porcentaje,'min="0" max="100" step="0.01"')}${label('monto_ordenado','Monto ordenado por el juzgado','number',d.monto_ordenado,'min="0" step="0.01"')}${label('descuento_quincenal','Descuento de la quincena','number',d.descuento_quincenal,'min="0" step="0.01"')}${label('acumulado_aplicado','Acumulado aplicado al momento','number',d.acumulado_aplicado,'min="0" step="0.01"')}${label('retro_desde','Retroactivo desde','date',d.retro_desde)}${label('retro_hasta','Retroactivo hasta','date',d.retro_hasta)}${label('importe_retroactivo','Importe retroactivo validado','number',d.importe_retroactivo,'min="0" step="0.01"')}</div><label>Base / referencia del cálculo<textarea name="calculo_referencia" maxlength="1500">${esc(d.calculo_referencia)}</textarea></label></details><label>Observaciones y pendientes<textarea name="observaciones" maxlength="2500">${esc(d.observaciones)}</textarea></label>${existing?'<label>Nota de la modificación (opcional)<textarea name="motivo" maxlength="1000"></textarea></label>':''}<div class="coverage-actions"><button type="submit" class="primary">Terminar edición</button><button type="button" data-cancel>Volver al tablero</button></div><p data-save-status role="status"></p></form>`;const f=view.querySelector('form'),el=f.elements;let registro=existing,auto,persona={matricula:d.matricula||'',nombre:d.nombre||''};
- vincularBusquedaTrabajador(el.matricula,{notify:false,onSelect:person=>{persona={matricula:person.matricula,nombre:person.nombre};el.nombre.value=person.nombre;el.busqueda_nominal.value='COINCIDE';el.sin_matricula.checked=false;el.nombre.readOnly=true;auto?.cambio();},onClear:()=>{if(!el.matricula.value.trim()){persona={matricula:'',nombre:''};el.nombre.value='';auto?.cambio();}}});
- function manual(inicial=false){el.nombre.readOnly=!el.sin_matricula.checked;el.matricula.disabled=false;if(!inicial&&el.sin_matricula.checked){persona.matricula='';el.matricula.value='';}}el.sin_matricula.onchange=()=>manual();manual(true);
- function office(){const valid=el.movimiento.value||d.movimiento;el.movimiento.innerHTML='<option value="">Seleccionar…</option>'+Object.entries(MOVIMIENTOS).filter(([k])=>el.oficina.value!=='RETIRO'||MOVIMIENTOS_RETIRO.includes(k)).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join('');el.movimiento.value=valid||'';if(el.oficina.value==='FUERZA'&&!['ACTIVO','NO_LOCALIZADO'].includes(el.situacion.value))el.situacion.value='ACTIVO';if(el.oficina.value==='RETIRO'&&!['JUBILADO','PENSIONADO'].includes(el.situacion.value))el.situacion.value='';}el.oficina.onchange=office;office();
- const other=()=>{f.querySelector('[data-other-type]').hidden=el.tipo.value!=='OTRA';el.otra_disposicion.required=el.tipo.value==='OTRA';};el.tipo.onchange=other;other();el.estado.onchange=()=>{const close=el.estado.value==='CONCLUIDA',respondida=el.estado.value==='RESPONDIDA',inicial=['RECIBIDA','BUSQUEDA','ANALISIS','DATOS_PENDIENTES','RESPONDIDA'].includes(el.estado.value);el.nombre.required=!inicial;el.situacion.required=!inicial;el.fecha_oficio.required=false;for(const k of ['analisis','conclusion','fecha_conclusion'])el[k].required=close;for(const k of ['respuesta_fecha','respuesta_referencia'])el[k].required=respondida||el.estado.value==='NO_TRABAJADOR';if(respondida){f.querySelector('[data-respuesta]').open=true;el.respuesta_fecha.value||=config.hoy;}};el.estado.onchange();
- const leer=()=>{const datos=Object.fromEntries(new FormData(f));delete datos.motivo;datos.matricula=persona.matricula;datos.nombre=el.sin_matricula.checked?el.nombre.value:persona.nombre;datos.sin_matricula=el.sin_matricula.checked;datos.respuesta_enviada=datos.estado==='RESPONDIDA'&&d.respuesta_enviada===true;return datos;};
- auto=conectarGuardado(f,{leer,inicial:baseAutoguardado(existing.datos,leer()),etiqueta:()=>registro.folio,preparar:(patch,requestKey)=>{const body=JSON.stringify({version:registro.version,request_key:requestKey,motivo:el.motivo.value.trim().length>=5?el.motivo.value.trim():'Actualización automática de '+Object.keys(patch).join(', ')+'.',datos:{...patch,fecha_gestion:config.hoy}});return async()=>{registro=await A('/registros/'+existing.uuid,{method:'PUT',body});};},terminar:()=>detail(existing.uuid)});
- }
- function conectarGuardado(f,{leer,inicial,preparar,etiqueta,terminar}){
+ function conectarGuardado(f,{leer,pausa,confirmar,inicial,preparar,etiqueta,terminar}){
  const status=f.querySelector('[data-save-status]');status.setAttribute('aria-live','polite');const retry=document.createElement('button');retry.type='button';retry.textContent='Reintentar guardado';retry.hidden=true;status.after(retry);let tocado=false;
- const auto=crearAutoguardado({leer,preparar,inicial,validar:()=>f.checkValidity()?'':'Revisa: '+Array.from(f.elements).filter(x=>x.willValidate&&!x.validity.valid).map(x=>x.labels?.[0]?.firstChild?.textContent?.trim()||x.name).join(', ')+'. La fecha del oficio es opcional.',estado:(tipo,detalle)=>{f.dataset.guardado=tipo;retry.hidden=tipo!=='error';status.textContent=tipo==='guardado'?'Guardado en la nube'+(etiqueta()?' · '+etiqueta():'')+' · '+new Date().toLocaleTimeString('es-MX'):tipo==='guardando'?'Guardando cambios en línea…':tipo==='incompleto'?detalle:tipo==='error'?'Cambios sin guardar. '+detalle: 'Cambios pendientes de guardar…';status.className=tipo==='error'?'coverage-alert coverage-error':'coverage-note';}});
+ const auto=crearAutoguardado({leer,preparar,inicial,validar:()=>f.checkValidity()?pausa():'Revisa: '+Array.from(f.elements).filter(x=>x.willValidate&&!x.validity.valid).map(x=>x.labels?.[0]?.firstChild?.textContent?.trim()||x.name).join(', ')+'.',estado:(tipo,detalle)=>{f.dataset.guardado=tipo;retry.hidden=tipo!=='error';status.textContent=tipo==='guardado'?'Guardado en la nube'+(etiqueta()?' · '+etiqueta():'')+' · '+new Date().toLocaleTimeString('es-MX'):tipo==='guardando'?'Guardando cambios en línea…':tipo==='incompleto'?detalle:tipo==='error'?'Cambios sin guardar. '+detalle: 'Cambios pendientes de guardar…';status.className=tipo==='error'?'coverage-alert coverage-error':'coverage-note';}});
  const pendiente=()=>tocado&&auto.pendiente;
  f.addEventListener('input',e=>{if(e.target.name==='matricula')return;tocado=true;auto.cambio();});f.addEventListener('change',e=>{if(e.target.name==='matricula')return;tocado=true;auto.cambio();});
  // Picker callbacks also schedule a save; navigation must see those pending changes.
  const cambio=auto.cambio;auto.cambio=()=>{tocado=true;cambio();};
- let terminando=false;f.onsubmit=async e=>{e.preventDefault();if(terminando||!f.reportValidity())return;terminando=true;try{if(await auto.guardar())await terminar();}finally{terminando=false;}};retry.onclick=()=>auto.guardar();
+ let terminando=false;f.onsubmit=async e=>{e.preventDefault();if(terminando||!f.reportValidity())return;terminando=true;confirmar(true);try{if(await auto.guardar())await terminar();}finally{confirmar(false);terminando=false;}};retry.onclick=()=>auto.guardar();
  async function salir(fn){if(!pendiente()||await auto.guardar()){fn();return;}if(confirm('Hay cambios sin guardar. ¿Quieres salir sin guardar esos cambios?')){auto.detener();tocado=false;fn();}}
  f.querySelector('[data-cancel]').onclick=()=>salir(()=>list());
  const unload=e=>{if(pendiente()){e.preventDefault();e.returnValue='';}};

@@ -52,7 +52,7 @@ async def main():
      assert stored['registro']['datos'][key] == record['datos'][key]
     assert len(stored['eventos']) == 2
     await form.get_by_role('button', name='Terminar edición', exact=True).click()
-    await panel.locator('[data-edit]').wait_for()
+    await panel.locator('[data-filters]').wait_for()
     await page.reload()
     await page.wait_for_function('SICIPCentral?.user && window.SICIPPersonal?.disposiciones')
     await page.evaluate('(id)=>SICIPPersonal.disposiciones(null,id)', uid)
