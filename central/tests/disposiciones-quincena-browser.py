@@ -37,6 +37,7 @@ async def main():
     form = panel.locator('[data-disposicion]')
     field = form.locator('[name=quincena_inclusion]')
     assert await field.input_value() == initial
+    assert not await field.get_attribute('placeholder')
     assert not await field.evaluate('(el)=>el.required')
     await field.fill('2026025')
     await page.wait_for_function("document.querySelector('[data-disposicion]').dataset.guardado==='incompleto'")
