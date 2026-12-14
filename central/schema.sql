@@ -147,3 +147,6 @@ CREATE TABLE IF NOT EXISTS draft_bcs_archivos(id TEXT PRIMARY KEY,owner TEXT NOT
 CREATE TABLE IF NOT EXISTS draft_bcs_archivo_chunks(archivo TEXT NOT NULL REFERENCES draft_bcs_archivos(id),numero INTEGER NOT NULL,data TEXT NOT NULL,PRIMARY KEY(archivo,numero));
 CREATE TABLE IF NOT EXISTS draft_bcs_estado(id TEXT PRIMARY KEY,version INTEGER NOT NULL,datos TEXT NOT NULL CHECK(json_valid(datos)),fecha TEXT NOT NULL,actor TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS herramientas_eliminados(uuid TEXT PRIMARY KEY REFERENCES herramientas_casos(uuid),actor TEXT NOT NULL,fecha TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS descansos_corte(corte TEXT NOT NULL,matricula TEXT NOT NULL,plaza TEXT NOT NULL,ciclo TEXT NOT NULL,PRIMARY KEY(corte,matricula,plaza));
+CREATE TABLE IF NOT EXISTS confianza_b(id INTEGER PRIMARY KEY AUTOINCREMENT,uuid TEXT UNIQUE NOT NULL,datos TEXT NOT NULL,version INTEGER NOT NULL,operador TEXT NOT NULL,actualizado TEXT NOT NULL,eliminado INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS confianza_eventos(id TEXT PRIMARY KEY,registro TEXT NOT NULL,version INTEGER NOT NULL,accion TEXT NOT NULL,operador TEXT NOT NULL,fecha TEXT NOT NULL,datos TEXT NOT NULL);

@@ -1,0 +1,44 @@
+export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const date=x=>x?new Date(x+'T12:00').toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'}):'';
+export function formato(d,t){
+ const propuesta=t==='CB14',w=propuesta?657:612,h=propuesta?850:792;
+ const cells=[];
+ function put(value,x,y,width,size=8,height=12,cover=false){
+  if(!value)return;
+  cells.push(`<div style="left:${100*x/w}%;top:${100*(y-height/2)/h}%;width:${100*width/w}%;height:${100*height/h}%;font-size:${size*816/w}px;${cover?'background:white;':''}"><span>${esc(value)}</span></div>`);
+ }
+ const mark=(v,x,y)=>v&&put('X',x,y,15,9);
+ if(!propuesta){
+  put(date(d.inicio),463,78,98,10);put(d.ooad,98,107,240,11);
+  put('NOMBRAMIENTO '+d.tipo+'.',90,136,430,14,20,true);
+  for(const [k,x,y] of [['nombre',110,166],['matricula',130,193],['puesto',158,282],['categoria',135,309],['plaza',255,336],['unidad',142,364]])put(d[k],x,y,558-x,11,22);
+  put(d.firma,48,627,220,10,14);put(d.nombre,341,658,224,10,16);put(d.matricula,354,670,206,9);
+ }else{
+  const [a,m,b]=d.inicio.split('-');
+  put(d.numero,505,38,105);put(d.ooad,153,57,83);put(d.convocatoria,413,57,128);
+  for(const [k,x,y] of [['PRIMERA',312,75],['SUBSECUENTE',428,75],['HORIZONTAL',596,75],['NOMINACIÓN INTERINA',428,98],['ARTÍCULO 15',596,98]])mark(d.emision===k,x,y);
+  put(d.oficio,206,137,135);put(d.motivo,358,128,275,8,27);
+  put([d.lugar,date(d.fecha)].filter(Boolean).join(', ').toUpperCase(),134,176,310,9,18);
+  put(d.unidad,123,217,321,8,17);mark(d.tipo==='INTERINO',176,244);mark(d.tipo==='DEFINITIVO',131,244);
+  put(d.jefe,449,258,183,7,17);put(d.marca,224,244,73);put(d.marcaTexto,302,244,143);
+  put(d.clave,22,266,103);put(d.categoria,128,266,181);put(d.sueldo,313,266,130);
+  put(d.puesto,24,292,417,9,19);put(d.departamento,23,318,149);put(d.descripcion,178,318,266);
+  put(d.plaza,22,344,72);put(d.area,97,344,76);put(d.descanso,178,344,110,8,12,true);
+  mark(d.sexo==='Masculino',306,344);mark(d.sexo==='Femenino',389,344);
+  put(d.turno,22,367,71);put(['','MATUTINO','VESPERTINO','NOCTURNO','MÓVIL','JORNADA ACUMULADA'][Number(d.turno)],98,367,121);
+  put(d.claveHorario,225,367,63);put(d.horario,293,367,151);
+  for(const [k,x,y,l] of [['anterior',22,411,85],['nombreAnterior',111,411,332],['baja',22,430,85],['motivoBaja',111,430,215],['fechaBaja',331,430,110],['titular',22,472,85],['nombreTitular',111,472,330],['bajaTitular',22,489,85],['motivoTitular',111,489,164],['fechaTitular',280,489,74],['lugarTitular',359,489,84],['matricula',22,550,85],['nombre',111,550,331],['rfc',478,542,153],['curp',498,563,134],['nss',518,583,113],['umf',505,607,125],['origen',23,577,196],['departamentoOrigen',225,577,106],['ip',335,577,108],['claveOrigen',23,630,101],['categoriaOrigen',129,630,209],['sueldoOrigen',344,630,99],['plazaOrigen',22,656,102],['especialidad',130,656,117],['especialidadNombre',252,656,191]])put(d[k],x,y,l,8,y===577?11:10);
+  ['Confianza B','Definitiva','Interina','Base','Otra'].forEach((v,i)=>mark(d.procedencia===v||i===0&&['Definitiva','Interina'].includes(d.procedencia),[95,176,235,312,384][i],600));
+  put(b,461,671,28);put(new Date(+a,+m-1,1).toLocaleString('es-MX',{month:'long'}).toUpperCase(),505,671,61);put(a,585,671,25);
+  put(d.desarrollo,449,723,184,7,17);put(d.firma,94,759,283,9,16);put(d.quincena,451,750,179,7,9);
+ }
+ return `<!doctype html><style>@page{size:letter;margin:0}body{margin:0}main{width:816px;height:1056px;position:relative;font:bold 10px Arial;color:black}img{width:100%;height:100%;display:block}main div{position:absolute;display:grid;place-items:center;text-align:center;overflow:hidden;line-height:1.04;overflow-wrap:anywhere;print-color-adjust:exact;-webkit-print-color-adjust:exact}span{max-width:100%}</style><main><img src="/sicip-central/confianza/${t.toLowerCase()}.png">${cells.join('')}</main>`;
+}
+export function ajustar(doc){
+ for(const el of doc.querySelectorAll('main div')){
+  let n=parseFloat(el.style.fontSize);
+  while(n>5&&(el.scrollWidth>el.clientWidth||el.scrollHeight>el.clientHeight))el.style.fontSize=(n-=.25)+'px';
+  if(el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1)throw Error('Acorta el campo para que quepa en el formato: '+el.innerText.slice(0,35));
+ }
+ if(!doc.querySelector('main img')?.naturalWidth)throw Error('No se cargó la plantilla. Vuelve a abrirla.');
+}

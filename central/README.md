@@ -230,3 +230,15 @@ La consulta compartida de personas y plazas incorpora Categoría: todas, médico
 Inicio muestra un aviso institucional adaptado del cartel, visible para los usuarios del 11 al 18 de diciembre de 2026 en horario de Baja California Sur (UTC−7). Destaca Aula 2 de la Jefatura de Servicios de Desarrollo de Personal, OOAD Baja California Sur, La Paz. Conserva categorías participantes, contacto para la cita, Draft del 15 al 18, vacantes definitivas nacionales e interinas del OOAD e inicio de labores condicionado al 16/01/2027. La fecha de inicio de labores no extiende la vigencia del anuncio.
 
 La visibilidad usa la hora del servidor recibida en Inicio; un temporizador lo oculta al llegar al 19/12 a las 00:00 locales, incluso con la vista abierta. También se reevalúa en respuestas de actualización que no cambian las estadísticas. El anuncio conserva su nodo y el desplegable al refrescar, y cancela el temporizador al desmontar Inicio. No requiere migraciones ni modifica datos de personas, trámites o DRAFT médico.
+
+### Confianza B y descansos del corte
+En bases existentes aplicar una vez las sentencias aditivas de `scripts/confianza-descansos.sql`. Para cada actualización de Todas las plazas, después de verificar el corte activo, ejecutar desde la raíz:
+
+```sh
+python central/scripts/descansos.py "$CONSULTA" "$QUINCENA"
+python central/scripts/descansos.py "$CONSULTA" "$QUINCENA" --aplicar
+```
+
+Usar el archivo privado de control de asistencia y la quincena de siete dígitos. Prevalece Consulta CTROL ASIST. Los espacios y celdas vacías indican descanso. Se cruza por matrícula y plaza ocupada en el mismo corte. Revisar los conteos que no coinciden antes de dar por completa la cobertura. No reutilizar el archivo anterior para una quincena nueva. Las jornadas confirmadas en SICIP prevalecen sobre las sugerencias. La repetición de la carga comprueba los registros existentes sin sobrescribirlos.
+
+Confianza B usa plantillas en blanco CB-14 y CB-15. No publicar los ejemplos llenos. La bitácora registra el clic en imprimir o guardar PDF y conserva la versión incluso si el usuario cancela la impresión en el navegador. Eliminar retira el registro del listado operativo y conserva la trazabilidad.
