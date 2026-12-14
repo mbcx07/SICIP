@@ -1,0 +1,104 @@
+import {buscarPersona} from './persona-picker.mjs';
+import {mostrarDocumento} from './documento-visor.mjs';
+const api=(path,opts)=>window.SICIPCentral.api('/api/recepcion/'+path,opts);
+const post=(path,data)=>api(path,{method:'POST',body:JSON.stringify(data)});
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const zona='America/Mazatlan';
+
+export function ofrecerDerivacion(button){
+ if(!button||button._derivar)return;
+ const panel=document.createElement('section');
+ panel.className='sicip-coberturas coverage-card';
+ panel.innerHTML=`<label class="pass-confirm"><input type="checkbox" data-derivar-ahora> Derivar al recibir</label>
+ <div data-elegir hidden><div data-picker></div><p>Se enviará al confirmar la recepción. Podrás imprimir la relación al final de la jornada.</p></div>
+ <p role="status" data-resultado-derive aria-live="polite"></p>`;
+ if(button.id==='sicip-recep-guardar-btn')button.parentElement.before(panel);
+ else button.before(panel);
+ const check=panel.querySelector('input'),wrap=panel.querySelector('[data-elegir]'),status=panel.querySelector('[role=status]');
+ const picker=buscarPersona(wrap.querySelector('[data-picker]'),{label:'Destinatario por nombre o matrícula, o escribe OOAD',ooad:true});
+ check.onchange=()=>{wrap.hidden=!check.checked;if(check.checked)picker.input.focus();};
+ button._derivar=()=>{
+  if(!check.checked)return null;
+  const dest=picker.selected;
+  if(!dest||dest.matricula===window.SICIPCentral.user.matricula){
+   status.textContent='Selecciona a otra persona de la lista o escribe OOAD.';
+   picker.input.focus();throw Error(status.textContent);
+  }
+  panel.inert=true;status.textContent='Guardando la recepción…';
+  const request_key=crypto.randomUUID();
+  return {
+   cancelar(){panel.inert=false;status.textContent='No se confirmó la recepción. Revisa antes de reintentar.';},
+   async enviar(saved){
+    const folio=saved.folio;
+    try{
+     status.textContent='Documento recibido. Enviando a '+dest.nombre+'…';
+     const row=saved.id?saved:await post('acuse-derivable',{folio});
+     const result=await post('envios',{request_key,destino:dest.matricula,documentos:[{id:row.id,version:row.version}]});
+     status.textContent='Documento '+folio+' derivado a '+result.destino_nombre+' · Remesa '+result.folio+'. '+(result.advertencia||'');
+    }catch(error){
+     status.textContent='Recepción guardada · '+folio+'. Derivación sin confirmar. '+error.message+' Revisa Documentos recibidos y Mis derivaciones antes de volver a derivar. No repitas la recepción.';
+    }finally{
+     check.checked=false;wrap.hidden=true;panel.inert=false;picker.input.value='';picker.input.dispatchEvent(new Event('input'));
+     if(!button.isConnected&&panel.isConnected){check.closest('label').remove();wrap.remove();}
+    }
+   }
+  };
+ };
+}
+
+export function informeDiario(fecha,rows){
+ const e=rows[0],ooad=e.destino==='OOAD';
+ return `<!doctype html><html lang="es"><head><title>Derivaciones · ${esc(fecha)}</title><style>
+ @page{size:letter portrait;margin:13mm}body{margin:0;font:10pt Arial;color:#172f2a}
+ header{border-bottom:2px solid #00563f;padding-bottom:9px}img{height:54px;float:left;margin-right:14px}h1{font-size:16pt;margin:5px 0;color:#00563f}
+ table{border-collapse:collapse;width:100%;font-size:9pt;table-layout:fixed}th,td{padding:6px;border:1px solid #9daea9;overflow-wrap:anywhere}th{background:#edf5f2}th:first-child{width:5%}th:nth-child(2){width:17%}
+ tr,footer{break-inside:avoid}footer{display:flex;gap:35px;text-align:center;padding-top:70px}footer div{flex:1;border-top:1px solid;padding:6px}
+ </style></head><body><header><img src="/imss-logo.svg" alt="IMSS"><b>OOAD Baja California Sur · Departamento de Personal</b>
+ <h1>Relación de documentos derivados</h1>${esc(fecha.split('-').reverse().join('/'))} · ${rows.length} documento(s) · ${new Set(rows.map(x=>x.remesa)).size} remesa(s)</header>
+ <p>Entrega · ${esc(e.emisor_nombre)} · ${esc(e.emisor)}<br>Destino · ${esc(e.destino_nombre)} ${ooad?'':'· '+esc(e.destino)}</p>
+ <table><thead><tr><th>N.º</th><th>Remesa y hora</th><th>Folio y documento</th><th>Trabajador</th><th>Periodo</th><th>Estado</th></tr></thead><tbody>
+ ${rows.map((item,i)=>{const r=item.snapshot;return `<tr><td>${i+1}</td><td>${esc(item.remesa)}<br>${new Date(item.fecha).toLocaleTimeString('es-MX',{timeZone:zona,hour:'2-digit',minute:'2-digit',hourCycle:'h23'})}</td><td>${esc(r.folio)}<br>${esc(r.tipo)}</td><td>${esc(r.nombre)}<br>${esc(r.matricula)}</td><td>${esc(r.inicio)} al ${esc(r.fin)}</td><td>${esc(item.estado.replaceAll('_',' '))}</td></tr>`;}).join('')}</tbody></table>
+ <footer><div>Entrega · Firma<br>${esc(e.emisor_nombre)} · ${esc(e.emisor)}<br>${esc(e.emisor_cargo)}</div><div>Recibe · Firma<br>${ooad?'OOAD · Nombre y matrícula':esc(e.destino_nombre)+' · '+esc(e.destino)}<br>${esc(e.destino_cargo)}</div></footer></body></html>`;
+}
+
+export function montarReporte(target){
+ const section=document.createElement('section');
+ section.className='coverage-card';
+ section.innerHTML=`<h2>Mis derivaciones</h2><p>Elige la fecha de envío y el destinatario para reunir las remesas del día. Los QR individuales siguen disponibles en Remesas y carga de trabajo.</p>
+ <div class="coverage-grid"><label>Fecha de derivación<input type="date" data-dia-envio></label><label>Destinatario<select data-destino-envio></select></label>
+ <button type="button" data-imprimir-dia class="primary" disabled>Imprimir relación</button></div><p role="status"></p>`;
+ const date=section.querySelector('input'),select=section.querySelector('select'),print=section.querySelector('button'),status=section.querySelector('[role=status]');
+ target.querySelector('[data-shipments]').closest('section').before(section);
+ date.value=new Date().toLocaleDateString('en-CA',{timeZone:zona});
+ let seq=0;
+ async function actualizar(){
+  const n=++seq,old=select.value;
+  print.disabled=true;select.disabled=true;
+  try{
+   status.textContent='Consultando envíos…';
+   const {destinos}=await api('mis-derivaciones?fecha='+date.value);
+   if(n!==seq)return;
+   select.replaceChildren(new Option('Seleccionar destinatario',''),...destinos.map(d=>new Option(d.nombre+' · '+d.destino+' ('+d.cantidad+')',d.destino)));
+   select.value=destinos.some(x=>x.destino===old)?old:'';
+   select.disabled=!destinos.length;print.disabled=!select.value;
+   status.textContent=destinos.length?'':'No realizaste derivaciones en esta fecha.';
+  }catch(e){if(n===seq)status.textContent=e.message;}
+ }
+ date.onchange=()=>{select.value='';actualizar();};
+ select.onchange=()=>{print.disabled=!select.value;};
+ print.onclick=async()=>{
+  const fecha=date.value,destino=select.value,rows=[];
+  date.disabled=select.disabled=print.disabled=true;status.textContent='Preparando relación…';
+  try{
+   let desdeId=0;
+   do{
+    const page=await api('mis-derivaciones?'+new URLSearchParams({fecha,destino,desdeId}));
+    rows.push(...page.documentos);desdeId=page.siguiente;
+   }while(desdeId);
+   if(!rows.length)throw Error('No hay documentos para estos filtros.');
+   status.textContent=rows.length+' documento(s) en la relación.';
+   mostrarDocumento(informeDiario(fecha,rows),{titulo:'Relación diaria de derivaciones'});
+  }catch(e){status.textContent=e.message;}finally{date.disabled=select.disabled=print.disabled=false;}
+ };
+ return actualizar;
+}

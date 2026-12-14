@@ -14,6 +14,9 @@ if(process.env.SICIP_TEST_CATEGORIAS_MEDICAS){
  Object.assign(snapshot.counts,{personas:snapshot.personas.length,plazas:snapshot.plazas.length,ocupadas:3,sin_ocupante:3});
 }
 await seed(DB,snapshot,'11111111-1111-4111-8111-111111111111',true);
+if(process.env.SICIP_TEST_RECEPCION){
+ await DB.prepare("INSERT INTO pases_registros VALUES('PASE-PRUEBA','P-000001','TESTUSER','TESTUSER',?,'PENDIENTE_ENTREGA','2026-12-01','2026-12-01')").bind(JSON.stringify({matricula:'TESTUSER',folio:'PASE-PRUEBA',fecha:'2026-12-01',tipoAsunto:'PARTICULAR',tipoHorario:'SALIDA',nombre:'Persona de prueba'})).run();
+}
 if(process.env.SICIP_TEST_PASES_HISTORIAL){
  const {gzipSync}=await import('node:zlib');const rows=[{id:'old-part',clase:'INCIDENCIA',concepto:'PIP',inicio:'2026-01-10',estado_origen:'V'},{id:'old-ofic',clase:'INCIDENCIA',concepto:'PIO',inicio:'2026-10-10',estado_origen:'V'},{id:'old-med',clase:'INCIDENCIA',concepto:'PIM',inicio:'2026-11-10',estado_origen:'V'},{id:'pending',clase:'INCIDENCIA',concepto:'PIP',inicio:'2026-11-15',estado_origen:'E'}];
  await DB.prepare("INSERT INTO historial_cargas VALUES('print-test','today','[]','{}','{}','VALIDADO')").run();await DB.prepare("INSERT INTO historial_nomina VALUES('print-test','TESTUSER',2026,?)").bind(JSON.stringify({encoding:'gzip-base64',data:gzipSync(JSON.stringify(rows)).toString('base64'),registros:rows.length})).run();await DB.prepare("INSERT INTO settings VALUES('historial_nomina_activa','print-test')").run();
