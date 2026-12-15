@@ -1,6 +1,6 @@
 import {mostrarDocumento} from './documento-visor.mjs';
 import {vincularBusquedaTrabajador} from './trabajador-search-client.mjs';
-import {formato,ajustar,esc} from './confianza-print.mjs';
+import {formato,ajustar,esc,prefijoPropuesta,sufijoPropuesta} from './confianza-print.mjs';
 
 const grupos={
  'Nombramiento y propuesta':'tipo Tipo de nombramiento|inicio Inicio de labores|fecha Fecha de elaboración|numero Número de propuesta|convocatoria Convocatoria|emision Modalidad|oficio Oficio de la Comisión|motivo Motivo|lugar Lugar|ooad OOAD|quincena Quincena de inclusión',
@@ -15,6 +15,7 @@ const btn=(id,t)=>`<button type="button" data-act="${id}">${t}</button>`;
 const fmt=s=>new Date(s).toLocaleString('es-MX',{timeZone:'America/Mazatlan'});
 function field(x,d){
  const [k,...label]=x.split(' '),v=d[k]??'',attr='name="'+k+'" '+(['inicio','tipo','nombre','unidad','categoria','fecha','puesto'].includes(k)?'required':'');
+ if(k==='numero')return `<label>Folio de propuesta<span style="display:flex;align-items:center;gap:4px"><b>${prefijoPropuesta}</b><input name="numero" style="min-width:0" maxlength="191" value="${esc(sufijoPropuesta(v))}"></span></label>`;
  return `<label>${esc(label.join(' '))}${attr.includes('required')?' *':''}${opciones[k]?`<select ${attr}><option value="">Seleccionar…</option>${opciones[k].map(y=>`<option ${y===v?'selected':''}>${y}</option>`).join('')}</select>`:`<input ${attr} type="${['inicio','fecha'].includes(k)?'date':'text'}" maxlength="200" value="${esc(v)}">`}</label>`;
 }
 export function abrir(button,uuid){
@@ -119,6 +120,8 @@ export function abrir(button,uuid){
     return i<2?`<section class="coverage-card"><h3>${title}</h3>${content}</section>`:
      `<details class="coverage-card"><summary style="cursor:pointer"><b>${title}</b> · Revisar y completar</summary>${content}</details>`;
    }).join('');
+   const numero=fields.querySelector('[name=numero]');
+   numero.onchange=()=>{numero.value=sufijoPropuesta(numero.value);};
    const unit=fields.querySelector('[name=unidad]');
    const hint=document.createElement('small');
    hint.textContent=(d.claveUnidad?'Unidad '+d.claveUnidad+' · ':'')+'La edición aquí sólo aplica a este movimiento.';
@@ -186,6 +189,7 @@ export function abrir(button,uuid){
     missing[0].focus();missing[0].reportValidity();return;
    }
    const datos={...r.datos,...Object.fromEntries(new FormData(f))};
+   datos.numero=prefijoPropuesta+sufijoPropuesta(datos.numero);
    box.inert=true;notice('Guardando el movimiento en SICIP…');
    try{
     r=await api('guardar',{uuid:r.uuid,version:r.version,datos});

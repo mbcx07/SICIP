@@ -1,5 +1,11 @@
 export const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=x=>x?new Date(x+'T12:00').toLocaleDateString('es-MX',{day:'numeric',month:'long',year:'numeric'}):'';
+export const prefijoPropuesta='SCMCB-03/';
+export function sufijoPropuesta(value){
+ let s=String(value??'').trim();
+ while(s.toUpperCase().startsWith(prefijoPropuesta))s=s.slice(prefijoPropuesta.length).trim();
+ return s;
+}
 export function formato(d,t){
  const propuesta=t==='CB14',w=propuesta?657:612,h=propuesta?850:792;
  const cells=[];
@@ -15,12 +21,24 @@ export function formato(d,t){
   put(d.firma,48,627,220,10,14);put(d.nombre,341,658,224,10,16);put(d.matricula,354,670,206,9);
  }else{
   const [a,m,b]=d.inicio.split('-');
-  put(d.numero,505,38,105);put(d.ooad,153,57,83);put(d.convocatoria,413,57,128);
+  // Reconstruir los trazos de la CB-14 antes de superponer los datos variables.
+  cells.push(`<svg aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 657 850" preserveAspectRatio="none">
+   <g fill="white">
+    <rect x="355.6" y="105.5" width="279" height="38.6"/>
+    <rect x="425.4" y="90.4" width="22" height="14.4"/>
+    <rect x="448" y="235" width="186" height="34"/>
+    <rect x="448" y="445" width="186" height="45"/>
+   </g>
+   <path d="M425.6 105V91.6H446.9V105 M450 247.5H632 M462 457.5H620" stroke="black" stroke-width=".8" fill="none"/>
+   <text x="358" y="114" font-family="Arial,sans-serif" font-size="9" font-weight="bold">Motivo:</text>
+  </svg>`);
+  put('Nombre y Firma',451,472,180,7,12,false,true);
+  put(prefijoPropuesta+sufijoPropuesta(d.numero),505,38,105);put(d.ooad,153,57,83);put(d.convocatoria,413,57,128);
   for(const [k,x,y] of [['PRIMERA',312,75],['SUBSECUENTE',428,75],['HORIZONTAL',596,75],['NOMINACIÓN INTERINA',428,98],['ARTÍCULO 15',596,98]])mark(d.emision===k,x,y);
-  put(d.oficio,206,137,135);put(d.motivo,358,128,275,8,27);
+  put(d.oficio,206,137,135);put(d.motivo,358,129,275,8,24);
   put([d.lugar,date(d.fecha)].filter(Boolean).join(', ').toUpperCase(),134,176,310,9,18);
   put(d.unidad,123,217,321,8,17);mark(d.tipo==='INTERINO',176,244);mark(d.tipo==='DEFINITIVO',131,244);
-  put(d.jefe,449,258,183,7,17);put(d.marca,224,244,73);put(d.marcaTexto,302,244,143);
+  put(d.jefe,451,258,180,7.5,13);put(d.marca,224,244,73);put(d.marcaTexto,302,244,143);
   put(d.clave,22,266,103);put(d.categoria,128,266,181);put(d.sueldo,313,266,130);
   put(d.puesto,24,292,417,9,19);put(d.departamento,23,318,149);put(d.descripcion,178,318,266);
   put(d.plaza,22,344,72);put(d.area,97,344,76);put(d.descanso,178,344,110,8,12,true);

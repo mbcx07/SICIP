@@ -28,6 +28,10 @@ with sync_playwright() as w:
   assert f.locator('[name=descripcion]').input_value()=='DEPARTAMENTO DE CONSERVACION'
  assert 'Completa' in f.locator('[data-feedback]').inner_text()
  for k,v in dict(inicio='2027-01-01',unidad='Unidad de prueba',categoria='N51 JEFE SERVICIO UMH 80',puesto='DO.PM.CPAS.4.1.6 JEFE DE SERVICIO DE GINECO-OBSTETRICIA').items():f.locator('[name='+k+']').fill(v)
+ f.locator('[name=numero]').fill('SCMCB-03/2027/002')
+ f.locator('details').filter(has_text='Firmas').locator('summary').click()
+ f.locator('[name=jefe]').fill('DR. ADRIAN BERNARDO RODRIGUEZ PACHECO')
+ assert f.locator('[name=numero]').input_value()=='2027/002'
  f.locator('[name=tipo]').select_option('INTERINO')
  f.get_by_role('button',name='Registrar movimiento nominal').click()
  f.locator('[data-feedback]').filter(has_text='registrado').wait_for()
@@ -36,6 +40,8 @@ with sync_playwright() as w:
   d=p.locator('dialog[open]').last;assert d.locator('[data-print]').is_enabled()
   frame=d.locator('iframe').element_handle().content_frame();frame.evaluate('window.print=()=>{}')
   if t=='CB14':
+   assert frame.get_by_text('SCMCB-03/2027/002',exact=True).count()==1
+   assert frame.get_by_text('Nombre y Firma',exact=True).count()==1
    assert frame.evaluate('''async()=>{const img=document.querySelector('main img');await img.decode();
     const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
     const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
