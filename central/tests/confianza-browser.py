@@ -28,6 +28,9 @@ with sync_playwright() as w:
   assert f.locator('[name=descripcion]').input_value()=='DEPARTAMENTO DE CONSERVACION'
  assert 'Completa' in f.locator('[data-feedback]').inner_text()
  for k,v in dict(inicio='2027-01-01',unidad='Unidad de prueba',categoria='N51 JEFE SERVICIO UMH 80',puesto='DO.PM.CPAS.4.1.6 JEFE DE SERVICIO DE GINECO-OBSTETRICIA').items():f.locator('[name='+k+']').fill(v)
+ f.locator('[name=sueldo]').fill('12578.88')
+ f.locator('details').filter(has_text='Candidato y procedencia').locator('summary').click()
+ f.locator('[name=sueldoOrigen]').fill('$10,500.5')
  f.locator('[name=numero]').fill('SCMCB-03/2027/002')
  f.locator('details').filter(has_text='Firmas').locator('summary').click()
  f.locator('[name=jefe]').fill('DR. ADRIAN BERNARDO RODRIGUEZ PACHECO')
@@ -41,6 +44,8 @@ with sync_playwright() as w:
   frame=d.locator('iframe').element_handle().content_frame();frame.evaluate('window.print=()=>{}')
   if t=='CB14':
    assert frame.get_by_text('SCMCB-03/2027/002',exact=True).count()==1
+   for amount in ['$12,578.88','$10,500.50']:
+    assert frame.get_by_text(amount,exact=True).count()==1
    assert frame.get_by_text('Nombre y Firma',exact=True).count()==1
    assert frame.evaluate('''async()=>{const img=document.querySelector('main img');await img.decode();
     const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
@@ -49,7 +54,11 @@ with sync_playwright() as w:
   else:assert frame.locator('main img').get_attribute('src').endswith('cb15.png')
   d.locator('[data-print]').click();p.wait_for_timeout(300);assert not d.locator('[data-status]').inner_text();d.locator('[data-close]').click()
  f.locator('[data-act=log]').click();f.locator('tbody tr').first.wait_for();print('Impresiones',f.locator('tbody tr').count());assert f.locator('tbody tr').count()>=2
- f.locator('[data-act=lista]').click();f.locator('[data-act=edit]').first.click();f.locator('[name=unidad]').fill('Cambio');f.get_by_text('Guardar cambios').click();p.wait_for_timeout(300)
+ f.locator('[data-act=lista]').click();f.locator('[data-act=edit]').first.click()
+ assert f.locator('[name=sueldo]').input_value()=='$12,578.88'
+ assert f.locator('[name=sueldoOrigen]').input_value()=='$10,500.50'
+ f.locator('[name=sueldo]').fill('13000')
+ f.locator('[name=unidad]').fill('Cambio');f.get_by_text('Guardar cambios').click();f.locator('[data-feedback]').filter(has_text='registrado').wait_for()
  f.locator('[data-act=lista]').click();f.get_by_text('Cambio').wait_for()
  with p.expect_download() as dl:f.locator('[data-act=excel]').click()
  print(dl.value.suggested_filename);p.on('dialog',lambda d:d.accept());f.locator('[data-act=del]').first.click();f.get_by_text('Cambio').wait_for(state='detached');print('OK')

@@ -6,6 +6,19 @@ export function sufijoPropuesta(value){
  while(s.toUpperCase().startsWith(prefijoPropuesta))s=s.slice(prefijoPropuesta.length).trim();
  return s;
 }
+export function importeMensual(value){
+ const raw=String(value??'').trim();
+ if(!raw)return '';
+ const match=raw.match(/^\$?\s*(\d+|\d{1,3}(?:,\d{3})+)(?:\.(\d{1,2}))?$/);
+ if(!match)return null;
+ return match[1].replaceAll(',','').replace(/^0+(?=\d)/,'')+'.'+(match[2]||'').padEnd(2,'0');
+}
+export function pesosMensuales(value){
+ const amount=importeMensual(value);
+ if(!amount)return value??'';
+ const [whole,cents]=amount.split('.');
+ return '$'+whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+cents;
+}
 export function formato(d,t){
  const propuesta=t==='CB14',w=propuesta?657:612,h=propuesta?850:792;
  const cells=[];
@@ -39,13 +52,13 @@ export function formato(d,t){
   put([d.lugar,date(d.fecha)].filter(Boolean).join(', ').toUpperCase(),134,176,310,9,18);
   put(d.unidad,123,217,321,8,17);mark(d.tipo==='INTERINO',176,244);mark(d.tipo==='DEFINITIVO',131,244);
   put(d.jefe,451,258,180,7.5,13);put(d.marca,224,244,73);put(d.marcaTexto,302,244,143);
-  put(d.clave,22,266,103);put(d.categoria,128,266,181);put(d.sueldo,313,266,130);
+  put(d.clave,22,266,103);put(d.categoria,128,266,181);put(pesosMensuales(d.sueldo),313,266,130);
   put(d.puesto,24,292,417,9,19);put(d.departamento,23,318,149);put(d.descripcion,178,318,266);
   put(d.plaza,22,344,72);put(d.area,97,344,76);put(d.descanso,178,344,110,8,12,true);
   mark(d.sexo==='Masculino',306,344);mark(d.sexo==='Femenino',389,344);
   put(d.turno,22,367,71);put(['','MATUTINO','VESPERTINO','NOCTURNO','MÓVIL','JORNADA ACUMULADA'][Number(d.turno)],98,367,121);
   put(d.claveHorario,225,367,63);put(d.horario,293,367,151);
-  for(const [k,x,y,l] of [['anterior',22,411,85],['nombreAnterior',111,411,332],['baja',22,430,85],['motivoBaja',111,430,215],['fechaBaja',331,430,110],['titular',22,472,85],['nombreTitular',111,472,330],['bajaTitular',22,489,85],['motivoTitular',111,489,164],['fechaTitular',280,489,74],['lugarTitular',359,489,84],['matricula',22,550,85],['nombre',111,550,331],['rfc',478,542,153],['curp',498,563,134],['nss',518,583,113],['umf',505,607,125],['origen',23,577,196],['departamentoOrigen',225,577,106],['ip',335,577,108],['claveOrigen',23,630,101],['categoriaOrigen',129,630,209],['sueldoOrigen',344,630,99],['plazaOrigen',22,656,102],['especialidad',130,656,117],['especialidadNombre',252,656,191]])put(d[k],x,y,l,8,y===577?11:10);
+  for(const [k,x,y,l] of [['anterior',22,411,85],['nombreAnterior',111,411,332],['baja',22,430,85],['motivoBaja',111,430,215],['fechaBaja',331,430,110],['titular',22,472,85],['nombreTitular',111,472,330],['bajaTitular',22,489,85],['motivoTitular',111,489,164],['fechaTitular',280,489,74],['lugarTitular',359,489,84],['matricula',22,550,85],['nombre',111,550,331],['rfc',478,542,153],['curp',498,563,134],['nss',518,583,113],['umf',505,607,125],['origen',23,577,196],['departamentoOrigen',225,577,106],['ip',335,577,108],['claveOrigen',23,630,101],['categoriaOrigen',129,630,209],['sueldoOrigen',344,630,99],['plazaOrigen',22,656,102],['especialidad',130,656,117],['especialidadNombre',252,656,191]])put(k==='sueldoOrigen'?pesosMensuales(d[k]):d[k],x,y,l,8,y===577?11:10);
   ['Confianza B','Definitiva','Interina','Base','Otra'].forEach((v,i)=>mark(d.procedencia===v||i===0&&['Definitiva','Interina'].includes(d.procedencia),[95,176,235,312,384][i],600));
   put(b,461,671,28);put(new Date(+a,+m-1,1).toLocaleString('es-MX',{month:'long'}).toUpperCase(),505,671,61);put(a,585,671,25);
   // Coordenadas sobre la plantilla CB-14 de 657 por 850. Las líneas se imprimen
