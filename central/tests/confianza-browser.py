@@ -1,4 +1,5 @@
 """Prueba local con el servidor sintético de SICIP en el puerto 8010."""
+import os
 from playwright.sync_api import sync_playwright
 with sync_playwright() as w:
  b=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox'])
@@ -7,6 +8,14 @@ with sync_playwright() as w:
 
  p.get_by_text('Departamento de Personal',exact=True).first.click();p.locator('[data-personal-confianza]').click()
  f=p.locator('[data-sicip-module-panel=confianza]')
+ if os.getenv('SICIP_TEST_CB_UNIDADES'):
+  f.locator('[data-act=unidades]').click()
+  f.locator('select[name=clave]').select_option('03HF26')
+  assert f.locator('[name=nombre]').input_value()=='HOSPITAL GENERAL DE SUBZONA MF 26'
+  f.locator('[name=nombre]').fill('Unidad editada de prueba')
+  f.get_by_text('Guardar nombre').click()
+  f.get_by_text('Nombre guardado',exact=False).wait_for()
+  f.locator('[data-act=nuevo]').click()
  f.locator('[name=m]').fill('TESTADMIN')
  f.locator('[role=option]').first.click()
  f.locator('[name=p]').fill('99999')
@@ -14,6 +23,9 @@ with sync_playwright() as w:
  f.locator('[name=p]').fill('00102')
  f.locator('[data-lookup]').filter(has_text='Plaza 102').wait_for()
  f.get_by_role('button',name='Registrar movimiento nominal').click()
+ if os.getenv('SICIP_TEST_CB_UNIDADES'):
+  assert f.locator('[name=unidad]').input_value()=='Unidad editada de prueba'
+  assert f.locator('[name=descripcion]').input_value()=='DEPARTAMENTO DE CONSERVACION'
  assert 'Completa' in f.locator('[data-feedback]').inner_text()
  for k,v in dict(inicio='2027-01-01',unidad='Unidad de prueba',categoria='N51 JEFE SERVICIO UMH 80',puesto='DO.PM.CPAS.4.1.6 JEFE DE SERVICIO DE GINECO-OBSTETRICIA').items():f.locator('[name='+k+']').fill(v)
  f.locator('[name=tipo]').select_option('INTERINO')

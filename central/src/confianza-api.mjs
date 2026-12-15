@@ -13,6 +13,42 @@ export async function confianzaAPI(request,env,{session,account,cleanUser,body,c
  const url=new URL(request.url),q=url.searchParams,path=url.pathname.slice('/api/confianza/'.length);
  const sql=(s,...v)=>run(env,s,...v),all=async(...a)=>(await sql(...a).all()).results;
  const decode=r=>({...r,datos:JSON.parse(r.datos)});
+ // Los primeros seis caracteres identifican la unidad. Su registro 0000
+ // aporta el nombre completo incluso para plazas vacantes y sin titular.
+ async function unidades(corte){
+  const rows=await all(`WITH base AS (
+   SELECT substr(departamento,1,6) clave,
+    CASE WHEN substr(departamento,7)='0000' THEN nullif(trim(json_extract(json,'$.departamento_nombre')),'') END raiz,
+    nullif(trim(json_extract(json,'$.jefatura')),'') jefatura
+   FROM plazas WHERE corte=? AND length(departamento)=10
+  ) SELECT clave,count(*) plazas,
+    CASE WHEN count(distinct raiz)=1 THEN max(raiz)
+         WHEN count(raiz)=0 AND count(distinct jefatura)=1 THEN max(jefatura) END origen
+    FROM base GROUP BY clave ORDER BY clave`,corte);
+  const ajustes=new Map((await all("SELECT key,value FROM settings WHERE key GLOB 'confianza.unidad.*'")).map(r=>[r.key,JSON.parse(r.value)]));
+  return new Map(rows.map(row=>{
+   const ajuste=ajustes.get('confianza.unidad.'+row.clave);
+   const base=(row.origen||'').replace(/ C\/MF 0?(\d+)$/i,' MF $1').replace(/(MEDICINA FAMILIAR) 0(\d)$/i,'$1 $2');
+   return [row.clave,{...row,base,nombre:ajuste?.nombre||base,version:ajuste?.version||0}];
+  }));
+ }
+ if(path==='unidades'){
+  assert(['ADMIN','ADMINISTRADOR'].includes(u.rol),403,'Sólo Administración puede modificar el catálogo.');
+  const c=await current(env),map=await unidades(c.id);
+  if(request.method==='GET')return json({corte:c.id,quincena:c.quincena,unidades:[...map.values()]});
+  assert(request.method==='POST',405,'Acción inválida.');
+  const d=await body(request,2048),row=map.get(d.clave);
+  const error='La unidad o el corte cambió. Actualiza el catálogo.';
+  assert(row&&d.corte===c.id&&d.version===row.version,409,error);
+  const nombre=typeof d.nombre==='string'?d.nombre.trim().replace(/\s+/g,' '):'';
+  assert(nombre&&nombre.length<=160,400,'Indica el nombre de la unidad en un máximo de 160 caracteres.');
+  const ajuste={nombre:nombre===row.base?'':nombre,version:row.version+1,operador:u.matricula,fecha:new Date().toISOString()};
+  const result=await sql(`INSERT INTO settings(key,value) VALUES(?,?)
+   ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE json_extract(settings.value,'$.version')=?`,
+   'confianza.unidad.'+row.clave,JSON.stringify(ajuste),row.version).run();
+  assert(result.meta.changes===1,409,error);
+  return json({...row,nombre,version:ajuste.version});
+ }
  const claveFirmas='confianza_b_firmas';
  const leerFirmas=async()=>{
   const row=await sql('SELECT value FROM settings WHERE key=?',claveFirmas).first();
@@ -49,7 +85,9 @@ export async function confianzaAPI(request,env,{session,account,cleanUser,body,c
   const c=await current(env),m=(q.get('m')||'').trim(),p=(q.get('p')||'').trim().replace(/^0+(?=\d)/,'');
   if(path==='plazas'){
    assert(/^\d{1,15}$/.test(p),400,'Escribe el número de plaza.');
-   return json(await all("SELECT plaza,json_extract(json,'$.categoria') categoria,json_extract(json,'$.departamento_nombre') unidad FROM plazas WHERE corte=? AND plaza LIKE ? ORDER BY length(plaza),plaza LIMIT 15",c.id,p+'%'));
+   const map=await unidades(c.id);
+   const rows=await all("SELECT plaza,substr(departamento,1,6) clave,json_extract(json,'$.categoria') categoria FROM plazas WHERE corte=? AND plaza LIKE ? ORDER BY length(plaza),plaza LIMIT 15",c.id,p+'%');
+   return json(rows.map(r=>({...r,unidad:map.get(r.clave)?.nombre||'Unidad por confirmar'})));
   }
   assert(path==='datos',404,'Ruta inválida.');
   const get=async(s,...v)=>JSON.parse((await sql(s,...v).first())?.json||'null');
@@ -63,10 +101,11 @@ export async function confianzaAPI(request,env,{session,account,cleanUser,body,c
   const j=z.ocupante_matricula?await jornadaPersonal(env,run,z.ocupante_matricula,c.id,p):null;
   const sueldo=mensual(z.puesto),sueldoOrigen=mensual(o.puesto||a.puesto_padron);
   const nombre=v=>String(v||'').replaceAll('/',' ').trim();
+  const claveUnidad=String(z.departamento||"").slice(0,6),unidad=(await unidades(c.id)).get(claveUnidad)?.nombre||"";
   const {firma,desarrollo}=await leerFirmas();
-  return json({aviso:[sueldo||sueldoOrigen?'Confirma los sueldos sugeridos del tabulador 2026–2027 (dos quincenas).':'',z.ocupante_matricula?'La plaza tiene ocupante. Verifica la autorización.':'',origen.length>1?'Varias plazas de origen. Confirma la procedencia.':'',conv?'Revisa la convocatoria sugerida y su vigencia.':''].filter(Boolean).join(' '),
+  return json({aviso:[!unidad?"Confirma la unidad de servicio de la plaza.":"",sueldo||sueldoOrigen?'Confirma los sueldos sugeridos del tabulador 2026–2027 (dos quincenas).':'',z.ocupante_matricula?'La plaza tiene ocupante. Verifica la autorización.':'',origen.length>1?'Varias plazas de origen. Confirma la procedencia.':'',conv?'Revisa la convocatoria sugerida y su vigencia.':''].filter(Boolean).join(' '),
    datos:{firma,desarrollo,sueldo,sueldoOrigen,corte:c.quincena,matricula:m,plaza:p,nombre:nombre(a.nombre),rfc:a.privado?.rfc,curp:a.privado?.curp,nss:a.privado?.nss,
-   fecha:hoyLocal(),unidad:z.departamento_nombre,departamento:z.departamento,descripcion:z.departamento_nombre,clave:z.puesto,categoria:z.categoria,marca:z.marca_ocupacion_codigo,area:z.area_responsabilidad,turno:z.turno_codigo,horario:z.horario,claveHorario:z.horario_codigo,
+   fecha:hoyLocal(),unidad,claveUnidad,departamento:z.departamento,descripcion:z.departamento_nombre,clave:z.puesto,categoria:z.categoria,marca:z.marca_ocupacion_codigo,area:z.area_responsabilidad,turno:z.turno_codigo,horario:z.horario,claveHorario:z.horario_codigo,
    descanso:j?.plaza===p?j.payload.descansos.map(i=>['Lu','Ma','Mi','Ju','Vi','Sá','Do'][i]).join(' '):'',
    titular:z.titular_matricula,nombreTitular:nombre(t?.nombre||z.nombre_titular_origen),
    convocatoria:conv?.id,emision:conv?.emision,puesto:conv?[conv.clave_puesto,conv.puesto].join(' '):'',

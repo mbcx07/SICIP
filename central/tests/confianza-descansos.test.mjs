@@ -49,3 +49,24 @@ test('Confianza B protege acceso, impresión de versión, concurrencia y elimina
  assert.match(formato(first.datos,'CB14'),/cb14.png/);
  assert.match(formato(first.datos,'CB15'),/NOMBRAMIENTO INTERINO/);
 });
+
+test('CB-14 usa la raíz de la unidad, conserva el departamento y aplica correcciones compartidas por clave',async()=>{
+ const user={matricula:'TESTADMIN',rol:'ADMIN',activo:true};
+ const call=(path,d,role='ADMIN')=>confianzaAPI(new Request('https://example.org/api/confianza/'+path,{method:d?'POST':'GET'}),env,{session:async()=>user,account:async()=>({...user,rol:role}),cleanUser:u=>u,body:async()=>d,current:async()=>({id:cut,quincena:'2026015'}),run,json:x=>x,assert:(ok,code,msg)=>assert.ok(ok,msg)});
+ for(const [plaza,departamento,departamento_nombre] of [['101','03HF260000','HOSPITAL GENERAL DE SUBZONA C/MF 26'],['102','03HF261100','DEPARTAMENTO DE CONSERVACION']]){
+  await run(env,"UPDATE plazas SET departamento=?,json=json_set(json,'$.departamento',?,'$.departamento_nombre',?) WHERE corte=? AND plaza=?",departamento,departamento,departamento_nombre,cut,plaza).run();
+ }
+ const ficha=async()=> (await call('datos?m=TESTUSER&p=102')).datos;
+ const d=await ficha();
+ assert.equal(d.unidad,'HOSPITAL GENERAL DE SUBZONA MF 26');
+ assert.equal(d.descripcion,'DEPARTAMENTO DE CONSERVACION');
+ assert.equal((await call('plazas?p=102'))[0].unidad,d.unidad);
+ const cambio={corte:cut,clave:'03HF26',nombre:'Hospital de prueba',version:0};
+ await assert.rejects(call('unidades',cambio,'AREA_PERSONAL'));
+ await call('unidades',cambio);
+ await assert.rejects(call('unidades',cambio));
+ assert.equal((await ficha()).unidad,cambio.nombre);
+ assert.equal((await call('plazas?p=101'))[0].unidad,cambio.nombre);
+ await call('unidades',{...cambio,version:1,nombre:d.unidad});
+ assert.equal((await ficha()).unidad,d.unidad);
+});

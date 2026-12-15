@@ -6,6 +6,10 @@ const root=path.resolve(process.argv[2]||'/workspace/sicip-env/central-release')
 let snapshot=fixture();if(process.argv[3]){snapshot=JSON.parse(await fs.readFile(process.argv[3],'utf8'));const names=new Map(snapshot.personas.map((p,i)=>[p.matricula,'PERSONA DE PRUEBA '+String(i+1).padStart(5,'0')]));for(const p of snapshot.personas){p.nombre=names.get(p.matricula);delete p.privado;}for(const p of snapshot.plazas)p.nombre_titular_origen=names.get(p.titular_matricula)||'Sin dato';}
 let draftSource=null;if(process.env.SICIP_TEST_DRAFT){const d=await (await import('./draft-fixture.mjs')).draftFixture(DB);snapshot=d.snapshot;draftSource=d.draftSource;const {decodeDraft}=await import('../src/draft-data.mjs');await DB.prepare("INSERT INTO draft_bcs_estado VALUES('principal',1,?,'today','TESTADMIN')").bind(JSON.stringify(decodeDraft({mapValue:{fields:draftSource.fields}}))).run();}
 const {seedCatalogo}=await import('../src/recepcion-catalogo-seed.mjs');await seedCatalogo(DB);
+if(process.env.SICIP_TEST_CB_UNIDADES){
+ Object.assign(snapshot.plazas[0],{departamento:'03HF260000',departamento_nombre:'HOSPITAL GENERAL DE SUBZONA C/MF 26'});
+ Object.assign(snapshot.plazas[1],{departamento:'03HF261100',departamento_nombre:'DEPARTAMENTO DE CONSERVACION'});
+}
 if(process.env.SICIP_TEST_CONVOCATORIAS){snapshot.plazas[0].tipo_plaza_codigo='1';snapshot.personas[0].categoria_padron='Jefatura sintética';}
 if(process.env.SICIP_TEST_CATEGORIAS_MEDICAS){
  for(let i=1;i<=52;i++){const mat='MNF'+String(i).padStart(3,'0');snapshot.personas.push({matricula:mat,nombre:'MÉDICO NO FAMILIAR DE PRUEBA '+i,tipo_contratacion_codigo:i===1?'2':'8',tipo_contratacion_clave:i===1?'02':'08',status_codigo:'1',puesto_padron:'20360180',categoria_padron:'MEDICO NO FAMILIAR 80'});}

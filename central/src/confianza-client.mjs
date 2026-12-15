@@ -4,7 +4,7 @@ import {formato,ajustar,esc} from './confianza-print.mjs';
 
 const grupos={
  'Nombramiento y propuesta':'tipo Tipo de nombramiento|inicio Inicio de labores|fecha Fecha de elaboración|numero Número de propuesta|convocatoria Convocatoria|emision Modalidad|oficio Oficio de la Comisión|motivo Motivo|lugar Lugar|ooad OOAD|quincena Quincena de inclusión',
- 'Plaza a ocupar':'unidad Unidad de servicio|puesto Clave y nombre del puesto|clave Clave de categoría|categoria Categoría|sueldo Sueldo mensual|marca Marca de ocupación|marcaTexto Descripción de marca|departamento Clave departamental|descripcion Departamento|area Área de responsabilidad|descanso Descansos|sexo Sexo señalado en la propuesta|turno Turno|claveHorario Clave de horario|horario Horario',
+ 'Plaza a ocupar':'unidad Nombre de la unidad de servicio|puesto Clave y nombre del puesto|clave Clave de categoría|categoria Categoría|sueldo Sueldo mensual|marca Marca de ocupación|marcaTexto Descripción de marca|departamento Clave departamental|descripcion Departamento|area Área de responsabilidad|descanso Descansos|sexo Sexo señalado en la propuesta|turno Turno|claveHorario Clave de horario|horario Horario',
  'Candidato y procedencia':'nombre Nombre|origen Adscripción de origen|departamentoOrigen Clave departamental|ip Adscripción IP|procedencia Contratación de origen|claveOrigen Clave de categoría|categoriaOrigen Categoría de origen|sueldoOrigen Sueldo mensual de origen|plazaOrigen Plaza de origen|especialidad Clave de especialidad|especialidadNombre Especialidad|umf Unidad de atención médica|rfc RFC|curp CURP|nss Número de afiliación',
  'Último ocupante y titular':'anterior Matrícula anterior|nombreAnterior Nombre anterior|baja Marca de baja|motivoBaja Motivo de baja|fechaBaja Fecha de baja|titular Matrícula titular|nombreTitular Nombre titular|bajaTitular Marca de baja titular|motivoTitular Motivo de baja titular|fechaTitular Fecha de baja titular|lugarTitular Lugar de baja',
  'Firmas':'jefe Jefe de unidad|firma Titular del OOAD|desarrollo Responsable de Desarrollo de Personal'
@@ -19,13 +19,46 @@ function field(x,d){
 }
 export function abrir(button,uuid){
  const p=document.createElement('section');p.className='sicip-coberturas personal-module';p.dataset.sicipModulePanel='confianza';
- p.innerHTML=`<header class="coverage-head"><div><h1>Confianza B</h1><p>Propuesta de ocupación · CB-14 y nombramiento · CB-15</p></div></header><div class="coverage-actions">${btn('nuevo','Nuevo movimiento')+btn('lista','Relación')+btn('log','Impresiones')+(['ADMIN','ADMINISTRADOR'].includes(window.SICIPCentral.user.rol)?btn('firmas','Ajustes de firmas'):'')}</div><p role="status"></p><div data-content></div>`;
+ p.innerHTML=`<header class="coverage-head"><div><h1>Confianza B</h1><p>Propuesta de ocupación · CB-14 y nombramiento · CB-15</p></div></header><div class="coverage-actions">${btn('nuevo','Nuevo movimiento')+btn('lista','Relación')+btn('log','Impresiones')+(['ADMIN','ADMINISTRADOR'].includes(window.SICIPCentral.user.rol)?btn('unidades','Unidades de servicio')+btn('firmas','Ajustes de firmas'):'')}</div><p role="status"></p><div data-content></div>`;
  window.SICIPModuleHost.mount(p,button);
  const find=s=>p.querySelector(s),box=find('[data-content]'),msg=t=>find('[role=status]').textContent=t;
  let sec=0,dirty=false;
  async function run(fn,b){
   if(b)b.disabled=true;
   try{await fn();}catch(e){msg(e.message);find('[role=status]').scrollIntoView({block:'center'});}finally{if(b)b.disabled=false;}
+ }
+ async function catalogoUnidades(){
+  const token=++sec;box.innerHTML='';msg('Consultando unidades…');
+  const data=await api('unidades');
+  if(token!==sec)return;
+  msg('');
+  box.innerHTML=`<form class="coverage-card"><h2>Unidades de servicio · ${esc(data.quincena)}</h2>
+   <p>Las correcciones se aplican a las nuevas propuestas y nombramientos de todas las plazas de la unidad. Los movimientos guardados conservan el nombre impreso.</p>
+   <label>Unidad<select name="clave" required><option value="">Seleccionar unidad</option></select></label>
+   <p data-base></p><label>Nombre de la unidad de servicio<input name="nombre" required maxlength="160" disabled></label>
+   <div class="coverage-actions"><button type="submit" class="primary" disabled>Guardar nombre</button>
+   <button type="button" data-restaurar disabled>Usar nombre del padrón</button></div></form>`;
+  const form=box.querySelector('form'),{clave,nombre}=form.elements,save=form.querySelector('[type=submit]'),reset=form.querySelector('[data-restaurar]');
+  const label=row=>row.clave+' · '+(row.nombre||'Sin nombre');
+  for(const row of data.unidades)clave.add(new Option(label(row),row.clave));
+  let row;
+  const update=()=>{dirty=!!row&&nombre.value.trim()!==row.nombre;save.disabled=!dirty||!nombre.value.trim();reset.disabled=!row?.base||nombre.value===row.base;};
+  clave.onchange=()=>{
+   if(dirty&&!confirm('¿Descartar el nombre sin guardar?')){clave.value=row.clave;return;}
+   row=data.unidades.find(r=>r.clave===clave.value);msg('');
+   form.querySelector('[data-base]').textContent=row?row.plazas+' plazas · Nombre del padrón · '+(row.base||'Sin identificar'):'';
+   nombre.disabled=!row;nombre.value=row?.nombre||'';update();
+  };
+  nombre.oninput=()=>{msg('');update();};
+  reset.onclick=()=>{nombre.value=row.base;update();};
+  form.onsubmit=async e=>{
+   e.preventDefault();if(!dirty||box.inert)return;
+   box.inert=true;
+   try{
+    Object.assign(row,await api('unidades',{clave:row.clave,corte:data.corte,version:row.version,nombre:nombre.value}));
+    nombre.value=row.nombre;clave.selectedOptions[0].text=label(row);update();msg('Nombre guardado para la unidad '+row.clave+'.');
+   }catch(error){msg(error.message);}finally{box.inert=false;}
+  };
  }
  async function ajustes(){
   const token=++sec;box.innerHTML='';msg('Consultando firmas…');
@@ -86,6 +119,10 @@ export function abrir(button,uuid){
     return i<2?`<section class="coverage-card"><h3>${title}</h3>${content}</section>`:
      `<details class="coverage-card"><summary style="cursor:pointer"><b>${title}</b> · Revisar y completar</summary>${content}</details>`;
    }).join('');
+   const unit=fields.querySelector('[name=unidad]');
+   const hint=document.createElement('small');
+   hint.textContent=(d.claveUnidad?'Unidad '+d.claveUnidad+' · ':'')+'La edición aquí sólo aplica a este movimiento.';
+   unit.after(hint);
    f.querySelector('[data-review]').textContent=note;
    notice(r?.version?'Registro guardado. Elige el formato que deseas imprimir.':r?'Revisa los apartados de abajo. Al registrar se habilitan las dos impresiones.':'Primero identifica al trabajador y la plaza para habilitar la captura.');
    actions();
@@ -190,7 +227,7 @@ export function abrir(button,uuid){
    X.utils.book_append_sheet(w,s,'Confianza B');X.writeFile(w,'Confianza-B.xlsx');
   },e.target);
  }
- for(const b of p.querySelectorAll(':scope > .coverage-actions button'))b.onclick=()=>{if(box.inert)return;if(dirty&&!confirm('¿Salir sin guardar los cambios?'))return;dirty=false;run(()=>b.dataset.act==='nuevo'?nuevo():b.dataset.act==='firmas'?ajustes():lista(b.dataset.act==='log'),b);};
+ for(const b of p.querySelectorAll(':scope > .coverage-actions button'))b.onclick=()=>{if(box.inert)return;if(dirty&&!confirm('¿Salir sin guardar los cambios?'))return;dirty=false;run(()=>b.dataset.act==='nuevo'?nuevo():b.dataset.act==='unidades'?catalogoUnidades():b.dataset.act==='firmas'?ajustes():lista(b.dataset.act==='log'),b);};
  if(uuid)run(async()=>{const row=(await api('historial')).find(r=>r.uuid===uuid);if(row)editar(row);else msg('Registro no disponible.');});
  else nuevo();
 }
