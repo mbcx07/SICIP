@@ -13,6 +13,36 @@ export async function confianzaAPI(request,env,{session,account,cleanUser,body,c
  const url=new URL(request.url),q=url.searchParams,path=url.pathname.slice('/api/confianza/'.length);
  const sql=(s,...v)=>run(env,s,...v),all=async(...a)=>(await sql(...a).all()).results;
  const decode=r=>({...r,datos:JSON.parse(r.datos)});
+ const claveFirmas='confianza_b_firmas';
+ const leerFirmas=async()=>{
+  const row=await sql('SELECT value FROM settings WHERE key=?',claveFirmas).first();
+  return row?JSON.parse(row.value):{
+   firma:'DR. JUAN GILBERTO PÉREZ SOLTERO',
+   desarrollo:'MTRA. ARIADNA FABIOLA FERNANDEZ MEZA',
+   version:0
+  };
+ };
+ if(path==='firmas'){
+  assert(['ADMIN','ADMINISTRADOR'].includes(u.rol),403,'Sólo Administración puede cambiar las firmas compartidas.');
+  if(request.method==='GET')return json(await leerFirmas());
+  assert(request.method==='POST',405,'Acción inválida.');
+  const d=await body(request,2048);
+  const nombres={};
+  for(const k of ['firma','desarrollo']){
+   const nombre=typeof d[k]==='string'?d[k].trim().replace(/\s+/g,' '):'';
+   assert(nombre&&nombre.length<=100,400,'Indica ambos nombres con un máximo de 100 caracteres.');
+   nombres[k]=nombre;
+  }
+  const actual=await leerFirmas();
+  const error='Las firmas cambiaron en otro equipo. Vuelve a abrir los ajustes.';
+  assert(actual.version===d.version,409,error);
+  const nuevo={...nombres,version:actual.version+1,operador:u.matricula,fecha:new Date().toISOString()};
+  const result=await sql(`INSERT INTO settings(key,value) VALUES(?,?)
+   ON CONFLICT(key) DO UPDATE SET value=excluded.value WHERE json_extract(settings.value,'$.version')=?`,
+   claveFirmas,JSON.stringify(nuevo),actual.version).run();
+  assert(result.meta.changes===1,409,error);
+  return json(nuevo);
+ }
  if(request.method==='GET'){
   if(path==='historial')return json((await all('SELECT * FROM confianza_b WHERE eliminado=0 ORDER BY actualizado DESC')).map(decode));
   if(path==='impresiones')return json((await all("SELECT e.*,b.id numero FROM confianza_eventos e JOIN confianza_b b ON b.uuid=e.registro WHERE accion IN ('CB14','CB15') ORDER BY fecha DESC")).map(decode));
@@ -33,8 +63,9 @@ export async function confianzaAPI(request,env,{session,account,cleanUser,body,c
   const j=z.ocupante_matricula?await jornadaPersonal(env,run,z.ocupante_matricula,c.id,p):null;
   const sueldo=mensual(z.puesto),sueldoOrigen=mensual(o.puesto||a.puesto_padron);
   const nombre=v=>String(v||'').replaceAll('/',' ').trim();
+  const {firma,desarrollo}=await leerFirmas();
   return json({aviso:[sueldo||sueldoOrigen?'Confirma los sueldos sugeridos del tabulador 2026–2027 (dos quincenas).':'',z.ocupante_matricula?'La plaza tiene ocupante. Verifica la autorización.':'',origen.length>1?'Varias plazas de origen. Confirma la procedencia.':'',conv?'Revisa la convocatoria sugerida y su vigencia.':''].filter(Boolean).join(' '),
-   datos:{sueldo,sueldoOrigen,corte:c.quincena,matricula:m,plaza:p,nombre:nombre(a.nombre),rfc:a.privado?.rfc,curp:a.privado?.curp,nss:a.privado?.nss,
+   datos:{firma,desarrollo,sueldo,sueldoOrigen,corte:c.quincena,matricula:m,plaza:p,nombre:nombre(a.nombre),rfc:a.privado?.rfc,curp:a.privado?.curp,nss:a.privado?.nss,
    fecha:hoyLocal(),unidad:z.departamento_nombre,departamento:z.departamento,descripcion:z.departamento_nombre,clave:z.puesto,categoria:z.categoria,marca:z.marca_ocupacion_codigo,area:z.area_responsabilidad,turno:z.turno_codigo,horario:z.horario,claveHorario:z.horario_codigo,
    descanso:j?.plaza===p?j.payload.descansos.map(i=>['Lu','Ma','Mi','Ju','Vi','Sá','Do'][i]).join(' '):'',
    titular:z.titular_matricula,nombreTitular:nombre(t?.nombre||z.nombre_titular_origen),

@@ -3,9 +3,9 @@ const date=x=>x?new Date(x+'T12:00').toLocaleDateString('es-MX',{day:'numeric',m
 export function formato(d,t){
  const propuesta=t==='CB14',w=propuesta?657:612,h=propuesta?850:792;
  const cells=[];
- function put(value,x,y,width,size=8,height=12,cover=false){
+ function put(value,x,y,width,size=8,height=12,cover=false,regular=false){
   if(!value)return;
-  cells.push(`<div style="left:${100*x/w}%;top:${100*(y-height/2)/h}%;width:${100*width/w}%;height:${100*height/h}%;font-size:${size*816/w}px;${cover?'background:white;':''}"><span>${esc(value)}</span></div>`);
+  cells.push(`<div style="left:${100*x/w}%;top:${100*(y-height/2)/h}%;width:${100*width/w}%;height:${100*height/h}%;font-size:${size*816/w}px;${regular?'font-weight:400;':''}${cover?'background:white;':''}"><span>${esc(value)}</span></div>`);
  }
  const mark=(v,x,y)=>v&&put('X',x,y,15,9);
  if(!propuesta){
@@ -30,7 +30,20 @@ export function formato(d,t){
   for(const [k,x,y,l] of [['anterior',22,411,85],['nombreAnterior',111,411,332],['baja',22,430,85],['motivoBaja',111,430,215],['fechaBaja',331,430,110],['titular',22,472,85],['nombreTitular',111,472,330],['bajaTitular',22,489,85],['motivoTitular',111,489,164],['fechaTitular',280,489,74],['lugarTitular',359,489,84],['matricula',22,550,85],['nombre',111,550,331],['rfc',478,542,153],['curp',498,563,134],['nss',518,583,113],['umf',505,607,125],['origen',23,577,196],['departamentoOrigen',225,577,106],['ip',335,577,108],['claveOrigen',23,630,101],['categoriaOrigen',129,630,209],['sueldoOrigen',344,630,99],['plazaOrigen',22,656,102],['especialidad',130,656,117],['especialidadNombre',252,656,191]])put(d[k],x,y,l,8,y===577?11:10);
   ['Confianza B','Definitiva','Interina','Base','Otra'].forEach((v,i)=>mark(d.procedencia===v||i===0&&['Definitiva','Interina'].includes(d.procedencia),[95,176,235,312,384][i],600));
   put(b,461,671,28);put(new Date(+a,+m-1,1).toLocaleString('es-MX',{month:'long'}).toUpperCase(),505,671,61);put(a,585,671,25);
-  put(d.desarrollo,449,723,184,7,17);put(d.firma,94,759,283,9,16);put(d.quincena,451,750,179,7,9);
+  // Coordenadas sobre la plantilla CB-14 de 657 por 850. Las líneas se imprimen
+  // incluso cuando el navegador omite los fondos de página.
+  cells.push(`<svg aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 657 850" preserveAspectRatio="none">
+   <rect x="23" y="744" width="419" height="62" fill="white"/>
+   <rect x="449" y="682" width="184" height="52" fill="white"/>
+   <path d="M446.94 302V376 M93 766H374 M458 706H624" fill="none" stroke="black" stroke-width=".75"/>
+   <text x="459" y="692" font-family="Arial,sans-serif" font-weight="normal" font-size="7">El responsable de</text>
+  </svg>`);
+  put('TITULAR DEL ORGANO DE OPERACIÓN DESCONCENTRADA REGIONAL EN BAJA CALIFORNIA SUR',26,782,415,7.2,12);
+  put(d.firma,26,797,415,8,16,false,true);
+  put('JEFE DEL SERVICIO DE DESARROLLO DE PERSONAL',451,711,180,6.5,8,false,true);
+  put(d.desarrollo,450,723,182,7.1,15,false,true);
+  put(d.quincena,451,750,179,7,9);
+
  }
  return `<!doctype html><style>@page{size:letter;margin:0}body{margin:0}main{width:816px;height:1056px;position:relative;font:bold 10px Arial;color:black}img{width:100%;height:100%;display:block}main div{position:absolute;display:grid;place-items:center;text-align:center;overflow:hidden;line-height:1.04;overflow-wrap:anywhere;print-color-adjust:exact;-webkit-print-color-adjust:exact}span{max-width:100%}</style><main><img src="/sicip-central/confianza/${t.toLowerCase()}.png">${cells.join('')}</main>`;
 }

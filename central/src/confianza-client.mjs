@@ -19,13 +19,36 @@ function field(x,d){
 }
 export function abrir(button,uuid){
  const p=document.createElement('section');p.className='sicip-coberturas personal-module';p.dataset.sicipModulePanel='confianza';
- p.innerHTML=`<header class="coverage-head"><div><h1>Confianza B</h1><p>Propuesta de ocupación · CB-14 y nombramiento · CB-15</p></div></header><div class="coverage-actions">${btn('nuevo','Nuevo movimiento')+btn('lista','Relación')+btn('log','Impresiones')}</div><p role="status"></p><div data-content></div>`;
+ p.innerHTML=`<header class="coverage-head"><div><h1>Confianza B</h1><p>Propuesta de ocupación · CB-14 y nombramiento · CB-15</p></div></header><div class="coverage-actions">${btn('nuevo','Nuevo movimiento')+btn('lista','Relación')+btn('log','Impresiones')+(['ADMIN','ADMINISTRADOR'].includes(window.SICIPCentral.user.rol)?btn('firmas','Ajustes de firmas'):'')}</div><p role="status"></p><div data-content></div>`;
  window.SICIPModuleHost.mount(p,button);
  const find=s=>p.querySelector(s),box=find('[data-content]'),msg=t=>find('[role=status]').textContent=t;
  let sec=0,dirty=false;
  async function run(fn,b){
   if(b)b.disabled=true;
   try{await fn();}catch(e){msg(e.message);find('[role=status]').scrollIntoView({block:'center'});}finally{if(b)b.disabled=false;}
+ }
+ async function ajustes(){
+  const token=++sec;box.innerHTML='';msg('Consultando firmas…');
+  const data=await api('firmas');
+  if(token!==sec)return;
+  msg('');
+  box.innerHTML=`<form class="coverage-card"><h2>Ajustes de firmas</h2>
+   <p>Estos nombres se cargarán en los movimientos nuevos de todos los equipos. Los movimientos guardados conservarán sus firmas.</p>
+   <div class="coverage-grid"><label>Titular del OOAD<input name="firma" required maxlength="100"></label>
+   <label>Responsable de Desarrollo de Personal<input name="desarrollo" required maxlength="100"></label></div>
+   <button type="submit" class="primary" disabled>Guardar firmas</button></form>`;
+  const form=box.querySelector('form'),save=form.querySelector('button');
+  const fill=()=>{for(const k of ['firma','desarrollo'])form.elements[k].value=data[k];dirty=false;save.disabled=true;};
+  fill();
+  form.oninput=()=>{msg('');dirty=['firma','desarrollo'].some(k=>form.elements[k].value.trim()!==data[k]);save.disabled=!dirty;};
+  form.onsubmit=async e=>{
+   e.preventDefault();if(!dirty||box.inert)return;
+   box.inert=true;
+   try{
+    Object.assign(data,await api('firmas',{...Object.fromEntries(new FormData(form)),version:data.version}));
+    fill();msg('Firmas guardadas para los próximos movimientos.');
+   }catch(error){msg(error.message);}finally{box.inert=false;}
+  };
  }
  function nuevo(){editar(null);}
  function editar(r){
@@ -167,7 +190,7 @@ export function abrir(button,uuid){
    X.utils.book_append_sheet(w,s,'Confianza B');X.writeFile(w,'Confianza-B.xlsx');
   },e.target);
  }
- for(const b of p.querySelectorAll(':scope > .coverage-actions button'))b.onclick=()=>{if(box.inert)return;if(dirty&&!confirm('¿Salir sin guardar los cambios?'))return;dirty=false;run(()=>b.dataset.act==='nuevo'?nuevo():lista(b.dataset.act==='log'),b);};
+ for(const b of p.querySelectorAll(':scope > .coverage-actions button'))b.onclick=()=>{if(box.inert)return;if(dirty&&!confirm('¿Salir sin guardar los cambios?'))return;dirty=false;run(()=>b.dataset.act==='nuevo'?nuevo():b.dataset.act==='firmas'?ajustes():lista(b.dataset.act==='log'),b);};
  if(uuid)run(async()=>{const row=(await api('historial')).find(r=>r.uuid===uuid);if(row)editar(row);else msg('Registro no disponible.');});
  else nuevo();
 }
