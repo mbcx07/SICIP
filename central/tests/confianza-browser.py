@@ -22,7 +22,14 @@ with sync_playwright() as w:
  for t in ['CB14','CB15']:
   f.locator('[data-act='+t+']').click();p.wait_for_timeout(500);
   d=p.locator('dialog[open]').last;assert d.locator('[data-print]').is_enabled()
-  frame=d.locator('iframe').element_handle().content_frame();frame.evaluate('window.print=()=>{}');d.locator('[data-print]').click();p.wait_for_timeout(300);assert not d.locator('[data-status]').inner_text();d.locator('[data-close]').click()
+  frame=d.locator('iframe').element_handle().content_frame();frame.evaluate('window.print=()=>{}')
+  if t=='CB14':
+   assert frame.evaluate('''async()=>{const img=document.querySelector('main img');await img.decode();
+    const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;
+    const ctx=c.getContext('2d');ctx.drawImage(img,0,0);
+    return ctx.getImageData(1500,100,1,1).data[3]===0 && ctx.getImageData(0,0,1,1).data[3]===255;}''')
+  else:assert frame.locator('main img').get_attribute('src').endswith('cb15.png')
+  d.locator('[data-print]').click();p.wait_for_timeout(300);assert not d.locator('[data-status]').inner_text();d.locator('[data-close]').click()
  f.locator('[data-act=log]').click();f.locator('tbody tr').first.wait_for();print('Impresiones',f.locator('tbody tr').count());assert f.locator('tbody tr').count()>=2
  f.locator('[data-act=lista]').click();f.locator('[data-act=edit]').first.click();f.locator('[name=unidad]').fill('Cambio');f.get_by_text('Guardar cambios').click();p.wait_for_timeout(300)
  f.locator('[data-act=lista]').click();f.get_by_text('Cambio').wait_for()

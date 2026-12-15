@@ -47,11 +47,34 @@ export function formato(d,t){
  }
  return `<!doctype html><style>@page{size:letter;margin:0}body{margin:0}main{width:816px;height:1056px;position:relative;font:bold 10px Arial;color:black}img{width:100%;height:100%;display:block}main div{position:absolute;display:grid;place-items:center;text-align:center;overflow:hidden;line-height:1.04;overflow-wrap:anywhere;print-color-adjust:exact;-webkit-print-color-adjust:exact}span{max-width:100%}</style><main><img src="/sicip-central/confianza/${t.toLowerCase()}.png">${cells.join('')}</main>`;
 }
+// El CB-14 de Excel marca las celdas de captura con #CCFFCC.
+// En la impresión sólo se conserva la tinta sobre esas celdas.
+function fondoPropuesta(doc,img){
+ const canvas=doc.createElement('canvas');
+ canvas.width=img.naturalWidth;canvas.height=img.naturalHeight;
+ const ctx=canvas.getContext('2d');
+ ctx.drawImage(img,0,0);
+ // Sólo la cabecera a la derecha del logotipo.
+ const x=Math.floor(canvas.width*.2);
+ const region=ctx.getImageData(x,0,canvas.width-x,Math.ceil(canvas.height*.18));
+ const pixels=region.data;
+ for(let i=0;i<pixels.length;i+=4){
+  const g=pixels[i+1];
+  if(g>pixels[i]&&pixels[i]===pixels[i+2]){
+   pixels[i]=pixels[i+1]=pixels[i+2]=0;
+   pixels[i+3]=255-g;
+  }
+ }
+ ctx.putImageData(region,x,0);
+ img.src=canvas.toDataURL('image/png');
+}
 export function ajustar(doc){
  for(const el of doc.querySelectorAll('main div')){
   let n=parseFloat(el.style.fontSize);
   while(n>5&&(el.scrollWidth>el.clientWidth||el.scrollHeight>el.clientHeight))el.style.fontSize=(n-=.25)+'px';
   if(el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1)throw Error('Acorta el campo para que quepa en el formato: '+el.innerText.slice(0,35));
  }
- if(!doc.querySelector('main img')?.naturalWidth)throw Error('No se cargó la plantilla. Vuelve a abrirla.');
+ const img=doc.querySelector('main img');
+ if(!img?.naturalWidth)throw Error('No se cargó la plantilla. Vuelve a abrirla.');
+ if(img.getAttribute('src')==='/sicip-central/confianza/cb14.png')fondoPropuesta(doc,img);
 }
