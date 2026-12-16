@@ -3,6 +3,9 @@ import catalog from './contratacion-catalogo.json' with {type:'json'};
 export {catalog};
 export const TYPES={CONTRATO:'Contrato / sustitución',TIEMPO_EXTRA:'Tiempo extra',NIVELACION:'Nivelación',GUARDIA_FESTIVA:'Guardia festiva'};
 export const DAYS=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
+export const ordenSemana=[1,2,3,4,5,6,0]
+const listaDias=new Intl.ListFormat('es-MX',{type:'conjunction'})
+export const textoDescansos=(dias=[])=>listaDias.format(ordenSemana.filter(i=>dias.includes(i)).map(i=>DAYS[i]))
 export const DESK=new Set(['ADMIN','ADMINISTRADOR','AREA_PERSONAL','FUERZA_TRABAJO']);
 export const STAFF=new Set([...DESK,'JEFE_SERVICIO']);
 export function dateValue(value){if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;const n=Date.parse(value+'T12:00:00Z');return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===value?n:null;}

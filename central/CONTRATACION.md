@@ -2,7 +2,7 @@
 
 Se analizó `PROGRAMA DE CONTRATACION HGZ+MF No1.xlsm` como ZIP/XML y VBA estático, sin ejecutar macros. Los catálogos conservan SHA-256, 263 horarios y 17 motivos. No se importan sus trabajadores ni sus salarios históricos.
 
-La impresión reproduce las tablas de CONTRATO A124:U145 y TIEMPO EXTRA AN95:BG118: dos papeletas por hoja carta, ejemplares de trabajador y Personal, con sus claves 7110-009-003 y 1A12-009-003. Se conservan cuadros, firmas y datos de origen. Los pequeños espacios que Excel extiende sobre celdas vacías se agrupan en HTML para que unidad y etiquetas no se corten. Cada papeleta incluye QR del folio corto, sin datos personales.
+La impresión reproduce las tablas de CONTRATO A124:U145 y TIEMPO EXTRA AN95:BG118: dos papeletas por hoja carta, ejemplares de trabajador y Personal, con sus claves 1A74-009-100 y 1A12-009-003. Se conservan cuadros, firmas y datos de origen. Los pequeños espacios que Excel extiende sobre celdas vacías se agrupan en HTML para que unidad y etiquetas no se corten. Cada papeleta incluye QR del folio corto, sin datos personales.
 
 Se retira el calendario de casillas de la captura. Las nuevas capturas usan la fórmula del Excel: CATEHOR H266/I266, días inclusivos del periodo divididos entre el ciclo del horario. Se capturan descansos para la papeleta. Los planes de solicitudes existentes siguen conservados en su registro. La restricción de plaza 14 proviene de Hoja2 y las macros originales; no es un código de contratación del trabajador.
 

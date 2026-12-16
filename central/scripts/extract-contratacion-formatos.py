@@ -34,6 +34,7 @@ for name,keys in [('CONTRATO',['A133','I133','Q133','A136','B136','C136','D136',
  for row in result[name]['rows']:
   for c in row['cells']:
    if c['ref']in keys:c['label']=''
+   if name=='CONTRATO' and c['ref']=='Q145':c['label']='Clave    1A74-009-100'
 for name,drawing,rid in [('CONTRATO','drawing3','rId5'),('TIEMPO EXTRA','drawing4','rId2')]:
  rels=E.fromstring(z.read('xl/drawings/_rels/'+drawing+'.xml.rels'));target=next(r.get('Target')for r in rels if r.get('Id')==rid);result[name]['logo']='data:image/jpeg;base64,'+base64.b64encode(z.read('xl/'+target.removeprefix('../'))).decode()
 args.out.write_text(json.dumps(result,ensure_ascii=False,indent=1))

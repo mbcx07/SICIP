@@ -227,3 +227,16 @@ test('la circular requiere sesión con acceso a coberturas',async()=>{
  assert.equal(pdf.headers.get('Content-Type'),'application/pdf')
  assert.equal(await pdf.text(),'%PDF-1.7')
 })
+
+test('papeletas de sustitución y nivelación conservan observaciones y ordenan los descansos',async t=>{
+ const {printCoverage}=await import('../src/contratacion-print.mjs')
+ const {textoDescansos}=await import('../src/contratacion-domain.mjs')
+ const anterior=globalThis.qrcode
+ t.after(()=>{globalThis.qrcode=anterior})
+ globalThis.qrcode=()=>({addData(){},make(){},createDataURL(){return ''}})
+ assert.equal(textoDescansos([0,4,1]),'Lunes, Jueves y Domingo')
+ for(const tipo of ['CONTRATO','NIVELACION']){
+  const html=printCoverage({payload:{...payload(),tipo,observaciones:'Nota de prueba'},snapshot:{},plan:{}})
+  for(const texto of ['1A74-009-100','Sábado y Domingo','Plaza del titular: 101 · Nota de prueba','class="subtitulo"'])assert.equal(html.split(texto).length-1,2)
+ }
+})
