@@ -10,7 +10,17 @@ async def main():
  async with async_playwright() as p:
   browser=await p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);context=await browser.new_context(viewport={'width':1440,'height':1000},accept_downloads=True);await context.route('https://**/*',lambda r:r.abort());page=await login(context,'TESTJEFE');errors=[];page.on('pageerror',lambda e:errors.append(str(e)));page.on('dialog',lambda d:d.accept())
   await page.locator('[data-sicip-jefe-servicio-root]>button').click();await page.locator('[data-coverage-new]').click();form=page.locator('[data-coverage-form]');await form.wait_for(timeout=45000)
-  await form.locator('[data-type=CONTRATO]').click();await form.locator('select[name=motivo]').select_option('VACACIONES')
+  panel=page.locator('[data-sicip-module-panel=contratacion]')
+  assert await panel.locator('[data-new]').get_attribute('aria-pressed')=='true'
+  await form.locator('[data-type=CONTRATO]').click()
+  assert not await form.locator('[data-vacante]').count()
+  vacant=next(z['plaza_id'] for z in SNAP['plazas'] if not z['ocupante_matricula'] and z['puesto'].startswith(('20','21')) and z['tipo_plaza_codigo']=='11')
+  titular=form.locator('[data-picker=titular]')
+  await titular.locator('input').fill(vacant)
+  await titular.get_by_role('option').filter(has_text='Plaza vacante '+vacant+' ·').click()
+  assert await form.locator('[name=plaza]').input_value()==vacant
+  assert await form.locator('[name=motivo]').input_value()=='PLAZA_VACANTE'
+  await form.locator('select[name=motivo]').select_option('VACACIONES')
   async def persona(role):
    picker=form.locator('[data-picker='+role+']');await picker.locator('input').fill(REF[role]);await picker.get_by_role('option').filter(has_text=REF[role]).click()
   await persona('titular')
@@ -20,13 +30,19 @@ async def main():
   await form.get_by_text('Ausencias y documentos del mes').wait_for()
   await form.locator('[name=validado]').check();await form.locator('[data-next]').click()
   await persona('suplente')
-  await form.locator('select[name=horario_codigo]').select_option('104')
+  assert not await form.locator('[data-rest=suplente]').first.is_visible()
+  assert not await form.locator('select[name=horario_codigo]').is_visible()
+  assert not await form.locator('[name=horas_dia]').is_visible()
+  assert not await form.locator('[name=horario]').is_editable()
+  assert await form.locator('[name=horario]').input_value()==Z['horario'].strip()
   await form.get_by_text('Ausencias del periodo').wait_for()
   await form.locator('[data-next]').click()
   for role,mat in [('jefe',REF['titular']),('dependencia',REF['suplente'])]:
    root=form.locator('[data-signer='+role+']');await root.locator('input').fill(mat);await root.get_by_role('option').filter(has_text=mat).click()
   assert await form.locator('[data-calendar]').count()==0
-  await form.get_by_role('button',name='Guardar borrador',exact=True).click();await page.get_by_text('Borrador C-000001 guardado.',exact=False).wait_for();await page.reload();await page.locator('[data-coverage-new]').wait_for(state='attached');await page.evaluate("window.SICIPContratacion.open(null,'list')");await page.get_by_role('button',name='Abrir',exact=True).first.click();await form.wait_for();assert await form.locator('[name=inicio]').input_value()=='2026-08-01';assert await form.locator('[data-rest]:checked').count()==2
+  assert 'Gasto estimado' in await form.locator('[data-cost]').text_content()
+  await form.get_by_role('button',name='Guardar borrador',exact=True).click();await page.get_by_text('Borrador C-000001 guardado.',exact=False).wait_for();await page.reload();await page.locator('[data-coverage-new]').wait_for(state='attached');await page.evaluate("window.SICIPContratacion.open(null,'list')");await page.get_by_role('button',name='Abrir',exact=True).first.click();await form.wait_for();assert await form.locator('[name=inicio]').input_value()=='2026-08-01';assert await form.locator('[data-rest=titular]:checked').count()==2
+  assert await panel.locator('[data-list]').get_attribute('aria-pressed')=='true'
   await page.set_viewport_size({'width':390,'height':844});assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth+1');await page.set_viewport_size({'width':1440,'height':1000});print('Captura recuperada: titular, plaza, suplente, tipo, motivo, periodo y descansos; borrador persistente.',flush=True)
   await form.get_by_text('Ausencias y documentos del mes').wait_for()
   await form.locator('[name=validado]').check();await form.locator('[data-next]').click()

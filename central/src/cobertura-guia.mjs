@@ -43,7 +43,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  obs.querySelector('.coverage-note').remove()
  const route=add(form,'<label>Origen de la cobertura<select data-route><option value="ausencia">Ausencia de titular</option><option value="programa">Programa especial</option></select></label>')
  tit.before(route)
- const vacante=q('[data-vacante]')
+ const vacante=()=>f.motivo.value==='PLAZA_VACANTE'
  const programBox=add(base,'')
  const unidades=document.createElement('datalist')
  unidades.id='programas-unidades'
@@ -68,9 +68,9 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  const fail=msg=>{q('[data-error]').textContent=msg;return false}
  function motivos(){
   const actual=f.motivo.value,guard=f.tipo.value==='GUARDIA_FESTIVA'
-  const opciones=[...catalog.motivos,{id:'GUARDIA_NO_FESTIVA'}].filter(m=>motivoValido(f.tipo.value,m.id)&&!['JORNADA_AUTORIZADA','NIVELACION'].includes(m.id)&&(m.id!=='PLAZA_VACANTE'||vacante.checked))
+  const opciones=[...catalog.motivos,{id:'GUARDIA_NO_FESTIVA'}].filter(m=>motivoValido(f.tipo.value,m.id)&&!['JORNADA_AUTORIZADA','NIVELACION'].includes(m.id))
   f.motivo.innerHTML='<option value="">Selecciona el motivo</option>'+opciones.map(m=>`<option value="${m.id}">${esc(motivosExtra[m.id]||m.nombre)}</option>`).join('')+'<option hidden value="JORNADA_AUTORIZADA">Programa especial</option>'
-  f.motivo.value=especial()?'JORNADA_AUTORIZADA':vacante.checked?'PLAZA_VACANTE':opciones.some(m=>m.id===actual)?actual:guard?'GUARDIA_FESTIVA':''
+  f.motivo.value=especial()?'JORNADA_AUTORIZADA':opciones.some(m=>m.id===actual)?actual:guard?'GUARDIA_FESTIVA':''
  }
  const especial=()=>f.tipo.value==='TIEMPO_EXTRA'&&q('[data-route]').value==='programa'
  function display(){
@@ -80,11 +80,26 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   nav.hidden=acciones.hidden=!step;q('[data-next]').hidden=step===3;q('[data-send]').hidden=step!==3
   bar.firstChild.textContent='Paso '+(step+1)+' de 4 · '+(step?tipos[f.tipo.value]:'Tipo de solicitud')
   bar.lastChild.value=step+1
-  vacante.closest('label').hidden=guard
+  label('horario_codigo').hidden=!pr
+  f.horario_codigo.disabled=!pr
+  f.horario.readOnly=!pr
+  label('horario').firstChild.textContent=pr?'Horario del programa':'Horario de la plaza'
+  label('horas_dia').hidden=!te
+  f.horas_dia.required=te
+  f.horas_dia.readOnly=pr
+  horario.querySelector('h2').textContent=te?'Horario y horas de cobertura':'Horario y periodo'
+  const sinTitular=vacante()
+  rest[0].previousElementSibling.textContent=sinTitular?'Descansos de la plaza':'Descansos del titular'
+  rest[0].nextElementSibling.hidden=sinTitular
+  for(const el of [rest[1],rest[1].previousElementSibling,rest[1].nextElementSibling])el.hidden=f.tipo.value==='CONTRATO'
+  q('[data-picker=titular] label').firstChild.textContent=sinTitular?'Buscar plaza vacante por número':'Buscar por matrícula, nombre o plaza'
   if(pr)f.unidad.setAttribute('list',unidades.id)
   else f.unidad.removeAttribute('list')
+  const balance=q('[data-balance]')
+  if(pr&&step===2)horario.append(balance)
+  else programBox.append(balance)
   programBox.hidden=!pr;label('motivo').hidden=pr;normativa.hidden=!te||pr
-  label('excepcion').hidden=f.motivo.value==='TRASLADO'||vacante.checked
+  label('excepcion').hidden=f.motivo.value==='TRASLADO'||vacante()
   justificar.hidden=!te||pr||(!f.excepcion.value&&f.motivo.value!=='TRASLADO')
   if(justificar.hidden)obs.querySelector('.coverage-grid').append(label('observaciones_extra'))
   else justificar.append(label('observaciones_extra'))
@@ -95,10 +110,13 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   q('[data-warnings]').hidden=step<2
   if(step===3){
    const d=data(),ctx=context()
-   resumen.innerHTML=`<strong>${esc(tipos[d.tipo])}</strong><p>${esc(pr?f.jornada_id.selectedOptions[0]?.textContent:ctx.titular?.nombre||'Plaza vacante')} · ${esc(f.motivo.selectedOptions[0]?.textContent)}</p><p>${fecha(d.inicio)} al ${fecha(d.fin)} · ${buildPlan(d).total_horas} h</p>Cubre: ${esc(ctx.suplente?.nombre)} · ${esc(d.suplente)}`
+   resumen.innerHTML=`<strong>${esc(tipos[d.tipo])}</strong><p>${esc(pr?f.jornada_id.selectedOptions[0]?.textContent:ctx.titular?.nombre||'Plaza vacante')} · ${esc(f.motivo.selectedOptions[0]?.textContent)}</p><p>${fecha(d.inicio)} al ${fecha(d.fin)} · ${te?buildPlan(d).total_horas+' h':buildPlan(d).jornadas+' jornadas'}</p>Cubre: ${esc(ctx.suplente?.nombre)} · ${esc(d.suplente)}`
+   const costo=q('[data-cost]')
+   if(!costo.hidden)add(resumen,'').textContent=costo.textContent
+   if(pr)add(resumen,'').textContent=q('[data-balance]').textContent
   }
  }
- function go(n){step=n;fail('');display();bar.scrollIntoView({block:'center'})}
+ function go(n){step=n;fail('');calcular();display();bar.scrollIntoView({block:'center'})}
  function revisar(){
   const d=data(),z=context().plaza
   q('[data-budget]').textContent=d.tipo==='CONTRATO'?impedimento(z):''
@@ -134,7 +152,8 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  function avanzar(){
   const d=data(),ctx=context()
   if(step===1){
-   if(!especial()&&(!ctx.plaza||(!d.titular&&!vacante.checked)))return fail('Selecciona al titular y su plaza.')
+   if(vacante()&&(!ctx.plaza||ctx.plaza.ocupante_matricula||d.titular))return fail('Busca una plaza vacante por número y selecciona la coincidencia.')
+   if(!especial()&&(!ctx.plaza||(!d.titular&&!vacante())))return fail('Selecciona al titular y su plaza.')
    if(d.tipo==='CONTRATO'&&impedimento(ctx.plaza))return fail(impedimento(ctx.plaza))
    if(!d.motivo||!d.inicio||!d.fin||d.fin<d.inicio)return fail('Selecciona el motivo y un periodo válido.')
    if(['CONTRATO','TIEMPO_EXTRA'].includes(d.tipo)&&periodoQ(d.inicio)!==periodoQ(d.fin))return fail('Divide la solicitud al día 15 o al cierre del mes. No puede cambiar de quincena.')
@@ -150,8 +169,10 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    if(consultas[1]!==d.suplente)return fail('Espera la consulta de disponibilidad o reintenta.')
    const errors=validarCobertura(d,{...ctx,...info},buildPlan(d))
    if(errors.length)return fail(errors.join(' '))
+   if(especial()&&q('[data-balance]').classList.contains('coverage-error'))return fail('El programa no tiene saldo suficiente.')
    if(especial()&&!d.jornada_id)return fail('Regresa y selecciona un programa autorizado.')
-   if(!d.horario||!d.horas_dia||d.horas_dia<0||d.horas_dia>24)return fail('Revisa el horario y las horas por jornada.')
+   if(!d.horario)return fail(especial()?'Indica el horario del programa.':'La plaza no tiene horario registrado. Solicita la corrección a Personal.')
+   if(d.tipo==='TIEMPO_EXTRA'&&(!d.horas_dia||d.horas_dia<0||d.horas_dia>24))return fail('Revisa las horas por jornada.')
    go(3)
   }
  }
@@ -159,8 +180,8 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  q('[data-back]').onclick=()=>go(step-1)
  q('[data-route]').value=programa(initial)?'programa':'ausencia'
  function cambiar(){
-  if(especial()){f.unidad.value='';f.servicio.value='';f.horario.value='';f.horario_codigo.value='';f.horas_dia.value='';vacante.checked=false;clear();programas()}
-  if(f.tipo.value==='GUARDIA_FESTIVA')vacante.checked=false
+  if(especial()){f.unidad.value='';f.servicio.value='';f.horario.value='';f.horario_codigo.value='';f.horas_dia.value='';clear();programas()}
+  if(!data().titular&&f.plaza.value)clear()
   f.excepcion.value='';f.jornada_id.value='';f.observaciones_extra.value=''
   motivos();display();refresh(0);calcular()
  }
@@ -170,10 +191,10 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   go(1)
  })
  form.addEventListener('change',e=>{
-  if(e.target===vacante)motivos()
+  if(e.target===f.motivo&&((vacante()&&data().titular)||(!vacante()&&!data().titular&&f.plaza.value)))clear()
   if(step===1&&e.target===f.inicio&&f.fin.value&&f.fin.value<f.inicio.value)f.fin.value=''
-  if(e.target===f.motivo||e.target===vacante)f.excepcion.value=''
-  if([vacante,f.motivo,f.excepcion,f.plaza,f.jornada_id,f.fin].includes(e.target)){display();refresh(0)}
+  if(e.target===f.motivo)f.excepcion.value=''
+  if([f.motivo,f.excepcion,f.plaza,f.jornada_id,f.fin].includes(e.target)){display();refresh(0)}
   if(step===1&&e.target!==f.validado&&!e.target.matches("[data-person-search]"))f.validado.checked=false
  })
  form.addEventListener('submit',e=>{if(step!==3){e.preventDefault();e.stopImmediatePropagation();avanzar()}},true)

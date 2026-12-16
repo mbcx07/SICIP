@@ -1,13 +1,13 @@
 import test from 'node:test';import assert from 'node:assert/strict';import{readFileSync}from'node:fs';
 import worker from '../src/worker.mjs';import{database,seed,fixture,firestoreMock}from'./d1-adapter.mjs';import{buildPlan,check,catalog}from'../src/contratacion-domain.mjs';
-const original=globalThis.fetch;globalThis.fetch=firestoreMock((url,opts)=>String(url).endsWith(':runQuery')?Promise.resolve(Response.json([])):original(url,opts));const DB=database();DB.db.exec(readFileSync(new URL('../schema.sql',import.meta.url),'utf8'));const cut='11111111-1111-4111-8111-111111111111';const f=fixture();f.quincena='2026013';f.personas[1].puesto_padron='CAT1';Object.assign(f.plazas[0],{tipo_plaza_codigo:'11',puesto:'21210080',tipo_contratacion_codigo:'2'});
-Object.assign(f.plazas[1],{puesto:'20360280',tipo_contratacion_codigo:'3'});
+const original=globalThis.fetch;globalThis.fetch=firestoreMock((url,opts)=>String(url).endsWith(':runQuery')?Promise.resolve(Response.json([])):original(url,opts));const DB=database();DB.db.exec(readFileSync(new URL('../schema.sql',import.meta.url),'utf8'));const cut='11111111-1111-4111-8111-111111111111';const f=fixture();f.quincena='2026013';f.personas[1].puesto_padron='CAT1';Object.assign(f.plazas[0],{horario_codigo:'0104',tipo_plaza_codigo:'11',puesto:'21210080',tipo_contratacion_codigo:'2'});
+Object.assign(f.plazas[1],{horario_codigo:'0104',puesto:'20360280',tipo_contratacion_codigo:'3'});
 f.personas.push({matricula:'TESTBASE',nombre:'Base de prueba',tipo_contratacion_codigo:'2'});f.counts.personas++;
 f.plazas.push({plaza_id:'103',ocupante_matricula:'TESTADMIN',titular_matricula:'TESTADMIN',tipo_plaza_codigo:'14'});f.counts.plazas++;await seed(DB,f,cut,true);const env={DB,ASSETS:{fetch:()=>new Response('asset')}};let admin,jefe,trabajador,record;
 async function call(path,method='GET',data,cookie=admin){return worker.fetch(new Request('https://sicip.test'+path,{method,headers:{Origin:'https://sicip.test',...(cookie?{Cookie:cookie}:{}),'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})}),env,{});}
 const payload=()=>({validado:true,tipo:'CONTRATO',motivo:'VACACIONES',titular:'TESTADMIN',suplente:'TESTUSER',plaza:'101',inicio:'2026-07-01',fin:'2026-07-15',unidad:'Unidad de prueba',servicio:'Servicio de prueba',jefe:'Jefe de prueba',firmante_jefe:'TESTADMIN',firmante_dependencia:'TESTUSER',horario_codigo:'104',horario:'06:00 a 14:00',horas_dia:8,descansos_titular:[0,6],descansos_suplente:[0,6],descansos_confirmados:true});
 test('catálogos recuperados del XLSM y calendario inclusivo, sin errores por zona horaria',()=>{assert.equal(catalog.motivos.length,17);assert.equal(catalog.horarios.length,263);assert.equal(catalog.horarios.find(h=>h.codigo==='104').minutos,480);const p=buildPlan(payload());assert.equal(p.dias.length,15);assert.equal(p.jornadas,11);assert.equal(p.total_horas,88);const leap=buildPlan({...payload(),inicio:'2024-02-28',fin:'2024-03-01',descansos_suplente:[]});assert.equal(leap.jornadas,3);assert.equal(buildPlan({...payload(),inicio:'2026-02-30'}).dias.length,0);});
-test('6to y 7mo, horas explícitas y descansos extraordinarios se conservan',()=>{const r=buildPlan({...payload(),motivo:'6TO_Y_7MO',descansos_suplente:[]});assert.equal(r.jornadas,4);assert.equal(r.total_horas,32);const result=check({...payload(),dias_seleccionados:['2026-07-04']});assert.equal(result.plan.jornadas,1);assert.ok(result.warnings.some(w=>w.includes('descanso del suplente')));assert.ok(check({...payload(),fin:'2026-06-30'}).errors.length);assert.ok(check({...payload(),horas_dia:9}).errors.length);});
+test('6to y 7mo, horas explícitas y descansos extraordinarios se conservan',()=>{const r=buildPlan({...payload(),motivo:'6TO_Y_7MO',descansos_suplente:[]});assert.equal(r.jornadas,4);assert.equal(r.total_horas,32);const result=check({...payload(),tipo:'TIEMPO_EXTRA',dias_seleccionados:['2026-07-04']});assert.equal(result.plan.jornadas,1);assert.ok(result.warnings.some(w=>w.includes('descanso del suplente')));assert.ok(check({...payload(),fin:'2026-06-30'}).errors.length);assert.ok(check({...payload(),horas_dia:9}).errors.length);});
 test('sesión y roles: trabajador no puede gestionar coberturas',async()=>{assert.equal((await call('/api/contratacion','GET',null,'')).status,401);for(const [id,name]of [['TESTADMIN','admin'],['TESTJEFE','jefe'],['TESTUSER','trabajador']]){const r=await call('/api/login','POST',{matricula:id,password:'PruebaSegura123!'},'');assert.equal(r.status,200);const cookie=r.headers.get('set-cookie').split(';')[0];if(name==='admin')admin=cookie;else if(name==='jefe')jefe=cookie;else trabajador=cookie;}assert.equal((await call('/api/contratacion','GET',null,trabajador)).status,403);});
 test('borrador incompleto recuperable, duplicados idempotentes y datos de corte congelados',async()=>{const key=crypto.randomUUID();const r=await call('/api/contratacion','POST',{request_key:key,corte:cut,payload:{}},jefe);assert.equal(r.status,201);record=await r.json();assert.equal(record.estado,'BORRADOR');assert.equal((await call('/api/contratacion/'+record.uuid+'/accion','POST',{version:record.version,accion:'ENVIAR'},jefe)).status,400);const repeated=await(await call('/api/contratacion','POST',{request_key:key,corte:cut,payload:{}},jefe)).json();assert.equal(repeated.uuid,record.uuid);assert.equal((await call('/api/contratacion','POST',{request_key:key,corte:cut,payload:{}})).status,403);
  const saved=await call('/api/contratacion/'+record.uuid,'PUT',{version:record.version,payload:{...payload(),snapshot:{titular:{nombre:'FALSO'}}}},jefe);assert.equal(saved.status,200);record=await saved.json();assert.equal(record.snapshot.titular.nombre,'Administración de prueba');assert.ok(!record.snapshot.titular.privado);assert.equal(record.quincena,'2026013');assert.equal(record.plan.total_horas,88);});
@@ -30,7 +30,7 @@ test('quincena por fecha: conserva cortes históricos y rechaza bases ausentes',
 });
 
 test('catálogo administrativo: categorías y presupuesto son exigidos al enviar, con reserva y liberación atómicas',async()=>{
- const config={quincena:'2026013',unidad:'Unidad de prueba',nombre:'Jornada de prueba',categorias:['CAT1'],horas:8,tarifa_centavos:1000,presupuesto_centavos:88000,estado:'AUTORIZADA'};
+ const config={quincena:'2026013',unidad:'Unidad de prueba',nombre:'Jornada de prueba',categorias:['CAT1'],horas:8,tarifa_centavos:1000,presupuesto_centavos:1264465,estado:'AUTORIZADA'};
  assert.equal((await call('/api/contratacion/jornadas','POST',config,jefe)).status,403);
  const created=await call('/api/contratacion/jornadas','POST',config);assert.equal(created.status,200);const j=await created.json();
  const draft=async extra=>{const r=await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),payload:{...payload(),motivo:'JORNADA_AUTORIZADA',jornada_id:j.id,...extra}},jefe);assert.equal(r.status,201);return r.json();};
@@ -38,7 +38,7 @@ test('catálogo administrativo: categorías y presupuesto son exigidos al enviar
  const balance=async()=>((await(await call('/api/contratacion/jornadas?quincena=2026013')).json()).find(x=>x.id===j.id));assert.equal((await balance()).disponible,0);
  r=await call('/api/contratacion/'+b.uuid+'/accion','POST',{version:b.version,accion:'ENVIAR'},jefe);assert.equal(r.status,409);assert.equal((await(await call('/api/contratacion/'+b.uuid)).json()).estado,'BORRADOR');assert.equal(DB.db.prepare('SELECT COUNT(*) n FROM contratacion_events WHERE solicitud=? AND accion=?').get(b.uuid,'ENVIAR').n,0);
  assert.equal((await call('/api/contratacion/jornadas','POST',{...config,id:j.id,version:1,presupuesto_centavos:1})).status,409);
- r=await call('/api/contratacion/'+sent.uuid+'/accion','POST',{version:sent.version,accion:'DEVOLVER',comentario:'Corregir'});assert.equal(r.status,200);assert.equal((await balance()).disponible,88000);
+ r=await call('/api/contratacion/'+sent.uuid+'/accion','POST',{version:sent.version,accion:'DEVOLVER',comentario:'Corregir'});assert.equal(r.status,200);assert.equal((await balance()).disponible,1264465);
  const prefs=await(await call('/api/contratacion/firmantes?trabajador=TESTUSER','GET',null,jefe)).json();assert.equal(prefs.jefe,'TESTADMIN');assert.equal(prefs.dependencia,'TESTUSER');
  assert.equal((await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),payload:{...payload(),jornada_id:j.id,unidad:'Otra'}})).status,400);
  const wrong=await call('/api/contratacion/jornadas','POST',{...config,categorias:['NO-PERMITIDA']});const wrongId=(await wrong.json()).id;assert.equal((await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),payload:{...payload(),jornada_id:wrongId}})).status,400);
@@ -57,9 +57,9 @@ test('captura sin calendario reproduce el conteo de Excel y su ciclo acumulado',
 });
 
 test('las jornadas de la misma unidad comparten presupuesto y el ajuste no puede bajar del comprometido',async()=>{
- const d={quincena:'2026013',unidad:'Unidad de prueba',nombre:'Segunda jornada, mismo fondo',categorias:['CAT1'],horas:8,tarifa_centavos:1000,presupuesto_centavos:88000,estado:'AUTORIZADA'};const created=await call('/api/contratacion/jornadas','POST',d);assert.equal(created.status,200);const j=await created.json();const rows=await(await call('/api/contratacion/jornadas?quincena=2026013')).json();assert.equal(rows.find(x=>x.id===j.id).disponible,0);
+ const d={quincena:'2026013',unidad:'Unidad de prueba',nombre:'Segunda jornada, mismo fondo',categorias:['CAT1'],horas:8,tarifa_centavos:1000,presupuesto_centavos:1264465,estado:'AUTORIZADA'};const created=await call('/api/contratacion/jornadas','POST',d);assert.equal(created.status,200);const j=await created.json();const rows=await(await call('/api/contratacion/jornadas?quincena=2026013')).json();assert.equal(rows.find(x=>x.id===j.id).disponible,0);
  const r=await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),payload:{...payload(),jornada_id:j.id}});assert.equal(r.status,201);const rec=await r.json();assert.equal((await call('/api/contratacion/'+rec.uuid+'/accion','POST',{version:1,accion:'ENVIAR'})).status,409);
- let pools=await(await call('/api/contratacion/presupuestos')).json();const pool=pools.find(x=>x.quincena===d.quincena&&x.unidad===d.unidad);assert.equal(pool.comprometido,88000);assert.equal((await call('/api/contratacion/presupuestos','POST',{...d,centavos:1,version:pool.version})).status,409);assert.equal((await call('/api/contratacion/presupuestos','POST',{...d,centavos:176000,version:pool.version})).status,200);assert.equal((await call('/api/contratacion/presupuestos','POST',{...d,centavos:176000,version:pool.version})).status,409);assert.equal((await call('/api/contratacion/'+rec.uuid+'/accion','POST',{version:1,accion:'ENVIAR'})).status,200);
+ let pools=await(await call('/api/contratacion/presupuestos')).json();const pool=pools.find(x=>x.quincena===d.quincena&&x.unidad===d.unidad);assert.equal(pool.comprometido,1264465);assert.equal((await call('/api/contratacion/presupuestos','POST',{...d,centavos:1,version:pool.version})).status,409);assert.equal((await call('/api/contratacion/presupuestos','POST',{...d,centavos:2528930,version:pool.version})).status,200);assert.equal((await call('/api/contratacion/presupuestos','POST',{...d,centavos:2528930,version:pool.version})).status,409);assert.equal((await call('/api/contratacion/'+rec.uuid+'/accion','POST',{version:1,accion:'ENVIAR'})).status,200);
 });
 
 test('contrato respeta escalafón, confianza, presupuesto y cierre de quincena',()=>{
@@ -112,9 +112,10 @@ test('prelación de Bolsa se valida en servidor incluso al modificar la confirma
  assert.equal((await send(await edit.json())).status,200)
 })
 test('programa especial sin titular, límite autorizado de 40 h y saldo propio por unidad',async()=>{
- const config={quincena:'2026013',unidad:'Unidad de estrategia',nombre:'Estrategia',categorias:['CAT1'],horas:8,tarifa_centavos:1000,presupuesto_centavos:90000,estado:'AUTORIZADA'}
+ DB.db.prepare("UPDATE personas SET json=json_set(json,'$.puesto_padron','21210080') WHERE corte=? AND matricula='TESTUSER'").run(cut)
+ const config={quincena:'2026013',unidad:'Unidad de estrategia',nombre:'Estrategia',categorias:['21210080'],horas:8,tarifa_centavos:1000,presupuesto_centavos:500000,estado:'AUTORIZADA'}
  const j=await(await call('/api/contratacion/jornadas','POST',config)).json()
- DB.db.prepare("UPDATE settings SET value=? WHERE key='cobertura_reglas'").run(JSON.stringify({estrategias:{[j.id]:40},programas:{[j.id]:{clave:'P1',centavos:16000}}}))
+ DB.db.prepare("UPDATE settings SET value=? WHERE key='cobertura_reglas'").run(JSON.stringify({estrategias:{[j.id]:40},programas:{[j.id]:{clave:'P1',centavos:356854}}}))
  async function send(fin){
   const r=await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),payload:{...payload(),tipo:'TIEMPO_EXTRA',motivo:'JORNADA_AUTORIZADA',plaza:'',titular:'',unidad:config.unidad,jornada_id:j.id,fin}})
   assert.equal(r.status,201)
@@ -134,4 +135,25 @@ test('titular muestra el mes, suplente solo los documentos que se cruzan con el 
  const consulta=async rol=>(await(await call('/api/contratacion/consulta?'+new URLSearchParams({rol,matricula:'TESTBASE',tipo:'NIVELACION',corte:cut,inicio:'2026-07-01',fin:'2026-07-03'}))).json()).ausencias.map(x=>x.inicio)
  assert.deepEqual(await consulta('titular'),['2026-06-29','2026-07-16'])
  assert.deepEqual(await consulta('suplente'),['2026-06-29'])
+})
+
+import {costoCobertura} from '../src/cobertura-costos.mjs'
+test('contrato hereda descansos y prorratea AI sin redondear antes de tiempo',async()=>{
+ const d={...payload(),horario_codigo:'731',horario:'Modificado',horas_dia:2,descansos_suplente:[2],metodo_jornadas:'EXCEL'}
+ const res=await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),payload:d})
+ const saved=await res.json()
+ assert.deepEqual(saved.payload.descansos_suplente,[0,6])
+ assert.equal(saved.payload.horario,'6.00  A 14.00')
+ assert.equal(saved.payload.horario_codigo,'104')
+ assert.equal(saved.payload.horas_dia,8)
+ assert.equal(saved.snapshot.costo.importe_centavos,1724270)
+ assert.equal(costoCobertura(d,{jornadas:8},{plaza:{puesto:'21210080'}}).importe_centavos,919611)
+ assert.deepEqual(check({...d,tipo:'NIVELACION'}).data.descansos_suplente,[2])
+ assert.deepEqual(check({...d,motivo:'PLAZA_VACANTE',titular:''}).data.descansos_suplente,[0,6])
+})
+test('tiempo extra usa AG del puesto de quien cubre, sin reutilizar la tarifa de la plaza',()=>{
+ const ctx={plaza:{puesto:'21210080'},suplente:{puesto_padron:'20360180'}}
+ const d={tipo:'TIEMPO_EXTRA'}
+ assert.equal(costoCobertura(d,{total_horas:16},ctx).importe_centavos,696640)
+ assert.equal(costoCobertura(d,{total_horas:8},{suplente:{puesto_padron:'DESCONOCIDO'}}),null)
 })

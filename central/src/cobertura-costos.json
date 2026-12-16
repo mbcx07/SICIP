@@ -1,0 +1,1462 @@
+{
+ "21040065": {
+  "categoria": "ASISTENTE MEDICA 65",
+  "hora": 127.60567113488938,
+  "quincenal": 9608.453690791152
+ },
+ "21040080": {
+  "categoria": "ASISTENTE MEDICA 80",
+  "hora": 155.32689070061332,
+  "quincenal": 11826.151256049066
+ },
+ "20500065": {
+  "categoria": "AUX ADMON UNID MEDICA 65",
+  "hora": 123.86093155524141,
+  "quincenal": 9308.874524419312
+ },
+ "20500080": {
+  "categoria": "AUX ADMON UNID MEDICA 80",
+  "hora": 150.7105507343395,
+  "quincenal": 11456.84405874716
+ },
+ "20210180": {
+  "categoria": "AUX DE ENF SALUD PUB 80",
+  "hora": 185.87778144540673,
+  "quincenal": 14270.222515632538
+ },
+ "20210080": {
+  "categoria": "AUX DE ENFERMERIA GRAL 80",
+  "hora": 185.87778144540673,
+  "quincenal": 14270.222515632538
+ },
+ "20320080": {
+  "categoria": "AUX DE LABORATORIO 80",
+  "hora": 180.54730666983966,
+  "quincenal": 13843.784533587172
+ },
+ "21300065": {
+  "categoria": "AUX DE SERVS DE INT 65",
+  "hora": 103.36153556870639,
+  "quincenal": 7668.9228454965105
+ },
+ "21300080": {
+  "categoria": "AUX DE SERVS DE INT 80",
+  "hora": 125.48383082594152,
+  "quincenal": 9438.706466075322
+ },
+ "20500280": {
+  "categoria": "AUX LIMP Y COC U MED 80",
+  "hora": 126.3634733069619,
+  "quincenal": 9509.077864556952
+ },
+ "21310080": {
+  "categoria": "AUX LIMPIEZA E HIGIENE UM Y NO MED 80",
+  "hora": 125.48383082594152,
+  "quincenal": 9438.706466075322
+ },
+ "20500365": {
+  "categoria": "AUX SERVS GRALES U MED 65",
+  "hora": 122.27729624141116,
+  "quincenal": 9182.183699312895
+ },
+ "20500380": {
+  "categoria": "AUX SERVS GRALES U MED 80",
+  "hora": 148.75988409737403,
+  "quincenal": 11300.790727789921
+ },
+ "21820080": {
+  "categoria": "AUX SOPORTE TEC INFORMAT",
+  "hora": 209.33575032920916,
+  "quincenal": 16146.860026336733
+ },
+ "21760065": {
+  "categoria": "AUX UNIV DE OFICINAS 65",
+  "hora": 122.35515648804203,
+  "quincenal": 9188.412519043362
+ },
+ "21760080": {
+  "categoria": "AUX UNIV DE OFICINAS 80",
+  "hora": 148.8603297590581,
+  "quincenal": 11308.826380724648
+ },
+ "21020065": {
+  "categoria": "AUXILIAR DE ALMACEN 65",
+  "hora": 122.35515648804203,
+  "quincenal": 9188.412519043362
+ },
+ "21020080": {
+  "categoria": "AUXILIAR DE ALMACEN 80",
+  "hora": 148.8603297590581,
+  "quincenal": 11308.826380724648
+ },
+ "21230065": {
+  "categoria": "AUXILIAR DE FARMACIA 65",
+  "hora": 133.82973604113621,
+  "quincenal": 10106.378883290898
+ },
+ "21230080": {
+  "categoria": "AUXILIAR DE FARMACIA 80",
+  "hora": 162.97205369613033,
+  "quincenal": 12437.764295690427
+ },
+ "22310080": {
+  "categoria": "AYTE LIMPIEZA E HIGIENE UM Y NO MED 80",
+  "hora": 144.19287543240068,
+  "quincenal": 10935.430034592053
+ },
+ "22230080": {
+  "categoria": "AYUDANTE DE FARMACIA 80",
+  "hora": 181.25851329988296,
+  "quincenal": 13900.681063990636
+ },
+ "50000080": {
+  "categoria": "BECARIO DE INVESTIG I",
+  "hora": 158.96730299537674,
+  "quincenal": 12117.384239630139
+ },
+ "50000180": {
+  "categoria": "BECARIO DE INVESTIG II",
+  "hora": 170.97798897947123,
+  "quincenal": 13078.239118357698
+ },
+ "50000280": {
+  "categoria": "BECARIO DE INVESTIG III",
+  "hora": 174.9803622681139,
+  "quincenal": 13398.428981449113
+ },
+ "20780380": {
+  "categoria": "CAMILLERO EN UNIDADES HOSPITALARIAS 80",
+  "hora": 146.62140190365014,
+  "quincenal": 11129.712152292012
+ },
+ "21720080": {
+  "categoria": "CHOFER 80",
+  "hora": 146.35750915934403,
+  "quincenal": 11108.600732747524
+ },
+ "20100080": {
+  "categoria": "CIRUJANO MAXILO-FACIAL 80",
+  "hora": 435.3994697390416,
+  "quincenal": 33403.09662079104
+ },
+ "20110080": {
+  "categoria": "CITOTECNOLOGO 80",
+  "hora": 229.84043449123772,
+  "quincenal": 17660.183082446885
+ },
+ "23610080": {
+  "categoria": "COCINERO TECNICO 1 80",
+  "hora": 155.08469714287176,
+  "quincenal": 11806.77577142974
+ },
+ "22610080": {
+  "categoria": "COCINERO TECNICO 2 80",
+  "hora": 144.19287543240068,
+  "quincenal": 10935.430034592053
+ },
+ "23760180": {
+  "categoria": "COOR DE SERVS TECNICOS 80",
+  "hora": 209.33575032920916,
+  "quincenal": 16146.860026336733
+ },
+ "23820280": {
+  "categoria": "COOR SOPORTE TEC INFORMAT",
+  "hora": 280.14312279209025,
+  "quincenal": 21811.44982336722
+ },
+ "22040080": {
+  "categoria": "COORD ASIST MEDICAS 80",
+  "hora": 171.26268407974737,
+  "quincenal": 13101.014726379788
+ },
+ "23760680": {
+  "categoria": "COORD DE CONTABILIDAD 80",
+  "hora": 209.33575032920916,
+  "quincenal": 16146.860026336733
+ },
+ "23760480": {
+  "categoria": "COORD DE ESTADISTICA 80",
+  "hora": 209.33575032920916,
+  "quincenal": 16146.860026336733
+ },
+ "23760380": {
+  "categoria": "COORD DE PERSONAL 80",
+  "hora": 209.33575032920916,
+  "quincenal": 16146.860026336733
+ },
+ "23760080": {
+  "categoria": "COORD DE TESORERIA 80",
+  "hora": 209.33575032920916,
+  "quincenal": 16146.860026336733
+ },
+ "23020080": {
+  "categoria": "COORDINADOR DE ALMACEN 80",
+  "hora": 209.33575032920916,
+  "quincenal": 16146.860026336733
+ },
+ "24230080": {
+  "categoria": "COORDINADOR DE FARMACIA80",
+  "hora": 244.66231123759326,
+  "quincenal": 18972.98489900746
+ },
+ "20180080": {
+  "categoria": "EDUCADORA 80",
+  "hora": 183.96110651603473,
+  "quincenal": 14116.888521282779
+ },
+ "22210180": {
+  "categoria": "ENF ESPEC SALUD PUBL 80",
+  "hora": 253.23786388080316,
+  "quincenal": 19659.02911046425
+ },
+ "21730080": {
+  "categoria": "ENF TRAS PAC URGENCIA 80",
+  "hora": 234.94169520576492,
+  "quincenal": 18100.072079202233
+ },
+ "22210080": {
+  "categoria": "ENFERMERA ESPECIALISTA 80",
+  "hora": 253.23786388080316,
+  "quincenal": 19659.02911046425
+ },
+ "21210080": {
+  "categoria": "ENFERMERA GENERAL 80",
+  "hora": 223.033753048395,
+  "quincenal": 17242.7002438716
+ },
+ "21210180": {
+  "categoria": "ENFERMERA GENERAL CLINICA 80",
+  "hora": 238.13599500981135,
+  "quincenal": 18450.87960078491
+ },
+ "23210080": {
+  "categoria": "ENFERMERA JEFE DE PISO 80",
+  "hora": 295.68670517215037,
+  "quincenal": 23054.93641377203
+ },
+ "25760480": {
+  "categoria": "ESP DE ESTADISTICA 80",
+  "hora": 280.14296243547795,
+  "quincenal": 21811.436994838237
+ },
+ "25760380": {
+  "categoria": "ESP DE PERSONAL 80",
+  "hora": 280.14296243547795,
+  "quincenal": 21811.436994838237
+ },
+ "25760080": {
+  "categoria": "ESP DE TESORERIA 80",
+  "hora": 280.14296243547795,
+  "quincenal": 21811.436994838237
+ },
+ "22390080": {
+  "categoria": "ESP NUTRIC DIETETICA 80",
+  "hora": 217.93850221836735,
+  "quincenal": 16699.313401844633
+ },
+ "20220080": {
+  "categoria": "ESTOMATOLOGO 80",
+  "hora": 373.0057684201876,
+  "quincenal": 28470.97564536198
+ },
+ "20270080": {
+  "categoria": "HISTOTECNOLOGO 80",
+  "hora": 229.84043449123772,
+  "quincenal": 17660.183082446885
+ },
+ "20290065": {
+  "categoria": "INHALOTERAPEUTA 65",
+  "hora": 188.1515495154413,
+  "quincenal": 14348.894504369338
+ },
+ "20290080": {
+  "categoria": "INHALOTERAPEUTA 80",
+  "hora": 229.84043449123772,
+  "quincenal": 17660.183082446885
+ },
+ "50180080": {
+  "categoria": "INTERNO DE PREGRADO 80",
+  "hora": 61.97426778457869,
+  "quincenal": 4341.274756099629
+ },
+ "24760080": {
+  "categoria": "JEFE DE GPO DE TESORER 80",
+  "hora": 255.35437183881703,
+  "quincenal": 19828.34974710536
+ },
+ "20770080": {
+  "categoria": "JEFE DE OFICINA A 80",
+  "hora": 280.14296243547795,
+  "quincenal": 21811.436994838237
+ },
+ "24760680": {
+  "categoria": "JEFE GPO CONTABILIDAD 80",
+  "hora": 255.35437183881703,
+  "quincenal": 19828.34974710536
+ },
+ "24760380": {
+  "categoria": "JEFE GPO DE PERSONAL 80",
+  "hora": 255.35437183881703,
+  "quincenal": 19828.34974710536
+ },
+ "24760480": {
+  "categoria": "JEFE GPO ESTADISTICA 80",
+  "hora": 255.35437183881703,
+  "quincenal": 19828.34974710536
+ },
+ "24760180": {
+  "categoria": "JEFE GRUPO SERVS TEC 80",
+  "hora": 255.35437183881703,
+  "quincenal": 19828.34974710536
+ },
+ "20320160": {
+  "categoria": "LABORATORISTA 60",
+  "hora": 182.90738718148643,
+  "quincenal": 13932.358181843781
+ },
+ "20320180": {
+  "categoria": "LABORATORISTA 80",
+  "hora": 241.37027703346146,
+  "quincenal": 18575.982004372083
+ },
+ "21610080": {
+  "categoria": "MANEJADOR ALIMENTOS 80",
+  "hora": 125.48344648376928,
+  "quincenal": 9438.675718701543
+ },
+ "20730080": {
+  "categoria": "MED TRAS PAC URGENCIA 80",
+  "hora": 456.1212630139954,
+  "quincenal": 34895.067294021625
+ },
+ "20360280": {
+  "categoria": "MEDICO FAMILIAR 80",
+  "hora": 435.39972661612035,
+  "quincenal": 33403.11667337462
+ },
+ "20360480": {
+  "categoria": "MEDICO GENERAL 80",
+  "hora": 332.3769990090984,
+  "quincenal": 25360.85822773204
+ },
+ "20360180": {
+  "categoria": "MEDICO NO FAMILIAR 80",
+  "hora": 435.39972661612035,
+  "quincenal": 33403.11667337462
+ },
+ "20760065": {
+  "categoria": "MENSAJERO 65",
+  "hora": 103.21846539928515,
+  "quincenal": 7657.477231942812
+ },
+ "20760080": {
+  "categoria": "MENSAJERO 80",
+  "hora": 125.30374185854339,
+  "quincenal": 9424.299348683471
+ },
+ "12016780": {
+  "categoria": "N12 SRIA E UNID OPERAT 80",
+  "hora": 153.63773939584308,
+  "quincenal": 11691.019151667446
+ },
+ "12026980": {
+  "categoria": "N12 OP CAJAS TIENDA 80",
+  "hora": 153.63773939584308,
+  "quincenal": 11691.019151667446
+ },
+ "12008980": {
+  "categoria": "N17 ASISTENTE ADMVO C 80",
+  "hora": 176.44215334355678,
+  "quincenal": 13515.372267484543
+ },
+ "12021480": {
+  "categoria": "N17 CENSOR CONSTRUC 80",
+  "hora": 176.44215334355678,
+  "quincenal": 13515.372267484543
+ },
+ "12055380": {
+  "categoria": "N17 CONTROLADOR INCIDENCIAS REC HUM 80",
+  "hora": 176.44179865485003,
+  "quincenal": 13515.343892388002
+ },
+ "12019980": {
+  "categoria": "N17 JEFE CAJ TIENDA 80",
+  "hora": 176.44187636326873,
+  "quincenal": 13515.350109061497
+ },
+ "12005980": {
+  "categoria": "N18 J SEC PROD DIE UMH 80",
+  "hora": 177.64786640358003,
+  "quincenal": 13611.829312286403
+ },
+ "12019380": {
+  "categoria": "N20 SRIA DELEGADO 1 80",
+  "hora": 184.40006937893165,
+  "quincenal": 14152.005550314532
+ },
+ "12026280": {
+  "categoria": "N20 TEC INF C CTR P INV80",
+  "hora": 184.39981815357248,
+  "quincenal": 14151.985452285797
+ },
+ "12009780": {
+  "categoria": "N22 ASISTENTE ADMVO B 80",
+  "hora": 194.5366571631607,
+  "quincenal": 14962.932573052856
+ },
+ "12021680": {
+  "categoria": "N22 VISITADOR 80",
+  "hora": 194.5366571631607,
+  "quincenal": 14962.932573052856
+ },
+ "12014280": {
+  "categoria": "N24 CAJERO TIT SUB 3Y4 80",
+  "hora": 202.90094625260912,
+  "quincenal": 15632.07570020873
+ },
+ "12025180": {
+  "categoria": "N24 J OFNA TEC ADMVA 2 80",
+  "hora": 202.90094625260912,
+  "quincenal": 15632.07570020873
+ },
+ "12013780": {
+  "categoria": "N24 SUBJ SER BAS UNI C 80",
+  "hora": 202.90094625260912,
+  "quincenal": 15632.07570020873
+ },
+ "12009980": {
+  "categoria": "N25 ASISTENTE ADMVO A 80",
+  "hora": 204.47820587255873,
+  "quincenal": 15758.256469804699
+ },
+ "12044280": {
+  "categoria": "N25 TECNICA ATN OR DER 80",
+  "hora": 204.4781030336825,
+  "quincenal": 15758.248242694597
+ },
+ "12015680": {
+  "categoria": "N25 JEF D NUT DIE UMHD 80",
+  "hora": 204.47875711488,
+  "quincenal": 15758.3005691904
+ },
+ "12021780": {
+  "categoria": "N26 EJEC OFNA COBR IMSS80",
+  "hora": 209.56073275031272,
+  "quincenal": 16164.85862002502
+ },
+ "12010280": {
+  "categoria": "N27 ANALISTA D 80",
+  "hora": 214.2147943337337,
+  "quincenal": 16537.183546698696
+ },
+ "12016280": {
+  "categoria": "N27 JEF TRAB SOC UMF 80",
+  "hora": 214.21512199416003,
+  "quincenal": 16537.2097595328
+ },
+ "12016180": {
+  "categoria": "N27 JEF TRAB SOC UMH D 80",
+  "hora": 221.1052874781915,
+  "quincenal": 16950.613135366162
+ },
+ "12022080": {
+  "categoria": "N29 JEFE MERC TIENDA B 80",
+  "hora": 221.8192100070095,
+  "quincenal": 17145.53680056076
+ },
+ "12010880": {
+  "categoria": "N30 ANALISTA C 80",
+  "hora": 223.13257876806193,
+  "quincenal": 17250.606301444954
+ },
+ "12025380": {
+  "categoria": "N30 J OFNA TEC ADMVA 4 80",
+  "hora": 223.13257876806193,
+  "quincenal": 17250.606301444954
+ },
+ "12060380": {
+  "categoria": "N30 JEFE LIMP E HIG UMF SUBZ 80",
+  "hora": 223.13213923446,
+  "quincenal": 17250.5711387568
+ },
+ "12035080": {
+  "categoria": "N31 ADMOR CSS UD Y CA 80",
+  "hora": 226.07035417759417,
+  "quincenal": 17485.628334207533
+ },
+ "12060480": {
+  "categoria": "N32 JEFE LIMP E HIG UMAE HGR HGZ 80",
+  "hora": 232.65815831365737,
+  "quincenal": 18012.652665092588
+ },
+ "12037180": {
+  "categoria": "N33 ADMINISTRADOR UMF 580",
+  "hora": 237.49056505938114,
+  "quincenal": 18399.245204750492
+ },
+ "12011180": {
+  "categoria": "N33 ANALISTA A 80",
+  "hora": 237.49056505938114,
+  "quincenal": 18399.245204750492
+ },
+ "12015480": {
+  "categoria": "N33 JEF D NUT DIE UMHB 80",
+  "hora": 237.49056505938114,
+  "quincenal": 18399.245204750492
+ },
+ "12015980": {
+  "categoria": "N33 JEF TRAB SOC UMH B 80",
+  "hora": 245.1569172280272,
+  "quincenal": 18859.226334869254
+ },
+ "12012980": {
+  "categoria": "N33 PSIC EVA COM LAB D280",
+  "hora": 237.49056505938114,
+  "quincenal": 18399.245204750492
+ },
+ "12022180": {
+  "categoria": "N34 CONTADOR TIENDA B 80",
+  "hora": 243.48786965482546,
+  "quincenal": 18879.029572386036
+ },
+ "12011080": {
+  "categoria": "N34 SUBJEF BC CON UNID 80",
+  "hora": 243.48858681801002,
+  "quincenal": 18879.086945440802
+ },
+ "12013480": {
+  "categoria": "N36 ANALISTA RESP D 80",
+  "hora": 256.15650444060196,
+  "quincenal": 19892.520355248158
+ },
+ "12031780": {
+  "categoria": "N36 AUDITOR A PATR B 80",
+  "hora": 256.15650444060196,
+  "quincenal": 19892.520355248158
+ },
+ "12044180": {
+  "categoria": "N36 CONSULTORA ATN O D 80",
+  "hora": 256.15650444060196,
+  "quincenal": 19892.520355248158
+ },
+ "12010580": {
+  "categoria": "N36 CONT SIST INTER B 80",
+  "hora": 256.15650444060196,
+  "quincenal": 19892.520355248158
+ },
+ "12011980": {
+  "categoria": "N36 INSTRUCTOR(A) CAPACITACION B 80",
+  "hora": 256.15650444060196,
+  "quincenal": 19892.520355248158
+ },
+ "12015280": {
+  "categoria": "N36 SUBJEF A CONS UNID 80",
+  "hora": 256.15656956566136,
+  "quincenal": 19892.52556525291
+ },
+ "12014880": {
+  "categoria": "N36 SUPERV INSTAL B 80",
+  "hora": 256.15656956566136,
+  "quincenal": 19892.52556525291
+ },
+ "12015380": {
+  "categoria": "N36 JEF D NUT DIE UMHA 80",
+  "hora": 256.15650444060196,
+  "quincenal": 19892.520355248158
+ },
+ "12031880": {
+  "categoria": "N38 AUDITOR A PATR A 80",
+  "hora": 269.21887669169536,
+  "quincenal": 20937.51013533563
+ },
+ "12012880": {
+  "categoria": "N38 ANALISTA RESP C 80",
+  "hora": 269.21919644286,
+  "quincenal": 20937.535715428796
+ },
+ "12011580": {
+  "categoria": "N39 ANALISTA RESP B 80",
+  "hora": 276.88573549602,
+  "quincenal": 21550.8588396816
+ },
+ "12029780": {
+  "categoria": "N39 DIRECTORA GUARD C 80",
+  "hora": 276.8855423575182,
+  "quincenal": 21550.84338860146
+ },
+ "12015180": {
+  "categoria": "N39 JEFE C CONSER UNID 80",
+  "hora": 276.8855423575182,
+  "quincenal": 21550.84338860146
+ },
+ "12033080": {
+  "categoria": "N39 RESP PROY D1 80",
+  "hora": 276.8855423575182,
+  "quincenal": 21550.84338860146
+ },
+ "12033380": {
+  "categoria": "N39 RESP PROY SUBD 2 80",
+  "hora": 276.8855423575182,
+  "quincenal": 21550.84338860146
+ },
+ "12121680": {
+  "categoria": "N39 SUBJ ENF UM E 80",
+  "hora": 332.55855444473866,
+  "quincenal": 26004.684355579095
+ },
+ "12025780": {
+  "categoria": "N39 SUP SERVS FINANZ D180",
+  "hora": 276.8855423575182,
+  "quincenal": 21550.84338860146
+ },
+ "12123580": {
+  "categoria": "N39 SUPERVISOR LIMPIEZA E HIGIENE 80",
+  "hora": 332.55855444473866,
+  "quincenal": 26004.684355579095
+ },
+ "12038680": {
+  "categoria": "N40 C00R D ASIS ME D1Y280",
+  "hora": 282.97994543199,
+  "quincenal": 22038.3956345592
+ },
+ "12121580": {
+  "categoria": "N40 SUBJ ENF UM D 80",
+  "hora": 327.80766459556713,
+  "quincenal": 25624.613167645366
+ },
+ "12036880": {
+  "categoria": "N41 ADMINISTRADOR UMF 280",
+  "hora": 300.19449767622626,
+  "quincenal": 23415.559814098102
+ },
+ "12020180": {
+  "categoria": "N41 ADMOR TIENDA B 80",
+  "hora": 300.19449767622626,
+  "quincenal": 23415.559814098102
+ },
+ "12011680": {
+  "categoria": "N41 ANALISTA COORD C 80",
+  "hora": 300.19479509948087,
+  "quincenal": 23415.58360795847
+ },
+ "12051780": {
+  "categoria": "N41 ANALISTA DEL PLAN D1YD2 80",
+  "hora": 300.1947287433,
+  "quincenal": 23415.578299464
+ },
+ "12051980": {
+  "categoria": "N41 ANALISTA INF SALUD D1YD2 80",
+  "hora": 300.19479509948087,
+  "quincenal": 23415.58360795847
+ },
+ "12016480": {
+  "categoria": "N41 COO D NUT DIE D1Y2 80",
+  "hora": 300.19479509948087,
+  "quincenal": 23415.58360795847
+ },
+ "12012680": {
+  "categoria": "N41 COOR DEL TS M D1Y2 80",
+  "hora": 300.19479509948087,
+  "quincenal": 23415.58360795847
+ },
+ "12035680": {
+  "categoria": "N41 DIR U OP PRES SOC C80",
+  "hora": 300.19479509948087,
+  "quincenal": 23415.58360795847
+ },
+ "12120180": {
+  "categoria": "N41 COOR CURSOS ENF 80",
+  "hora": 360.68505275337355,
+  "quincenal": 28254.804220269885
+ },
+ "12120880": {
+  "categoria": "N41 JEFE ENFERM UM D 80",
+  "hora": 360.68505275337355,
+  "quincenal": 28254.804220269885
+ },
+ "12120980": {
+  "categoria": "N41 JEFE ENFERM UM E 80",
+  "hora": 360.68505275337355,
+  "quincenal": 28254.804220269885
+ },
+ "12024980": {
+  "categoria": "N41 JEFE OFNA SUBDEL 1 80",
+  "hora": 300.19479509948087,
+  "quincenal": 23415.58360795847
+ },
+ "12032980": {
+  "categoria": "N41 RESP PROY D2 80",
+  "hora": 300.19479509948087,
+  "quincenal": 23415.58360795847
+ },
+ "12039580": {
+  "categoria": "N41 SOPORTE TEC ESP D1 80",
+  "hora": 300.19449767622626,
+  "quincenal": 23415.559814098102
+ },
+ "12121280": {
+  "categoria": "N41 SUBJ ENF UM A 80",
+  "hora": 360.68505275337355,
+  "quincenal": 28254.804220269885
+ },
+ "12121380": {
+  "categoria": "N41 SUBJ ENF UM B 80",
+  "hora": 360.68505275337355,
+  "quincenal": 28254.804220269885
+ },
+ "12121480": {
+  "categoria": "N41 SUBJ ENF UM C 80",
+  "hora": 360.68505275337355,
+  "quincenal": 28254.804220269885
+ },
+ "12052280": {
+  "categoria": "N42 SUP SIST INF SALUD 80",
+  "hora": 308.0324226321301,
+  "quincenal": 24042.593810570404
+ },
+ "12120680": {
+  "categoria": "N42 JEFE ENFERM UM B 80",
+  "hora": 370.14244011098947,
+  "quincenal": 29011.395208879156
+ },
+ "12120780": {
+  "categoria": "N42 JEFE ENFERM UM C 80",
+  "hora": 370.14244011098947,
+  "quincenal": 29011.395208879156
+ },
+ "12036680": {
+  "categoria": "N43 JEFE DEPTO UMH C 80",
+  "hora": 319.151784975732,
+  "quincenal": 24932.14279805856
+ },
+ "12027480": {
+  "categoria": "N44 ABOGADO PROCURADOR 80",
+  "hora": 324.32107013032123,
+  "quincenal": 25345.685610425695
+ },
+ "12011780": {
+  "categoria": "N44 ANALISTA COORD A 80",
+  "hora": 324.32107013032123,
+  "quincenal": 25345.685610425695
+ },
+ "12046380": {
+  "categoria": "N44 ESP SEGURIDAD TRABAJO",
+  "hora": 324.32107013032123,
+  "quincenal": 25345.685610425695
+ },
+ "12023780": {
+  "categoria": "N44 JEFE OFNA DELEG 1 80",
+  "hora": 324.32107013032123,
+  "quincenal": 25345.685610425695
+ },
+ "12052180": {
+  "categoria": "N44 SUP NUTRI DIET 80",
+  "hora": 324.32107013032123,
+  "quincenal": 25345.685610425695
+ },
+ "12052080": {
+  "categoria": "N44 SUP TRAB SOCIAL 80",
+  "hora": 334.8817724679986,
+  "quincenal": 25979.327750686338
+ },
+ "12027580": {
+  "categoria": "N45 COORD ZON GUAR D1Y280",
+  "hora": 328.8709350996443,
+  "quincenal": 25709.674807971547
+ },
+ "12036580": {
+  "categoria": "N45 JEFE DEPTO UMH B 80",
+  "hora": 328.87039912653,
+  "quincenal": 25709.6319301224
+ },
+ "12028380": {
+  "categoria": "N45 RESID C PROY CONST 80",
+  "hora": 328.87039912653,
+  "quincenal": 25709.6319301224
+ },
+ "12051580": {
+  "categoria": "N46 AUX DE APOYO OPERATIVO D1 Y D2 80",
+  "hora": 342.54402226451765,
+  "quincenal": 26803.521781161413
+ },
+ "12122980": {
+  "categoria": "N46 ENF SUP ATN MED 80",
+  "hora": 411.786453532518,
+  "quincenal": 32342.916282601436
+ },
+ "12122880": {
+  "categoria": "N46 ENF SUP SAL PUBLICA 80",
+  "hora": 411.78634697853056,
+  "quincenal": 32342.907758282443
+ },
+ "12032080": {
+  "categoria": "N46 JEFE LABORATORIO 80",
+  "hora": 402.960827356119,
+  "quincenal": 30966.778320569305
+ },
+ "12060780": {
+  "categoria": "N47 COORD LIMP E HIG OOAD TIPO 2 80",
+  "hora": 349.76825486373,
+  "quincenal": 27381.4603890984
+ },
+ "12004180": {
+  "categoria": "N47 CONFIANZA NIVEL 80",
+  "hora": 349.76810368061786,
+  "quincenal": 27381.44829444943
+ },
+ "12024580": {
+  "categoria": "N47 JEFE DEPTO SUBDEL1 80",
+  "hora": 349.76810368061786,
+  "quincenal": 27381.44829444943
+ },
+ "12024780": {
+  "categoria": "N47 JEFE OFNA SUBDEL 3 80",
+  "hora": 349.76810368061786,
+  "quincenal": 27381.44829444943
+ },
+ "12061980": {
+  "categoria": "N47 JEFE OFICINA GUARD OOAD 2 80",
+  "hora": 349.76810368061786,
+  "quincenal": 27381.44829444943
+ },
+ "12063680": {
+  "categoria": "N47 JEFE OFNA OOAD 1 80",
+  "hora": 349.76810368061786,
+  "quincenal": 27381.44829444943
+ },
+ "12054380": {
+  "categoria": "N47 JEFE DETO CAPACITACION Y TRANSPARENCIA D1 80",
+  "hora": 349.76810368061786,
+  "quincenal": 27381.44829444943
+ },
+ "10002180": {
+  "categoria": "N47 LIDER PROYECTO C 80",
+  "hora": 349.7682950120018,
+  "quincenal": 27381.463600960145
+ },
+ "12051380": {
+  "categoria": "N48 ADMON SIST INF SALUD D1 Y D2 80",
+  "hora": 359.238300164061,
+  "quincenal": 28139.06401312488
+ },
+ "12123180": {
+  "categoria": "N48 COORD DEL ENF ATN MED D1YD2 80",
+  "hora": 431.9306669751475,
+  "quincenal": 33954.4533580118
+ },
+ "12123380": {
+  "categoria": "N48 COORD DEL ENF SAL PUBLICA D1YD2 80",
+  "hora": 431.9308821979669,
+  "quincenal": 33954.47057583736
+ },
+ "12109780": {
+  "categoria": "N48 DIRECTOR MICROZONA 80",
+  "hora": 491.72665077639397,
+  "quincenal": 37800.162762786786
+ },
+ "12036380": {
+  "categoria": "N49 ADMOR UMH D 80",
+  "hora": 376.9855032102223,
+  "quincenal": 29558.840256817784
+ },
+ "12043880": {
+  "categoria": "N49 AUDITOR AREA AUD QR80",
+  "hora": 376.9855032102223,
+  "quincenal": 29558.840256817784
+ },
+ "12046680": {
+  "categoria": "N49 COOR TEC OR INF DEL B",
+  "hora": 376.9855032102223,
+  "quincenal": 29558.840256817784
+ },
+ "12106580": {
+  "categoria": "N49 DIR UMF 4, 5 Y 6 80",
+  "hora": 516.1583760860727,
+  "quincenal": 39707.375411658555
+ },
+ "12023380": {
+  "categoria": "N49 JEFE DEPTO DELEG 1 80",
+  "hora": 376.9855032102223,
+  "quincenal": 29558.840256817784
+ },
+ "10001580": {
+  "categoria": "N49 LIDER PROYECTO B 80",
+  "hora": 376.9855032102223,
+  "quincenal": 29558.840256817784
+ },
+ "12004580": {
+  "categoria": "N51 CONFIANZA NIVEL 80",
+  "hora": 405.40951431493863,
+  "quincenal": 31832.761145195087
+ },
+ "12108880": {
+  "categoria": "N51 COORD HOSP DON ORG Y TEJ UMH",
+  "hora": 555.2883981553134,
+  "quincenal": 42761.980524279184
+ },
+ "12101280": {
+  "categoria": "N51 DIRECTOR UMH E 80",
+  "hora": 555.2883981553134,
+  "quincenal": 42761.980524279184
+ },
+ "12109580": {
+  "categoria": "N51 JEF SPPSTIMSS UMH 2NIV 80",
+  "hora": 555.2883981553134,
+  "quincenal": 42761.980524279184
+ },
+ "12059480": {
+  "categoria": "N51 JEFE DE LABORATORIO UMH 80",
+  "hora": 405.40954425456005,
+  "quincenal": 31832.763540364802
+ },
+ "12024380": {
+  "categoria": "N51 JEFE DEPTO SUBDEL3 80",
+  "hora": 405.40924805470706,
+  "quincenal": 31832.739844376563
+ },
+ "12106180": {
+  "categoria": "N51 JEFE SERVICIO UMH 80",
+  "hora": 555.2883981553134,
+  "quincenal": 42761.980524279184
+ },
+ "12106780": {
+  "categoria": "N51 JEFE SERVICIOS UMF 80",
+  "hora": 555.2883981553134,
+  "quincenal": 42761.980524279184
+ },
+ "10002280": {
+  "categoria": "N51 RESPONSABLE PROY C 80",
+  "hora": 405.40951431493863,
+  "quincenal": 31832.761145195087
+ },
+ "12106080": {
+  "categoria": "N52 COORD CLINICO UMH 80",
+  "hora": 578.6310894705762,
+  "quincenal": 44584.179962545706
+ },
+ "13104780": {
+  "categoria": "N52 COORD(A) AUX OPER ADMVO D1 Y D2",
+  "hora": 422.3651981626461,
+  "quincenal": 33189.21585301169
+ },
+ "12022980": {
+  "categoria": "N52 COORDINADOR D1 80",
+  "hora": 422.3651981626461,
+  "quincenal": 33189.21585301169
+ },
+ "12106480": {
+  "categoria": "N52 DIRECTOR UMF 3 80",
+  "hora": 578.6310894705762,
+  "quincenal": 44584.179962545706
+ },
+ "12036280": {
+  "categoria": "N52 SUBDIR ADMVO UMH C 80",
+  "hora": 422.3651981626461,
+  "quincenal": 33189.21585301169
+ },
+ "12106680": {
+  "categoria": "N52 SUBDIR MEDICO UMF 80",
+  "hora": 578.6310894705762,
+  "quincenal": 44584.179962545706
+ },
+ "12110480": {
+  "categoria": "N53 COORD AUX EST DEL1 80",
+  "hora": 438.96637091337,
+  "quincenal": 34517.3096730696
+ },
+ "12105980": {
+  "categoria": "N53 COORD CL TURNO UMH 80",
+  "hora": 601.4848326586228,
+  "quincenal": 46368.210665651335
+ },
+ "12106380": {
+  "categoria": "N53 DIRECTOR UMF 2 80",
+  "hora": 601.4848326586228,
+  "quincenal": 46368.210665651335
+ },
+ "12105680": {
+  "categoria": "N53 DIRECTOR UMH D 80",
+  "hora": 601.4848326586228,
+  "quincenal": 46368.210665651335
+ },
+ "12105880": {
+  "categoria": "N53 SUBDIR MED UMH C 80",
+  "hora": 601.4851233228,
+  "quincenal": 46368.23335575561
+ },
+ "12105580": {
+  "categoria": "N54 DIRECTOR UMH C 80",
+  "hora": 614.159608348811,
+  "quincenal": 47357.64109725343
+ },
+ "12131780": {
+  "categoria": "N54 MED SUP HOSPITALES 80",
+  "hora": 614.159608348811,
+  "quincenal": 47357.64109725343
+ },
+ "12131680": {
+  "categoria": "N54 MED SUP MED FAM 80",
+  "hora": 614.159608348811,
+  "quincenal": 47357.64109725343
+ },
+ "12105780": {
+  "categoria": "N54 SUBDIR MED UMH B 80",
+  "hora": 614.159608348811,
+  "quincenal": 47357.64109725343
+ },
+ "12110680": {
+  "categoria": "N54 SUP ESTOM 80",
+  "hora": 565.6855960594387,
+  "quincenal": 43479.72011410365
+ },
+ "12109980": {
+  "categoria": "N55 COORD AUX ATN MED D1YD2 80",
+  "hora": 631.9119902908159,
+  "quincenal": 48743.44447209661
+ },
+ "12130980": {
+  "categoria": "N55 COORD AUX GEST MED D1YD2 80",
+  "hora": 631.9119902908159,
+  "quincenal": 48743.44447209661
+ },
+ "12130780": {
+  "categoria": "N55 COORD AUX MED EDUCA D1YD2 80",
+  "hora": 631.9119902908159,
+  "quincenal": 48743.44447209661
+ },
+ "12130380": {
+  "categoria": "N55 COORD AUX MED EPIDEMIOLOGI D1YD2 80",
+  "hora": 631.9119902908159,
+  "quincenal": 48743.44447209661
+ },
+ "12130580": {
+  "categoria": "N55 COORD AUX MED INVEST D1YD2 80",
+  "hora": 631.9119902908159,
+  "quincenal": 48743.44447209661
+ },
+ "12130180": {
+  "categoria": "N55 COORD AUX MED SAL PUBLICA D1YD2 80",
+  "hora": 631.9119902908159,
+  "quincenal": 48743.44447209661
+ },
+ "12132480": {
+  "categoria": "N55 COORD AUX MED SALUD TRAB D1YD2 80",
+  "hora": 631.9121720218287,
+  "quincenal": 48743.458658556316
+ },
+ "12132280": {
+  "categoria": "N55 COORD AUX MED SPPSTIMSS D1YD2 80",
+  "hora": 631.9119902908159,
+  "quincenal": 48743.44447209661
+ },
+ "12052780": {
+  "categoria": "N55 COORD AUX SEG TRAB D1YD2 80",
+  "hora": 521.5437692466766,
+  "quincenal": 41123.50153973413
+ },
+ "12101180": {
+  "categoria": "N55 DIRECTOR UMH B 80",
+  "hora": 631.9119902908159,
+  "quincenal": 48743.44447209661
+ },
+ "12053080": {
+  "categoria": "N55 ING BIOMEDICO D1 Y D2 80",
+  "hora": 631.9123574977833,
+  "quincenal": 48743.47313735723
+ },
+ "12131580": {
+  "categoria": "N56 MED SUP LIDER 80",
+  "hora": 655.8017348563098,
+  "quincenal": 50608.34850306883
+ },
+ "13101080": {
+  "categoria": "N57 COORDINADOR(A) GEST MEDICA D1 Y D2",
+  "hora": 685.20386799384,
+  "quincenal": 52903.56586954335
+ },
+ "13100480": {
+  "categoria": "N57 COORDINADOR(A) INF AN EST D1 Y D2",
+  "hora": 685.20386799384,
+  "quincenal": 52903.56586954335
+ },
+ "13100680": {
+  "categoria": "N57 COORDINADOR(A) PLAN ENL INST D1 Y D2",
+  "hora": 685.20386799384,
+  "quincenal": 52903.56586954335
+ },
+ "13100880": {
+  "categoria": "N57 COORDINADOR(A) SALUD TRAB D1 Y D2",
+  "hora": 685.20386799384,
+  "quincenal": 52903.56586954335
+ },
+ "12005280": {
+  "categoria": "N58 CONFIANZA NIVEL 80",
+  "hora": 522.6685625398623,
+  "quincenal": 41213.48500318898
+ },
+ "13100280": {
+  "categoria": "N58 COORDINADOR(A) PREV ATN SAL D1 Y D2",
+  "hora": 716.7153877632103,
+  "quincenal": 55363.44818761721
+ },
+ "13100080": {
+  "categoria": "N60 JEFE(A) SERVS PREST MEDICAS D1 Y D2",
+  "hora": 789.8768432312253,
+  "quincenal": 61074.64752003561
+ },
+ "12043780": {
+  "categoria": "N62 JEFE GPO AREA AUD QR80",
+  "hora": 625.9008429251601,
+  "quincenal": 49472.0674340128
+ },
+ "21390080": {
+  "categoria": "NUTRICIONISTA DIETISTA 80",
+  "hora": 183.14398534498406,
+  "quincenal": 14051.518827598724
+ },
+ "22760180": {
+  "categoria": "OF DE SERVS TECNICOS 80",
+  "hora": 178.54553499036436,
+  "quincenal": 13683.642799229148
+ },
+ "22330080": {
+  "categoria": "OF SERVS DE LAVANDERIA 80",
+  "hora": 174.1093286452888,
+  "quincenal": 13328.746291623103
+ },
+ "22820180": {
+  "categoria": "OF SOPORTE TEC INFORMAT",
+  "hora": 255.35412785318482,
+  "quincenal": 19828.330228254785
+ },
+ "22020080": {
+  "categoria": "OFICIAL DE ALMACEN 80",
+  "hora": 178.54553499036436,
+  "quincenal": 13683.642799229148
+ },
+ "22760480": {
+  "categoria": "OFICIAL DE ESTADISTICA 80",
+  "hora": 178.5454494668378,
+  "quincenal": 13683.635957347022
+ },
+ "23230080": {
+  "categoria": "OFICIAL DE FARMACIA 80",
+  "hora": 209.05839962687736,
+  "quincenal": 16124.67197015019
+ },
+ "22760380": {
+  "categoria": "OFICIAL DE PERSONAL 80",
+  "hora": 178.5454494668378,
+  "quincenal": 13683.635957347022
+ },
+ "22760080": {
+  "categoria": "OFICIAL DE TESORERIA 80",
+  "hora": 178.54553499036436,
+  "quincenal": 13683.642799229148
+ },
+ "21250065": {
+  "categoria": "OFICIAL PUERICULTURA 65",
+  "hora": 120.44312279787815,
+  "quincenal": 9035.449823830251
+ },
+ "21250080": {
+  "categoria": "OFICIAL PUERICULTURA 80",
+  "hora": 146.50847482838404,
+  "quincenal": 11120.677986270724
+ },
+ "21690080": {
+  "categoria": "OP GRAL EN TIENDAS 80",
+  "hora": 148.8603297590581,
+  "quincenal": 11308.826380724648
+ },
+ "21330080": {
+  "categoria": "OP SERVS DE LAVANDERIA 80",
+  "hora": 161.8163936690384,
+  "quincenal": 12345.311493523073
+ },
+ "21780180": {
+  "categoria": "OPERADOR AMBULANCIAS 80",
+  "hora": 156.3670084991171,
+  "quincenal": 11909.360679929367
+ },
+ "21670065": {
+  "categoria": "OPERADOR TELEFONICO A 65",
+  "hora": 120.44312279787815,
+  "quincenal": 9035.449823830251
+ },
+ "21670080": {
+  "categoria": "OPERADOR TELEFONICO A 80",
+  "hora": 146.50847482838404,
+  "quincenal": 11120.677986270724
+ },
+ "20440420": {
+  "categoria": "ORIENT ACT ART ARTE DRA20",
+  "hora": 101.26534591595687,
+  "quincenal": 7501.2276732765495
+ },
+ "20440240": {
+  "categoria": "ORIENT ACT ART DANZA 40",
+  "hora": 98.67553751079002,
+  "quincenal": 7294.043000863202
+ },
+ "20440320": {
+  "categoria": "ORIENT ACT ARTIS MUSIC 20",
+  "hora": 92.95748631834805,
+  "quincenal": 6836.598905467844
+ },
+ "20440020": {
+  "categoria": "ORIENT ACT FAMILIARES 20",
+  "hora": 107.10524650289275,
+  "quincenal": 7968.419720231421
+ },
+ "20440620": {
+  "categoria": "ORIENT INIC CULTURAL 20",
+  "hora": 92.95748631834805,
+  "quincenal": 6836.598905467844
+ },
+ "20440720": {
+  "categoria": "ORIENT TECNICO MEDICO 20",
+  "hora": 153.04144298955558,
+  "quincenal": 11549.417734009894
+ },
+ "20430080": {
+  "categoria": "ORIENTADOR 80",
+  "hora": 202.8240185575475,
+  "quincenal": 15625.921484603801
+ },
+ "50120380": {
+  "categoria": "PAS B LIC RADIOLOGIA SS 80",
+  "hora": 7.5,
+  "quincenal": 0
+ },
+ "50190180": {
+  "categoria": "PAS B LIC FISIOTERAPIA",
+  "hora": 7.5,
+  "quincenal": 0
+ },
+ "50140080": {
+  "categoria": "PAS B MEDICINA SER SOC 80",
+  "hora": 73.01550397454608,
+  "quincenal": 5241.240317963686
+ },
+ "50100180": {
+  "categoria": "PAS B TEC SALUD COM SS 80",
+  "hora": 7.5,
+  "quincenal": 0
+ },
+ "50160180": {
+  "categoria": "PAS B NUTRICION SS 80",
+  "hora": 7.5,
+  "quincenal": 0
+ },
+ "50040180": {
+  "categoria": "PAS ENFERMERIA B SS 80",
+  "hora": 32.06831399045477,
+  "quincenal": 1965.4651192363817
+ },
+ "50050080": {
+  "categoria": "PAS LIC ENFERMER CC SS 80",
+  "hora": 7.5,
+  "quincenal": 0
+ },
+ "50060080": {
+  "categoria": "PAS ODONTOLOGIA A SS 80",
+  "hora": 7.5,
+  "quincenal": 0
+ },
+ "50060180": {
+  "categoria": "PAS ODONTOLOGIA B SS 80",
+  "hora": 7.5,
+  "quincenal": 0
+ },
+ "21510080": {
+  "categoria": "PROF EDUC FISICA A 80",
+  "hora": 179.5540738494201,
+  "quincenal": 13764.325907953607
+ },
+ "22510080": {
+  "categoria": "PROF EDUC FISICA B 80",
+  "hora": 202.63441994170594,
+  "quincenal": 15610.753595336477
+ },
+ "20530080": {
+  "categoria": "PROM SALUD COMUNITARIA 80",
+  "hora": 178.54553499036436,
+  "quincenal": 13683.642799229148
+ },
+ "20540160": {
+  "categoria": "PSICOLOGO CLINICO 60",
+  "hora": 231.71342637785185,
+  "quincenal": 17529.41333499569
+ },
+ "20540180": {
+  "categoria": "PSICOLOGO CLINICO 80",
+  "hora": 306.45321336398905,
+  "quincenal": 23372.705772093694
+ },
+ "21560080": {
+  "categoria": "QUIMICO CLINICO 80",
+  "hora": 342.68996649901806,
+  "quincenal": 26271.64602289601
+ },
+ "90010080": {
+  "categoria": "RESIDENTE 1 80",
+  "hora": 112.3525215115675,
+  "quincenal": 7651.518387592067
+ },
+ "90020080": {
+  "categoria": "RESIDENTE 2 80",
+  "hora": 126.84664797504469,
+  "quincenal": 8633.308504670242
+ },
+ "90030080": {
+  "categoria": "RESIDENTE 3 80",
+  "hora": 126.2389288085486,
+  "quincenal": 8634.167638017221
+ },
+ "23120080": {
+  "categoria": "TEC A AIRE ACON REFRIG 80",
+  "hora": 170.30637005815154,
+  "quincenal": 13024.509604652123
+ },
+ "23120180": {
+  "categoria": "TEC A EQUIPOS MEDICOS 80",
+  "hora": 170.30637005815154,
+  "quincenal": 13024.509604652123
+ },
+ "23120280": {
+  "categoria": "TEC A FLUIDOS-ENERGET 80",
+  "hora": 170.30617224261002,
+  "quincenal": 13024.493779408802
+ },
+ "23120480": {
+  "categoria": "TEC A TELECOMUNICACION 80",
+  "hora": 170.30637005815154,
+  "quincenal": 13024.509604652123
+ },
+ "24120080": {
+  "categoria": "TEC B EQUIPOS MEDICOS 80",
+  "hora": 189.01873802974188,
+  "quincenal": 14521.49904237935
+ },
+ "24120180": {
+  "categoria": "TEC B FLUIDOS-ENERGET 80",
+  "hora": 189.01873802974188,
+  "quincenal": 14521.49904237935
+ },
+ "24120480": {
+  "categoria": "TEC EQ RECIPROCANTES 80",
+  "hora": 189.01873802974188,
+  "quincenal": 14521.49904237935
+ },
+ "25120880": {
+  "categoria": "TEC EQ TURBOCENTRIFUGO 80",
+  "hora": 211.7832960973456,
+  "quincenal": 16342.663687787648
+ },
+ "20640080": {
+  "categoria": "TEC MANEJO AP ELECTRODI80",
+  "hora": 183.66088823791299,
+  "quincenal": 14092.87105903304
+ },
+ "21730180": {
+  "categoria": "TEC OP TRANS PAC URG 80",
+  "hora": 193.1881106157379,
+  "quincenal": 14762.204793951165
+ },
+ "22120080": {
+  "categoria": "TECNICO ELECTRICISTA 80",
+  "hora": 154.88553423049646,
+  "quincenal": 11790.842738439716
+ },
+ "22120280": {
+  "categoria": "TECNICO MECANICO 80",
+  "hora": 154.88553423049646,
+  "quincenal": 11790.842738439716
+ },
+ "22120380": {
+  "categoria": "TECNICO PLOMERO 80",
+  "hora": 154.88553423049646,
+  "quincenal": 11790.842738439716
+ },
+ "21120080": {
+  "categoria": "TECNICO POLIVALENTE 80",
+  "hora": 146.50847482838404,
+  "quincenal": 11120.677986270724
+ },
+ "22250080": {
+  "categoria": "TECNICO PUERICULTURA 80",
+  "hora": 158.27309865900392,
+  "quincenal": 12061.847892720312
+ },
+ "20570060": {
+  "categoria": "TECNICO RADIOLOGO 60",
+  "hora": 174.25532612466617,
+  "quincenal": 13245.137332187769
+ },
+ "20570080": {
+  "categoria": "TECNICO RADIOLOGO 80",
+  "hora": 229.84043449123772,
+  "quincenal": 17660.183082446885
+ },
+ "20680080": {
+  "categoria": "TERAPISTA FISICO 80",
+  "hora": 204.43009912081055,
+  "quincenal": 15627.356252812708
+ },
+ "22700080": {
+  "categoria": "TRABAJADOR SOCIAL CLINICO",
+  "hora": 214.42194617566048,
+  "quincenal": 16420.257664262088
+ },
+ "21700065": {
+  "categoria": "TRABAJADORA SOCIAL 65",
+  "hora": 154.9711927238282,
+  "quincenal": 11702.552712923141
+ },
+ "12062080": {
+  "categoria": "N49 RESP MESA ATENCION CM 80",
+  "hora": 376.98536669109,
+  "quincenal": 29558.8293352872
+ },
+ "12062180": {
+  "categoria": "N49 EVALUADOR PRESCRIPCION CM 80",
+  "hora": 376.98536669109,
+  "quincenal": 29558.8293352872
+ },
+ "12062280": {
+  "categoria": "N49 COORDINADOR PREPARADORES CM 80",
+  "hora": 376.98536669109,
+  "quincenal": 29558.8293352872
+ },
+ "12062380": {
+  "categoria": "N49 ANALISTA DE CALIDAD CM 80",
+  "hora": 376.98536669109,
+  "quincenal": 29558.8293352872
+ },
+ "12062480": {
+  "categoria": "N51 RESPONSABLE PREPARACION CM 80",
+  "hora": 405.40954425456005,
+  "quincenal": 31832.763540364802
+ },
+ "12062580": {
+  "categoria": "N51 RESPONSABLE CALIDAD CM 80",
+  "hora": 405.40954425456005,
+  "quincenal": 31832.763540364802
+ },
+ "12062680": {
+  "categoria": "N53 JEFE CENTRO DE MEZCLAS 80",
+  "hora": 438.96637091337,
+  "quincenal": 34517.3096730696
+ },
+ "21570080": {
+  "categoria": "PREPARADOR DE MEZCLAS 80",
+  "hora": 279.2759152711199,
+  "quincenal": 21742.073221689596
+ },
+ "21700080": {
+  "categoria": "TRABAJADORA SOCIAL 80",
+  "hora": 188.9987848564835,
+  "quincenal": 14402.806798288691
+ }
+}
