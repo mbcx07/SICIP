@@ -29,17 +29,17 @@ test('cron sin sesión genera una sola felicitación por persona/quincena; llega
  assert.equal((await felicitarQuincenaSinPases(env,{clock,send:empty})).generados,2);
  for(let i=0;i<3;i++)assert.equal((await felicitarQuincenaSinPases(env,{clock,send:empty})).generados,0);
  const notes=(await env.DB.prepare('SELECT * FROM notificaciones').all()).results;assert.equal(notes.length,2);assert.ok(notes.every(n=>n.leida===null&&n.expandida===0));
- const note=notes.find(n=>n.matricula==='TESTUSER');assert.match(note.mensaje,/01\/11\/2026 al 15\/11\/2026/);assert.match(note.mensaje,/equipo/);assert.ok(!note.mensaje.includes('sin incidencias'));
+ const note=notes.find(n=>n.matricula==='TESTUSER');assert.match(note.mensaje,/01\/11\/2026 al 15\/11\/2026/);assert.match(note.mensaje,/equipo/);assert.match(note.mensaje,/Explorador del Alba/);
  let mails=0;await dispatch({...env,RESEND_API_KEY:'synthetic',MAIL_FROM:'SICIP <test@example.test>'},{clock,send:async(url,opt)=>{assert.equal(url,'https://api.resend.com/emails');const body=JSON.parse(opt.body);assert.match(body.html,/Gracias por tu compromiso/);mails++;return Response.json({id:'synthetic'});}});
  assert.equal(mails,3);assert.equal((await env.DB.prepare('SELECT count(*) n FROM notificaciones').first()).n,2);
 });
-test('fallos de fuentes se reintentan sin bloquear al siguiente; no consulta incidencias ajenas a esta felicitación',async()=>{
+test('fallos de fuentes se reintentan sin bloquear al siguiente; revisa Aura para integrar el avance',async()=>{
  const env=await setup();let calls=0;
  const send=async(url,opt)=>{assert.match(url,/documents:runQuery$/);calls++;const q=JSON.parse(opt.body).structuredQuery;if(q.where.fieldFilter.value.stringValue==='TESTADMIN')return new Response('',{status:503});return Response.json([]);};
  assert.equal((await felicitarQuincenaSinPases(env,{clock,send,limit:1})).generados,0);
  assert.equal((await felicitarQuincenaSinPases(env,{clock,send,limit:1})).generados,1);
  await felicitarQuincenaSinPases(env,{clock,send,limit:1});
- assert.equal((await felicitarQuincenaSinPases(env,{clock,send:empty,limit:1})).generados,1);assert.equal(calls,6);
+ assert.equal((await felicitarQuincenaSinPases(env,{clock,send:empty,limit:1})).generados,1);assert.equal(calls,8);
 });
 test('pases personales centrales/heredados impiden aviso; no felicita por periodos anteriores al registro',async()=>{
  const env=await setup();await env.DB.prepare("INSERT INTO pases_registros VALUES('D1','P-000001','TESTUSER','TESTUSER',?,'PENDIENTE_ENTREGA','2026-11-10','2026-11-10')").bind(JSON.stringify({folio:'D1',fecha:'2026-11-10',tipoAsunto:'PARTICULAR'})).run();
@@ -48,3 +48,44 @@ test('pases personales centrales/heredados impiden aviso; no felicita por period
  await env.DB.prepare("UPDATE aura_participantes SET desde='2026-11-16'").run();assert.equal((await felicitarQuincenaSinPases(env,{clock,send:empty})).revisados,0);
  assert.match(mensajeFelicitacion(range).titulo,/compromiso/);
 });
+
+import {evaluarAura} from '../src/aura.mjs'
+import {nivelAura} from '../src/inicio-domain.mjs'
+test('Inicio, revisión automática y cierre comparten una sola felicitación y un título por tramo',async()=>{
+ const env=await setup(),mat='TESTUSER'
+ const datos={pases:[],licencias:[],faltas:[],completo:true}
+ const avisos=async()=>(await env.DB.prepare('SELECT * FROM notificaciones WHERE matricula=? ORDER BY rowid').bind(mat).all()).results
+ await Promise.all([evaluarAura(env,mat,datos,'2026-11-16'),felicitarQuincenaSinPases(env,{clock,send:empty})])
+ await evaluarAura(env,mat,datos,'2026-11-16')
+ const first=await avisos()
+ assert.equal(first.length,1)
+ assert.match(first[0].mensaje,/no tuviste ausencias por pases personales/)
+ assert.match(first[0].mensaje,/420 puntos/)
+ assert.match(first[0].mensaje,/Desbloqueaste el título «Explorador del Alba»/)
+ await evaluarAura(env,mat,datos,'2026-12-01')
+ const second=await avisos()
+ assert.equal(second.length,2)
+ assert.match(second[1].mensaje,/nivel 9/)
+ assert.doesNotMatch(second[1].mensaje,/Desbloqueaste/)
+ await evaluarAura(env,mat,datos,'2026-12-16')
+ const third=await avisos()
+ assert.match(third[2].mensaje,/Desbloqueaste el título «Vigía del Sendero»/)
+ assert.match(third[2].mensaje,/nivel 13/)
+})
+test('rango inicial, cambios cada cinco niveles y nivel máximo',()=>{
+ const titulos=new Set()
+ for(let nivel=1;nivel<=100;nivel++){
+  const a=nivelAura((nivel-1)*100)
+  assert.equal(a.nivel,nivel)
+  assert.equal(!titulos.has(a.titulo),nivel===1||nivel%5===0)
+  titulos.add(a.titulo)
+ }
+ assert.equal(titulos.size,21)
+ assert.equal(nivelAura(10080).proximoTitulo,null)
+})
+test('respeta la felicitación ya emitida con la clave anterior sin reenviarla',async()=>{
+ const env=await setup()
+ await env.DB.prepare("INSERT INTO notificaciones(id,event_key,matricula,titulo,mensaje,url,fecha) VALUES('old','FELICITACION_PASES:2026021:TESTUSER','TESTUSER','Título','Texto','/','2026-11-16')").run()
+ await evaluarAura(env,'TESTUSER',{pases:[],faltas:[],licencias:[],completo:true},'2026-11-16')
+ assert.equal((await env.DB.prepare("SELECT COUNT(*) n FROM notificaciones WHERE matricula='TESTUSER'").first()).n,1)
+})
