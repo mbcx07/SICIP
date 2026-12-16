@@ -57,7 +57,7 @@ export async function criterios(db,d,z,p){
  const info={directivo,limite,programa:config.programas?.[d.jornada_id],usadas,sobrantes:config.sobrantes||[],pendientes:[]}
  if(d.tipo!=='CONTRATO'||!z||!p)return info
  const cruce=await db(cruceSQL,d.suplente,d.fin,d.inicio).first()
- if(cruce)return {...info,bloqueo:'El suplente ya tiene contrato del '+cruce.inicio+' al '+cruce.fin+'. Selecciona fechas sin empalme.'}
+ if(cruce)return {...info,bloqueo:'El suplente ya tiene contrato en el periodo solicitado. Selecciona fechas sin empalme.'}
  const {grupo,prioridad=[],...meta}=await ordenBolsa(db,d,z,config,p)
  if(!grupo)return {...info,...meta}
  const pos=grupo.findIndex(([mat])=>mat===d.suplente)
@@ -84,7 +84,7 @@ export async function criterios(db,d,z,p){
  const pendientes=impedimento?[]:rows.slice(0,-1).filter(r=>!r.contratos&&!r.ocupado&&r.tc!=='02').map(r=>r.matricula)
  return {...info,...meta,lista:rows.slice(prioridad.length),original:rows.slice(0,prioridad.length),bloqueo:impedimento,pendientes}
 }
-export async function consulta(url,db,assert){
+export async function consulta(url,db,assert,admin=false){
  const d=Object.fromEntries(url.searchParams),mat=d.matricula
  assert(mat&&d.corte&&dateValue(d.inicio)&&dateValue(d.fin)&&d.fin>=d.inicio&&dateValue(d.fin)-dateValue(d.inicio)<=366*86400000,400,'Revisa la matrícula y el periodo.')
  const person=await db('SELECT json FROM personas WHERE corte=? AND matricula=?',d.corte,mat).first()
@@ -92,6 +92,11 @@ export async function consulta(url,db,assert){
  const z=d.plaza?await db('SELECT json FROM plazas WHERE corte=? AND plaza=?',d.corte,d.plaza).first():null
  const suplente=d.rol==='suplente',desde=suplente?d.inicio:d.inicio.slice(0,7)+'-01',hasta=suplente?d.fin:d.fin.slice(0,7)+'-31'
  const info=await criterios(db,{...d,suplente:suplente?mat:''},z&&JSON.parse(z.json),suplente?JSON.parse(person.json):null)
+ if(!admin){
+  for(const r of [...(info.lista||[]),...(info.original||[])]){
+   if(r.contratos)r.contratos='Con contrato en el periodo'
+  }
+ }
  const {warnings,fetchOwn}=consultaHistorica({matricula:mat},(url,args)=>fetch(url,{...args,signal:AbortSignal.timeout(3500)}))
  const legacy=Promise.all([fetchOwn('tramites','trabajadorMatricula'),fetchOwn('recepcionesDocumentos','trabajadorMatricula')])
  const out=new Map()

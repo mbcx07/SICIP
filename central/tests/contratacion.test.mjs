@@ -253,3 +253,26 @@ test('6to y 7mo son jornadas del suplente aunque se envíen los mismos descansos
  assert.equal(buildPlan({...d,dias_seleccionados:[d.inicio]}).jornadas,0)
  assert.deepEqual(check({...d,motivo:'VACACIONES'}).data.descansos_suplente,[0,6])
 })
+
+test('la vista global es exclusiva de administración, incluso al filtrar y abrir historial',async()=>{
+ const {createHash}=await import('node:crypto')
+ const token='6'.repeat(64)
+ const cookie='__Host-SICIP_SESSION='+token
+ const filas=(await (await call('/api/contratacion')).json()).solicitudes
+ const ajena=filas.find(r=>r.creator==='TESTADMIN'&&r.estado==='ENVIADA')
+ assert.ok(ajena)
+ for(const rol of ['JEFE_SERVICIO','AREA_PERSONAL','FUERZA_TRABAJO']){
+  DB.db.prepare('INSERT OR REPLACE INTO sessions VALUES(?,?,?)').run(createHash('sha256').update(token).digest('hex'),JSON.stringify({matricula:'OTRA',rol,activo:true}),Date.now()+600000)
+  for(const filtro of ['', '?matricula='+ajena.payload.suplente]){
+   const r=await call('/api/contratacion'+filtro,'GET',null,cookie)
+   assert.equal(r.status,200)
+   assert.deepEqual((await r.json()).solicitudes,[])
+  }
+  for(const sufijo of ['','/eventos'])assert.equal((await call('/api/contratacion/'+ajena.uuid+sufijo,'GET',null,cookie)).status,404)
+  for(const ruta of ['historial/tramites','bandeja']){
+   const r=await call('/api/personal/'+ruta+'?matricula='+ajena.payload.suplente,'GET',null,cookie)
+   assert.equal(r.status,200)
+   assert.ok(!(await r.json()).registros.some(x=>x.folio===ajena.folio))
+  }
+ }
+})
