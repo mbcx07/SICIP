@@ -157,3 +157,28 @@ test('tiempo extra usa AG del puesto de quien cubre, sin reutilizar la tarifa de
  assert.equal(costoCobertura(d,{total_horas:16},ctx).importe_centavos,696640)
  assert.equal(costoCobertura(d,{total_horas:8},{suplente:{puesto_padron:'DESCONOCIDO'}}),null)
 })
+
+test('Bolsa por quincena, zona y especialidad: interinas y plazas vigentes no se pueden omitir con el aviso',async()=>{
+ const {criterios}=await import('../src/cobertura-consulta.mjs')
+ const db=(sql,...params)=>DB.prepare(sql).bind(...params)
+ const grupo=[['INTERINA','02'],['DISPONIBLE','08'],['OCUPADA','08'],['ELEGIDA','08']]
+ DB.db.prepare('INSERT INTO settings VALUES(?,?)').run('bolsa08:2026024',JSON.stringify({fecha:'2026-12-16',grupos:{'3:203601:16':grupo}}))
+ DB.db.prepare('INSERT INTO plazas VALUES(?,?,?,?,?,?,?)').run(cut,'987','OCUPADA',null,'20360180','DEP',JSON.stringify({fecha_inicio:'2026-12-01',fecha_termino:'2026-12-18'}))
+ const z={localidad:'LA PAZ',puesto:'20360180',area_responsabilidad:'216',tipo_contratacion_codigo:'2'}
+ const d={...payload(),corte:cut,inicio:'2026-12-16',fin:'2026-12-20',reportado:true,precedentes:'DISPONIBLE'}
+ const info=(suplente,plaza=z,extra={})=>criterios(db,{...d,suplente,...extra},plaza,{matricula:suplente})
+ const r=await info('ELEGIDA')
+ assert.deepEqual(r.pendientes,['DISPONIBLE'])
+ assert.equal(r.lista.length,4)
+ assert.deepEqual(r.lista.map(x=>x.tc),['02','08','08','08'])
+ for(const mat of ['INTERINA','OCUPADA']){
+  const rules=await info(mat)
+  assert.match(rules.bloqueo,/vigente/)
+  assert.ok(check({...d,suplente:mat},{...rules,plaza:z}).errors.includes(rules.bloqueo))
+ }
+ assert.equal((await info('OCUPADA',z,{inicio:'2026-12-19'})).bloqueo,'')
+ assert.match((await info('ELEGIDA',{...z,area_responsabilidad:'221'})).bloqueo,/zona/)
+ assert.match((await info('OTRO')).bloqueo,/no figura/)
+ assert.equal((await info('INTERINA',z,{tipo:'NIVELACION'})).bloqueo,undefined)
+ assert.equal((await info('INTERINA',z,{inicio:'2026-12-01',fin:'2026-12-15'})).bloqueo,undefined)
+})

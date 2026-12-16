@@ -7,6 +7,38 @@ export const horasSQL=`SELECT COALESCE(sum(round(100*json_extract(plan,'$.total_
  FROM contrataciones WHERE estado IN ('ENVIADA','AUTORIZADA','RECIBIDA','PAGADA')
  AND quincena=? AND json_extract(payload,'$.tipo')='TIEMPO_EXTRA' AND json_extract(payload,'$.suplente')=?
  AND coalesce(json_extract(payload,'$.excepcion'),'')='' AND json_extract(payload,'$.motivo')!='TRASLADO'`
+const zonas=[
+ ['GRO NGO.','STA ROSALIA','LA BOCANA','BAHIA TORTUGAS','BAHIA ASUNCION','ISLA CEDROS PUEBLO'],
+ ['CD. CONST.','LORETO','PTO SN CARLOS','INSURGENTES','PTO LOPEZ MATEOS'],
+ ['LA PAZ','LOS PLANES'],
+ ['CABO SN LUCAS','SN JOSE CABO','LA RIVERA','MIRAFLORES']
+]
+function grupoPlaza(z){
+ const zona=1+zonas.findIndex(l=>l.includes(String(z.localidad).trim().toUpperCase()))
+ const categoria=String(z.puesto).slice(0,6)
+ const area=String(z.area_responsabilidad||'')
+ if(!zona||categoria==='203601'&&!/^2\d\d$/.test(area))return ''
+ return zona+':'+categoria+(categoria==='203601'?':'+area.slice(1):'')
+}
+async function ordenBolsa(db,d,z,config){
+ const corte=await db("SELECT value FROM settings WHERE key GLOB 'bolsa08:???????' AND key<=? ORDER BY key DESC LIMIT 1",'bolsa08:'+quincenaDe(d.inicio)).first()
+ if(!corte){
+  const anterior=config.bolsa?.[z.departamento]?.[z.puesto]
+  return {grupo:anterior?.map(mat=>[mat,''])}
+ }
+ const {grupos,fecha}=JSON.parse(corte.value)
+ const clave=grupoPlaza(z)
+ const grupo=grupos[clave]
+ if(!grupo?.some(([mat])=>mat===d.suplente)){
+  const persona=Object.values(grupos).flat().find(([mat])=>mat===d.suplente)
+  if(persona?.[1]==='02')return {bloqueo:interina}
+  return {bloqueo:!persona?'La matrícula no figura en el listado de Bolsa de Trabajo.':!grupo?
+   'No se identificó un listado para la zona y categoría de esta plaza. Consulta a Personal.':
+   'La matrícula pertenece a otra zona, categoría o especialidad. Consulta a Bolsa de Trabajo.'}
+ }
+ return {grupo,fechaBolsa:fecha,zonaBolsa:clave[0]}
+}
+const interina='TC 02 · Interina vigente. No se puede contratar hasta que termine la interina y Bolsa confirme la disponibilidad.'
 export async function criterios(db,d,z,p){
  const config=JSON.parse((await db("SELECT value FROM settings WHERE key='cobertura_reglas'").first())?.value||'{}')
  const usadas=d.tipo==='TIEMPO_EXTRA'&&d.suplente?(await db(horasSQL,quincenaDe(d.inicio),d.suplente).first()).total/100:0
@@ -14,17 +46,31 @@ export async function criterios(db,d,z,p){
  const limite=Number(config.estrategias?.[d.jornada_id])||19.5
  const info={directivo,limite,programa:config.programas?.[d.jornada_id],usadas,sobrantes:config.sobrantes||[],pendientes:[]}
  if(d.tipo!=='CONTRATO'||!z||!p)return info
- const lista=config.bolsa?.[z.departamento]?.[z.puesto]
- if(!lista)return info
- const pos=lista.indexOf(d.suplente)
+ const {grupo,fechaBolsa,zonaBolsa,bloqueo}=await ordenBolsa(db,d,z,config)
+ if(!grupo)return {...info,bloqueo}
+ const pos=grupo.findIndex(([mat])=>mat===d.suplente)
  if(pos<0)return {...info,fuera:true}
+ const tramo=grupo.slice(0,pos+1)
+ const ids=JSON.stringify(tramo.map(([mat])=>mat))
+ const vigentes=fechaBolsa?(await db(`SELECT DISTINCT ocupante FROM plazas WHERE corte=?
+ AND ocupante IN (SELECT value FROM json_each(?))
+ AND coalesce(nullif(json_extract(json,'$.fecha_inicio'),''),'0000-01-01')<=?
+ AND coalesce(nullif(json_extract(json,'$.fecha_termino'),''),'9999-12-31')>=?`,d.corte,ids,d.fin,d.inicio).all()).results:[]
+ const ocupados=new Set(vigentes.map(r=>r.ocupante))
  const rows=(await db(`SELECT l.key+1 posicion,l.value matricula,json_extract(p.json,'$.nombre') nombre,
  group_concat(json_extract(c.payload,'$.inicio')||' al '||json_extract(c.payload,'$.fin'),', ') contratos
  FROM json_each(?) l LEFT JOIN personas p ON p.corte=? AND p.matricula=l.value
  LEFT JOIN contrataciones c ON json_extract(c.payload,'$.suplente')=l.value AND json_extract(c.payload,'$.tipo')='CONTRATO'
  AND c.estado IN ('ENVIADA','AUTORIZADA','RECIBIDA','PAGADA') AND json_extract(c.payload,'$.inicio')<=? AND json_extract(c.payload,'$.fin')>=?
- GROUP BY l.key ORDER BY l.key`,JSON.stringify(lista.slice(0,pos+1)),d.corte,d.fin,d.inicio).all()).results
- return {...info,lista:rows,pendientes:rows.slice(0,-1).filter(r=>!r.contratos).map(r=>r.matricula)}
+ GROUP BY l.key ORDER BY l.key`,ids,d.corte,d.fin,d.inicio).all()).results
+ for(const r of rows){
+  r.tc=tramo[r.posicion-1][1]
+  r.ocupado=ocupados.has(r.matricula)
+ }
+ const impedimento=grupo[pos][1]==='02'?interina:ocupados.has(d.suplente)?
+  'Esta persona ocupa una plaza vigente durante el periodo solicitado. Selecciona otro suplente.':''
+ const pendientes=impedimento?[]:rows.slice(0,-1).filter(r=>!r.contratos&&!r.ocupado&&r.tc!=='02').map(r=>r.matricula)
+ return {...info,lista:rows,fechaBolsa,zonaBolsa,bloqueo:impedimento,pendientes}
 }
 export async function consulta(url,db,assert){
  const d=Object.fromEntries(url.searchParams),mat=d.matricula

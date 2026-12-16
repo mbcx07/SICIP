@@ -141,8 +141,14 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    info=r
    if(d.tipo==='TIEMPO_EXTRA')bolsa.textContent='Horas ordinarias solicitadas en SICIP esta quincena: '+r.usadas+' h. '+(d.excepcion||d.motivo==='TRASLADO'?'Excepción justificada al límite ordinario.':'Límite: '+r.limite+' h.')
    if(d.tipo!=='CONTRATO')return
-   if(!r.lista){bolsa.textContent=r.fuera?'La persona no figura en la lista de esta plaza.':'Bolsa de Trabajo pendiente de carga. El orden de prelación aún no se puede verificar.';return}
-   bolsa.innerHTML='<h3>Bolsa de Trabajo · lugar '+r.lista.length+'</h3><ol>'+r.lista.map(a=>`<li>${esc(a.nombre)} · ${esc(a.matricula)} · ${esc(a.contratos||'Sin contrato en el periodo')}</li>`).join('')+'</ol>'
+   if(!r.lista){bolsa.textContent=r.bloqueo?r.bloqueo:r.fuera?'La persona no figura en la lista de esta plaza.':'Bolsa de Trabajo pendiente de carga. El orden de prelación aún no se puede verificar.';return}
+   const corte=r.fechaBolsa?' · Zona '+esc(r.zonaBolsa)+' · '+esc(fecha(r.fechaBolsa)):''
+   bolsa.innerHTML='<h3>Bolsa de Trabajo · Lugar '+r.lista.length+corte+'</h3><ol>'+r.lista.map(a=>{
+    const estado=a.tc==='02'?'Interina vigente':a.ocupado?'Plaza vigente':a.contratos||'Sin contrato en el periodo'
+    const texto=[a.nombre,a.matricula,a.tc&&'TC '+a.tc,estado].filter(Boolean).map(v=>esc(v)).join(' · ')
+    return '<li>'+(a.matricula===mat?'<strong>'+texto+'</strong>':texto)+'</li>'
+   }).join('')+'</ol>'
+   if(r.bloqueo)add(bolsa,'<p class="coverage-alert" role="alert">'+esc(r.bloqueo)+'</p>')
    if(r.pendientes.length){
     add(bolsa,'<p class="coverage-alert">Hay '+r.pendientes.length+' suplente(s) anteriores sin contrato. Consulta a Personal y reporta el resultado a Bolsa de Trabajo para continuar.</p>')
     report.hidden=false;f.precedentes.value=r.pendientes.join(',')
