@@ -7,7 +7,14 @@ export async function configAPI(request,env,h,user){
  }
  if(path==='/api/contratacion/firmantes'&&method==='GET'){const row=await run(env,'SELECT jefe,dependencia FROM cobertura_firmantes WHERE owner=? AND trabajador=?',user.matricula,url.searchParams.get('trabajador')||'').first();return json(row||{jefe:'',dependencia:''});}
  if(path==='/api/contratacion/jornadas'&&method==='GET'){
- const rows=(await run(env,`SELECT j.*,p.centavos presupuesto_unidad,p.version presupuesto_version,COALESCE((SELECT SUM(r.centavos) FROM cobertura_reservas r JOIN cobertura_jornadas k ON r.jornada=k.id WHERE k.quincena=j.quincena AND k.unidad=j.unidad),0) reservado FROM cobertura_jornadas j LEFT JOIN cobertura_presupuestos p ON p.quincena=j.quincena AND p.unidad=j.unidad WHERE (? IS NULL OR j.quincena=?) ORDER BY j.quincena DESC,j.nombre`,q,q).all()).results;return json(rows.map(r=>({...r,presupuesto_centavos:r.presupuesto_unidad||0,categorias:JSON.parse(r.categorias),disponible:(r.presupuesto_unidad||0)-r.reservado})));
+ const rows=(await run(env,`SELECT j.*,COALESCE((SELECT SUM(centavos) FROM cobertura_reservas WHERE jornada=j.id),0) reservado_programa,p.centavos presupuesto_unidad,p.version presupuesto_version,COALESCE((SELECT SUM(r.centavos) FROM cobertura_reservas r JOIN cobertura_jornadas k ON r.jornada=k.id WHERE k.quincena=j.quincena AND k.unidad=j.unidad),0) reservado FROM cobertura_jornadas j LEFT JOIN cobertura_presupuestos p ON p.quincena=j.quincena AND p.unidad=j.unidad WHERE (? IS NULL OR j.quincena=?) ORDER BY j.quincena DESC,j.nombre`,q,q).all()).results;const {programas={}}=JSON.parse((await run(env,"SELECT value FROM settings WHERE key='cobertura_reglas'").first())?.value||'{}')
+ return json(rows.map(r=>{
+  const {clave='',centavos}=programas[r.id]||{}
+  const separado=Number.isSafeInteger(centavos),saldoUnidad=(r.presupuesto_unidad||0)-r.reservado
+  return {...r,clave,presupuesto_centavos:separado?centavos:r.presupuesto_unidad||0,categorias:JSON.parse(r.categorias),
+   reservado:separado?r.reservado_programa:r.reservado,disponible:separado?Math.min(saldoUnidad,centavos-r.reservado_programa):saldoUnidad}
+ }))
+
  }
  if(path==='/api/contratacion/jornadas'&&method==='POST'){
  const a=await admin(),d=await body(request,20000),id=d.id||crypto.randomUUID();assert(validQ(d.quincena)&&d.unidad?.trim()&&d.nombre?.trim(),400,'Indica quincena, unidad y nombre.');assert(Array.isArray(d.categorias)&&d.categorias.length&&d.categorias.every(c=>typeof c==='string'&&c.trim()&&c.length<=80),400,'Selecciona los códigos de categoría permitidos.');assert(Number.isFinite(d.horas)&&d.horas>0&&d.horas<=24&&Number.isSafeInteger(d.tarifa_centavos)&&d.tarifa_centavos>0&&Number.isSafeInteger(d.presupuesto_centavos)&&d.presupuesto_centavos>=0,400,'Horas, tarifa y presupuesto inválidos.');assert(['BORRADOR','AUTORIZADA','SUSPENDIDA'].includes(d.estado),400,'Estado inválido.');

@@ -1,0 +1,182 @@
+import {programa,impedimento,motivosExtra,motivoValido,periodoQ,validarCobertura} from './cobertura-reglas.mjs'
+import {catalog,buildPlan} from './contratacion-domain.mjs'
+const tipos={CONTRATO:'Solicitud de contrato',TIEMPO_EXTRA:'Solicitud de tiempo extraordinario',NIVELACION:'Solicitud de nivelación',GUARDIA_FESTIVA:'Solicitud de guardia festiva'}
+const fecha=f=>f.split('-').reverse().join('/')
+export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,clear,initial}){
+ const q=s=>form.querySelector(s),f=form.elements
+ const [base,tit,sup,horario,firmas,obs]=form.querySelectorAll('section.coverage-card')
+ const label=k=>f[k].closest('label'),rest=horario.querySelectorAll('.coverage-rest')
+ const add=(parent,html)=>{const el=document.createElement('div');el.innerHTML=html;parent.append(el);return el}
+ const pick=add(form,`<section class="coverage-card"><h2>¿Qué solicitud necesitas?</h2><div class="cg-options">${Object.entries(tipos).map(([k,t])=>`<button type="button" data-type="${k}">${t}</button>`).join('')}</div></section>`)
+ form.prepend(pick)
+ const bar=add(form,'<strong></strong><progress max="4"></progress>')
+ form.prepend(bar);bar.className='cg-bar'
+ add(form,`<style>
+ [data-coverage-form] [hidden]{display:none!important}
+ .cg-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
+ .sicip-coberturas .cg-options button{min-height:78px;text-align:left;border-radius:14px;padding:16px;color:#00543c;background:#f5faf7;border:1px solid #a9cabc;font-size:16px;white-space:normal}
+ .sicip-coberturas .cg-options button:is(:focus,:hover){background:#00543c;color:white}
+ .cg-bar{display:grid;gap:8px;color:#00543c;margin:12px 0}.cg-bar progress{width:100%;height:8px;accent-color:#006548}
+ .cg-events{list-style:none;padding:0;max-height:260px;overflow:auto}.cg-events li{padding:9px;border-bottom:1px solid #d8e6de;overflow-wrap:anywhere}
+ .cg-events small{display:block}.cg-review{background:#edf6f1;border-radius:10px;padding:12px;margin:10px 0;overflow-wrap:anywhere}
+ [data-coverage-form] label.cg-check{display:flex;align-items:center;gap:9px;flex-direction:row}
+ [data-coverage-form] label.cg-check input{width:18px;height:18px;flex:none;margin:0}
+ </style>`)
+ label('tipo').hidden=true
+ base.querySelector('h2').textContent='Motivo y periodo'
+ base.querySelector('p').remove()
+ base.querySelector('.coverage-grid').prepend(label('motivo'))
+ tit.after(base)
+ tit.querySelector('h2').textContent='Titular y plaza'
+ tit.querySelector('[data-picker] label').firstChild.textContent='Buscar por matrícula, nombre o plaza'
+ sup.querySelector('h2').textContent='Persona que realizará la cobertura'
+ sup.querySelector('.coverage-note').remove()
+ for(const [i,dest] of [[0,tit],[1,sup]]){
+  const h=rest[i].previousElementSibling
+  h.textContent=i?'Descansos de quien cubre':'Descansos del titular'
+  dest.append(h,rest[i])
+  add(dest,'<small data-schedule="'+(i?'suplente':'titular')+'"></small>')
+ }
+ horario.querySelector('h2').textContent='Horario y horas de cobertura'
+ firmas.querySelector('h2').textContent='Firmas'
+ obs.querySelector('h2').textContent='Conceptos y observaciones'
+ obs.querySelector('.coverage-note').remove()
+ const route=add(form,'<label>Origen de la cobertura<select data-route><option value="ausencia">Ausencia de titular</option><option value="programa">Programa especial</option></select></label>')
+ tit.before(route)
+ const vacante=q('[data-vacante]')
+ const programBox=add(base,'')
+ const unidades=document.createElement('datalist')
+ unidades.id='programas-unidades'
+ label('unidad').after(unidades)
+ programBox.append(label('jornada_id'),q('[data-balance]'))
+ label('jornada_id').firstChild.textContent='Programa autorizado para la unidad'
+ const normativa=add(base,`<p data-advice></p><label>Justificación del tiempo extraordinario<select name="excepcion"><option value="">Ordinaria · hasta 19.5 h por quincena</option><option value="ART24">Art. 24 · Sin relevo en labores continuadas</option><option value="ART25">Art. 25 · Riesgo al suspender el servicio</option></select></label>
+ <details><summary>Consultar fundamento · CCT 2025–2027</summary><p>Reglamento Interior de Trabajo, pp. 391–392. Art. 24: falta de relevo en labores urgentes e imprescindibles con orden superior, salvo los casos expresos de Casa de Máquinas, enfermería y personal médico de urgencias. Art. 25: sin comunicación con el superior, suspender la labor implicaría peligro para personas, equipo o instalaciones.</p><p>Cláusula 100, pp. 62–63. En viajes cortos en comisión fuera de la localidad se paga el tiempo laborado en exceso de la jornada ordinaria. Incluye acompañantes oficialmente autorizados.</p><p>Control de SICIP: los casos justificados se exceptúan del tope ordinario quincenal.</p></details>`)
+ f.excepcion.value=initial.excepcion||''
+ const justificar=add(base,'')
+ justificar.append(label('observaciones_extra'))
+ const eventos=[add(base,''),add(sup,'')]
+ const confirma=add(base,'<label class="cg-check"><input type="checkbox" name="validado">Valido que la información del titular, el motivo y el periodo son correctos.</label>')
+ const bolsa=add(sup,'')
+ const report=add(sup,'<label class="cg-check"><input type="checkbox" name="reportado">Confirmo que reporté a Bolsa de Trabajo las negativas o la falta de respuesta de las personas anteriores sin contrato.</label><input type="hidden" name="precedentes">')
+ const resumen=add(form,'');firmas.before(resumen);resumen.className='cg-review'
+ const acciones=q('[data-send]').parentElement
+ const nav=add(form,'<p role="alert" class="coverage-error" data-error></p><div class="coverage-actions"><button type="button" data-back>Anterior</button><button type="button" data-next class="primary">Siguiente</button></div>')
+ acciones.before(nav)
+ q('[data-send]').textContent='Generar papeleta con QR'
+ let step=0,info={},tokens=[0,0],consultas=['','']
+ const fail=msg=>{q('[data-error]').textContent=msg;return false}
+ function motivos(){
+  const actual=f.motivo.value,guard=f.tipo.value==='GUARDIA_FESTIVA'
+  const opciones=[...catalog.motivos,{id:'GUARDIA_NO_FESTIVA'}].filter(m=>motivoValido(f.tipo.value,m.id)&&!['JORNADA_AUTORIZADA','NIVELACION'].includes(m.id)&&(m.id!=='PLAZA_VACANTE'||vacante.checked))
+  f.motivo.innerHTML='<option value="">Selecciona el motivo</option>'+opciones.map(m=>`<option value="${m.id}">${esc(motivosExtra[m.id]||m.nombre)}</option>`).join('')+'<option hidden value="JORNADA_AUTORIZADA">Programa especial</option>'
+  f.motivo.value=especial()?'JORNADA_AUTORIZADA':vacante.checked?'PLAZA_VACANTE':opciones.some(m=>m.id===actual)?actual:guard?'GUARDIA_FESTIVA':''
+ }
+ const especial=()=>f.tipo.value==='TIEMPO_EXTRA'&&q('[data-route]').value==='programa'
+ function display(){
+  const te=f.tipo.value==='TIEMPO_EXTRA',pr=especial(),guard=f.tipo.value==='GUARDIA_FESTIVA'
+  pick.hidden=step!==0;route.hidden=step!==1||!te;tit.hidden=step!==1||pr;base.hidden=step!==1
+  sup.hidden=step!==2;horario.hidden=step!==2;firmas.hidden=obs.hidden=resumen.hidden=step!==3
+  nav.hidden=acciones.hidden=!step;q('[data-next]').hidden=step===3;q('[data-send]').hidden=step!==3
+  bar.firstChild.textContent='Paso '+(step+1)+' de 4 · '+(step?tipos[f.tipo.value]:'Tipo de solicitud')
+  bar.lastChild.value=step+1
+  vacante.closest('label').hidden=guard
+  if(pr)f.unidad.setAttribute('list',unidades.id)
+  else f.unidad.removeAttribute('list')
+  programBox.hidden=!pr;label('motivo').hidden=pr;normativa.hidden=!te||pr
+  label('excepcion').hidden=f.motivo.value==='TRASLADO'||vacante.checked
+  justificar.hidden=!te||pr||(!f.excepcion.value&&f.motivo.value!=='TRASLADO')
+  if(justificar.hidden)obs.querySelector('.coverage-grid').append(label('observaciones_extra'))
+  else justificar.append(label('observaciones_extra'))
+  label('observaciones_extra').firstChild.textContent=justificar.hidden?'Observaciones':'Justificación obligatoria · se imprimirá en observaciones'
+  label('observaciones_extra').hidden=!(te||guard)
+  for(const k of ['observaciones','infectocontagiosidad','emanaciones'])label(k).hidden=te||guard
+  confirma.querySelector('label').lastChild.textContent=pr?'Valido el programa, la unidad y el periodo.':'Valido que los datos, el motivo y el periodo son correctos.'
+  q('[data-warnings]').hidden=step<2
+  if(step===3){
+   const d=data(),ctx=context()
+   resumen.innerHTML=`<strong>${esc(tipos[d.tipo])}</strong><p>${esc(pr?f.jornada_id.selectedOptions[0]?.textContent:ctx.titular?.nombre||'Plaza vacante')} · ${esc(f.motivo.selectedOptions[0]?.textContent)}</p><p>${fecha(d.inicio)} al ${fecha(d.fin)} · ${buildPlan(d).total_horas} h</p>Cubre: ${esc(ctx.suplente?.nombre)} · ${esc(d.suplente)}`
+  }
+ }
+ function go(n){step=n;fail('');display();bar.scrollIntoView({block:'center'})}
+ function revisar(){
+  const d=data(),z=context().plaza
+  q('[data-budget]').textContent=d.tipo==='CONTRATO'?impedimento(z):''
+  q('[data-budget]').className='coverage-error'
+  const servicio=[z?.area_responsabilidad_nombre,z?.servicio,z?.departamento_nombre].join(' ')
+  q('[data-advice]').textContent=/urgen|atenci[oó]n m[eé]dica continua/i.test(servicio)?'Servicio de urgencias o atención médica continua. Precisa si corresponde el artículo 24 o 25 del Reglamento Interior de Trabajo.':''
+ }
+ function refresh(i){
+  const d=data(),mat=i?d.suplente:d.titular,node=eventos[i],token=++tokens[i]
+  consultas[i]='';node.replaceChildren()
+  if(i){info={};report.hidden=true;bolsa.replaceChildren();f.reportado.checked=false;f.precedentes.value=''}
+  else {f.validado.checked=false;revisar()}
+  if(!mat||!d.inicio||!ready()||!i&&especial())return
+  const fin=d.fin>=d.inicio?d.fin:d.inicio
+  node.textContent='Consultando ausencias…'
+  api('/api/contratacion/consulta?'+new URLSearchParams({matricula:mat,rol:i?'suplente':'titular',corte:cut(),inicio:d.inicio,fin,plaza:d.plaza,tipo:d.tipo,motivo:d.motivo,jornada_id:d.jornada_id})).then(r=>{
+   if(token!==tokens[i]||!form.isConnected)return
+   consultas[i]=mat
+   node.innerHTML=`<h3>${i?'Ausencias del periodo':'Ausencias y documentos del mes'}</h3>`+(r.ausencias.length?`<ul class="cg-events">${r.ausencias.map(a=>`<li><b>${esc(a.tipo)}</b> · ${esc(a.estado)} <small>${esc(fecha(a.inicio))} al ${esc(fecha(a.fin))} · ${esc(a.folio)}</small></li>`).join('')}</ul>${i?'<p class="coverage-alert">Hay registros en el periodo. Verifica la disponibilidad antes de continuar.</p>':''}`:'<p>Sin registros en las fuentes consultadas.</p>')
+   if(r.incompleto)add(node,'<p class="coverage-alert">Consulta parcial. Verifica con Personal los trámites del sistema anterior.</p>')
+   if(!i)return
+   info=r
+   if(d.tipo==='TIEMPO_EXTRA')bolsa.textContent='Horas ordinarias solicitadas en SICIP esta quincena: '+r.usadas+' h. '+(d.excepcion||d.motivo==='TRASLADO'?'Excepción justificada al límite ordinario.':'Límite: '+r.limite+' h.')
+   if(d.tipo!=='CONTRATO')return
+   if(!r.lista){bolsa.textContent=r.fuera?'La persona no figura en la lista de esta plaza.':'Bolsa de Trabajo pendiente de carga. El orden de prelación aún no se puede verificar.';return}
+   bolsa.innerHTML='<h3>Bolsa de Trabajo · lugar '+r.lista.length+'</h3><ol>'+r.lista.map(a=>`<li>${esc(a.nombre)} · ${esc(a.matricula)} · ${esc(a.contratos||'Sin contrato en el periodo')}</li>`).join('')+'</ol>'
+   if(r.pendientes.length){
+    add(bolsa,'<p class="coverage-alert">Hay '+r.pendientes.length+' suplente(s) anteriores sin contrato. Consulta a Personal y reporta el resultado a Bolsa de Trabajo para continuar.</p>')
+    report.hidden=false;f.precedentes.value=r.pendientes.join(',')
+   }
+  }).catch(e=>{if(token===tokens[i]){node.textContent=e.message;const b=document.createElement('button');b.type='button';b.textContent='Reintentar';b.onclick=()=>refresh(i);node.append(b)}})
+ }
+ function avanzar(){
+  const d=data(),ctx=context()
+  if(step===1){
+   if(!especial()&&(!ctx.plaza||(!d.titular&&!vacante.checked)))return fail('Selecciona al titular y su plaza.')
+   if(d.tipo==='CONTRATO'&&impedimento(ctx.plaza))return fail(impedimento(ctx.plaza))
+   if(!d.motivo||!d.inicio||!d.fin||d.fin<d.inicio)return fail('Selecciona el motivo y un periodo válido.')
+   if(['CONTRATO','TIEMPO_EXTRA'].includes(d.tipo)&&periodoQ(d.inicio)!==periodoQ(d.fin))return fail('Divide la solicitud al día 15 o al cierre del mes. No puede cambiar de quincena.')
+   if(!ready())return fail('Verifica que esté disponible el padrón de la quincena.')
+   if(d.titular&&consultas[0]!==d.titular)return fail('Espera la consulta de ausencias o reintenta.')
+   if(especial()&&!d.jornada_id)return fail('Selecciona un programa autorizado.')
+   if(!justificar.hidden&&!d.observaciones_extra)return fail('Especifica la justificación en observaciones.')
+   if(!d.validado)return fail('Marca la casilla de validación para continuar.')
+   if(!d.unidad||!d.servicio)return fail('Completa la unidad y el servicio.')
+   refresh(1);go(2)
+  }else if(step===2){
+   if(!ctx.suplente||d.titular===d.suplente)return fail('Elige otra persona para la cobertura.')
+   if(consultas[1]!==d.suplente)return fail('Espera la consulta de disponibilidad o reintenta.')
+   const errors=validarCobertura(d,{...ctx,...info},buildPlan(d))
+   if(errors.length)return fail(errors.join(' '))
+   if(especial()&&!d.jornada_id)return fail('Regresa y selecciona un programa autorizado.')
+   if(!d.horario||!d.horas_dia||d.horas_dia<0||d.horas_dia>24)return fail('Revisa el horario y las horas por jornada.')
+   go(3)
+  }
+ }
+ q('[data-next]').onclick=avanzar
+ q('[data-back]').onclick=()=>go(step-1)
+ q('[data-route]').value=programa(initial)?'programa':'ausencia'
+ function cambiar(){
+  if(especial()){f.unidad.value='';f.servicio.value='';f.horario.value='';f.horario_codigo.value='';f.horas_dia.value='';vacante.checked=false;clear();programas()}
+  if(f.tipo.value==='GUARDIA_FESTIVA')vacante.checked=false
+  f.excepcion.value='';f.jornada_id.value='';f.observaciones_extra.value=''
+  motivos();display();refresh(0);calcular()
+ }
+ q('[data-route]').onchange=cambiar
+ pick.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  if(f.tipo.value!==b.dataset.type){f.tipo.value=b.dataset.type;q('[data-route]').value='ausencia';f.motivo.value='';cambiar()}
+  go(1)
+ })
+ form.addEventListener('change',e=>{
+  if(e.target===vacante)motivos()
+  if(step===1&&e.target===f.inicio&&f.fin.value&&f.fin.value<f.inicio.value)f.fin.value=''
+  if(e.target===f.motivo||e.target===vacante)f.excepcion.value=''
+  if([vacante,f.motivo,f.excepcion,f.plaza,f.jornada_id,f.fin].includes(e.target)){display();refresh(0)}
+  if(step===1&&e.target!==f.validado&&!e.target.matches("[data-person-search]"))f.validado.checked=false
+ })
+ form.addEventListener('submit',e=>{if(step!==3){e.preventDefault();e.stopImmediatePropagation();avanzar()}},true)
+ motivos();step=initial.tipo?1:0;display();refresh(0);report.hidden=true
+ return {refresh,info:()=>info}
+}

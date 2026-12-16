@@ -1,3 +1,4 @@
+import {programa,periodoQ,validarCobertura} from './cobertura-reglas.mjs';
 import catalog from './contratacion-catalogo.json' with {type:'json'};
 export {catalog};
 export const TYPES={CONTRATO:'Contrato / sustitución',TIEMPO_EXTRA:'Tiempo extra',NIVELACION:'Nivelación',GUARDIA_FESTIVA:'Guardia festiva'};
@@ -8,6 +9,7 @@ export function dateValue(value){if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2
 const weekdays=v=>Array.isArray(v)?[...new Set(v.filter(n=>Number.isInteger(n)&&n>=0&&n<=6))].sort():[];
 export function sanitize(input={}){
  const out={};for(const key of ['tipo','motivo','titular','suplente','plaza','inicio','fin','horario_codigo','horario','unidad','servicio','jefe','jefe_dependencia','firmante_jefe','firmante_dependencia','jornada_id','metodo_jornadas','observaciones','observaciones_extra'])out[key]=String(input[key]??'').trim().slice(0,['observaciones','observaciones_extra'].includes(key)?2000:250);
+ out.excepcion=String(input.excepcion||'').trim();out.validado=input.validado===true;out.reportado=input.reportado===true;out.precedentes=String(input.precedentes||'').slice(0,5000);
  out.horas_dia=input.horas_dia===''||input.horas_dia==null?null:Number(input.horas_dia);out.descansos_titular=weekdays(input.descansos_titular);out.descansos_suplente=weekdays(input.descansos_suplente);out.descansos_confirmados=input.descansos_confirmados===true;out.infectocontagiosidad=input.infectocontagiosidad===true;out.emanaciones=input.emanaciones===true;out.dias_seleccionados=Array.isArray(input.dias_seleccionados)?[...new Set(input.dias_seleccionados.filter(v=>dateValue(v)!=null))].sort():null;return out;
 }
 export function buildPlan(input){
@@ -17,17 +19,19 @@ export function buildPlan(input){
 }
 export function check(input,context={},draft=false){
  const d=sanitize(input),errors=[],warnings=[],plaza=context.plaza;const need=(ok,msg)=>{if(!ok)errors.push(msg);};
- if(d.tipo)need(!!TYPES[d.tipo],'Tipo de cobertura inválido.');if(d.motivo)need(catalog.motivos.some(m=>m.id===d.motivo),'Motivo no reconocido.');if(d.inicio)need(dateValue(d.inicio)!=null,'Fecha inicial inválida.');if(d.fin)need(dateValue(d.fin)!=null,'Fecha final inválida.');if(d.inicio&&d.fin)need(dateValue(d.inicio)<=dateValue(d.fin),'La fecha final no puede ser anterior al inicio.');
+ if(d.tipo)need(!!TYPES[d.tipo],'Tipo de cobertura inválido.');if(d.motivo)need(d.motivo==='GUARDIA_NO_FESTIVA'||catalog.motivos.some(m=>m.id===d.motivo),'Motivo no reconocido.');if(d.inicio)need(dateValue(d.inicio)!=null,'Fecha inicial inválida.');if(d.fin)need(dateValue(d.fin)!=null,'Fecha final inválida.');if(d.inicio&&d.fin)need(dateValue(d.inicio)<=dateValue(d.fin),'La fecha final no puede ser anterior al inicio.');
  if(dateValue(d.inicio)!=null&&dateValue(d.fin)!=null)need(dateValue(d.fin)-dateValue(d.inicio)<=3660*86400000,'El periodo supera el límite de calendario de esta captura.');
  if(d.horas_dia!==null)need(Number.isFinite(d.horas_dia)&&d.horas_dia>0&&d.horas_dia<=24,'Las horas diarias deben ser mayores de cero y no superar 24.');
  if(d.titular&&d.suplente)need(d.titular!==d.suplente,'El titular y el suplente deben ser personas distintas.');
  if(plaza&&d.titular)need([plaza.ocupante_matricula,plaza.titular_matricula].includes(d.titular),'El titular seleccionado no corresponde a esta plaza en el corte.');
- if(plaza&&String(plaza.tipo_plaza_codigo)==='14')need(false,'Esta plaza es Cubre vacaciones base y el programa de origen la marca sin presupuesto para cobertura. Selecciona otra plaza.');
+ if(d.tipo==='CONTRATO'&&Number(plaza?.tipo_plaza_codigo)===17)need(false,'Esta plaza sobrante no cuenta con presupuesto de cobertura.');
+ if(d.tipo==='CONTRATO'&&Number(plaza?.tipo_plaza_codigo)===14)need(false,'La plaza Cubre Vacaciones se destina a cubrir ausencias y no admite sustitución.');
+ if(['CONTRATO','TIEMPO_EXTRA'].includes(d.tipo)&&d.inicio&&d.fin)need(periodoQ(d.inicio)===periodoQ(d.fin),'El periodo debe quedar dentro de la misma quincena. Divide la solicitud al día 15 o al cierre de mes.');
  const horario=catalog.horarios.find(h=>String(h.codigo)===d.horario_codigo);
- if(horario?.minutos&&d.horas_dia!==null&&d.horas_dia>Math.round(horario.minutos/60*100)/100+.000001)need(false,'Las horas solicitadas superan la jornada del horario seleccionado.');
+ if(!['GUARDIA_FESTIVA','TIEMPO_EXTRA'].includes(d.tipo)&&horario?.minutos&&d.horas_dia!==null&&d.horas_dia>Math.round(horario.minutos/60*100)/100+.000001)need(false,'Las horas solicitadas superan la jornada del horario seleccionado.');
  const plan=buildPlan(d);
  if(d.dias_seleccionados)need(d.dias_seleccionados.every(day=>day>=d.inicio&&day<=d.fin),'Hay jornadas seleccionadas fuera del periodo.');
- if(!draft){need(!!d.tipo,'Selecciona el tipo de contratación.');need(!!d.motivo,'Selecciona el motivo de sustitución.');need(!!d.plaza,'Selecciona la plaza que se cubrirá.');need(!!d.suplente,'Selecciona al suplente.');need(!!d.titular||d.motivo==='PLAZA_VACANTE','Selecciona al titular; sólo Plaza vacante permite dejarlo vacío.');if(!d.titular&&plaza)need(!plaza.ocupante_matricula,'La plaza tiene ocupante y requiere identificar a la persona cubierta.');need(!!d.inicio&&!!d.fin,'Captura inicio y término del periodo.');need(!!d.horario,'Captura o selecciona el horario.');need(!!d.unidad&&!!d.servicio,'Indica unidad y servicio solicitante.');need(d.horas_dia!==null,'Captura las horas por jornada.');need(plan.jornadas>0,'Selecciona al menos una jornada de cobertura.');}
+ if(!draft){errors.push(...validarCobertura(d,context,plan));need(!!d.tipo,'Selecciona el tipo de contratación.');need(!!d.motivo,'Selecciona el motivo de sustitución.');need(programa(d)||!!d.plaza,'Selecciona la plaza que se cubrirá.');need(!!d.suplente,'Selecciona al suplente.');need(programa(d)||!!d.titular||d.motivo==='PLAZA_VACANTE','Selecciona al titular; sólo Plaza vacante permite dejarlo vacío.');if(!d.titular&&plaza)need(!plaza.ocupante_matricula,'La plaza tiene ocupante y requiere identificar a la persona cubierta.');need(!!d.inicio&&!!d.fin,'Captura inicio y término del periodo.');need(!!d.horario,'Captura o selecciona el horario.');need(!!d.unidad&&!!d.servicio,'Indica unidad y servicio solicitante.');need(d.horas_dia!==null,'Captura las horas por jornada.');need(plan.jornadas>0,'Selecciona al menos una jornada de cobertura.');}
  if(horario?.ciclo_dias>1)warnings.push('Horario acumulado o nocturno: el programa original divide los días del periodo entre el ciclo del horario; revisa las jornadas resultantes.');
  if(plan.dias.some(day=>day.cubrir&&day.descanso_suplente))warnings.push('Se solicita cobertura en un descanso del suplente. Debe revisarse al autorizar.');
  if(plaza?.restriccion_origen)warnings.push('La plaza tiene una marca de restricción en el corte. Personal debe revisar su procedencia.');
