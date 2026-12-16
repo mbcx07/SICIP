@@ -32,7 +32,7 @@ export function mensajeFelicitacion({inicio,fin},avance=null){
     (subio?'Alcanzaste el nivel ':'Tu nivel actual es el ')+estado.nivel+'.')
   if(subio&&estado.titulo!==tituloAura(anterior)){
    titulo='Aura Laboral · ¡Nuevo título: '+estado.titulo+'!'
-   partes.push('¡Desbloqueaste el título «'+estado.titulo+'»!'+(estado.proximoTitulo?' Tu próximo reto es alcanzar el nivel '+estado.proximoTitulo.nivel+' y convertirte en «'+estado.proximoTitulo.nombre+'».':' Alcanzaste el rango máximo de la temporada.'))
+   partes.push('¡Obtuviste el título «'+estado.titulo+'»!'+(estado.proximoTitulo?' Tu próximo reto es alcanzar el nivel '+estado.proximoTitulo.nivel+' y obtener el título «'+estado.proximoTitulo.nombre+'».':' Alcanzaste el rango máximo de la temporada.'))
   }else partes.push('Tu título en Aura Laboral es «'+estado.titulo+'».')
  }
  partes.push('Tu constancia ayuda a tu equipo a mantener la atención a quienes nos necesitan. ¡Gracias por tu compromiso!')
