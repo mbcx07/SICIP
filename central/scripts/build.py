@@ -145,4 +145,4 @@ import hashlib,json
 files=sorted(f for f in a.out.rglob('*') if f.is_file() and f.suffix in ['.js','.mjs','.css','.html','.png','.svg','.ico','.webmanifest'])
 build_id=hashlib.sha256(b''.join(f.relative_to(a.out).as_posix().encode()+hashlib.sha256(f.read_bytes()).digest() for f in files)).hexdigest()
 p=a.out/'sicip-pwa.js';p.write_text(p.read_text().replace('__SICIP_BUILD_ID__',build_id))
-(a.out/'sicip-version.json').write_text(json.dumps({'version':'5.85.7','build':build_id}))
+(a.out/'sicip-version.json').write_text(json.dumps({'version':'5.85.8','build':build_id}))

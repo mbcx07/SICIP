@@ -1,5 +1,5 @@
 import {programa,impedimento,motivosExtra,motivoValido,periodoQ,validarCobertura} from './cobertura-reglas.mjs'
-import {catalog,buildPlan,salidaPendiente} from './contratacion-domain.mjs'
+import {catalog,buildPlan,cubreDescansos,salidaPendiente} from './contratacion-domain.mjs'
 const tipos={CONTRATO:'Solicitud de contrato',TIEMPO_EXTRA:'Solicitud de tiempo extraordinario',NIVELACION:'Solicitud de nivelación',GUARDIA_FESTIVA:'Solicitud de guardia festiva'}
 const fecha=f=>f.split('-').reverse().join('/')
 export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,clear,initial}){
@@ -174,6 +174,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    if(['CONTRATO','TIEMPO_EXTRA'].includes(d.tipo)&&periodoQ(d.inicio)!==periodoQ(d.fin))return fail('Divide la solicitud al día 15 o al cierre del mes. No puede cambiar de quincena.')
    const falta=salidaPendiente(d,ctx.plaza)
    if(falta&&d.inicio===d.fin)return fail(falta)
+   if(cubreDescansos(d)&&!buildPlan(d).jornadas)return fail('El periodo debe incluir un descanso del titular.')
    if(!ready())return fail('Verifica que esté disponible el padrón de la quincena.')
    if(d.titular&&consultas[0]!==d.titular)return fail('Espera la consulta de ausencias o reintenta.')
    if(especial()&&!d.jornada_id)return fail('Selecciona un programa autorizado.')

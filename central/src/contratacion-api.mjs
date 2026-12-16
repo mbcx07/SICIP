@@ -27,7 +27,7 @@ export async function coverageAPI(request,env,helpers){
   if(plaza&&!programa(d)){
    if(d.tipo==='CONTRATO'&&d.titular){
     const turno=await jornadaPersonal(env,run,d.titular,cut.id,d.plaza)
-    if(turno)d.descansos_suplente=d.descansos_titular=turno.payload.descansos.map(n=>(n+1)%7)
+    if(turno)d.descansos_titular=turno.payload.descansos.map(n=>(n+1)%7)
    }
    const horario=horarioPlaza(plaza)
    d.horario=horario.horario

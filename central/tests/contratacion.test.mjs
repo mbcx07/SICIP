@@ -240,3 +240,16 @@ test('papeletas de sustitución y nivelación conservan observaciones y ordenan 
   for(const texto of ['1A74-009-100','Sábado y Domingo','Plaza del titular: 101 · Nota de prueba','class="subtitulo"'])assert.equal(html.split(texto).length-1,2)
  }
 })
+
+test('6to y 7mo son jornadas del suplente aunque se envíen los mismos descansos',()=>{
+ const d={...payload(),motivo:'6TO_Y_7MO',metodo_jornadas:'EXCEL'}
+ const {data,plan}=check(d)
+ assert.deepEqual(data.descansos_titular,[0,6])
+ assert.deepEqual(data.descansos_suplente,[])
+ assert.equal(plan.jornadas,4)
+ assert.equal(plan.total_horas,32)
+ assert.ok(plan.dias.every(x=>x.cubrir===x.descanso_titular&&!x.descanso_suplente))
+ assert.ok(check({...d,fin:d.inicio}).errors.some(x=>x.includes('descanso del titular')))
+ assert.equal(buildPlan({...d,dias_seleccionados:[d.inicio]}).jornadas,0)
+ assert.deepEqual(check({...d,motivo:'VACACIONES'}).data.descansos_suplente,[0,6])
+})
