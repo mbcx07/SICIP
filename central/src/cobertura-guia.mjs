@@ -14,7 +14,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  add(form,`<style>
  [data-coverage-form] [hidden]{display:none!important}
  .cg-options{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}
- .sicip-coberturas .cg-options button{min-height:78px;text-align:left;border-radius:14px;padding:16px;color:#00543c;background:#f5faf7;border:1px solid #a9cabc;font-size:16px;white-space:normal}
+ .sicip-coberturas .cg-options button{min-height:78px;display:flex;align-items:center;justify-content:center;text-align:center;border-radius:14px;padding:16px;color:#00543c;background:#f5faf7;border:1px solid #a9cabc;font-size:16px;white-space:normal}
  .sicip-coberturas .cg-options button:is(:focus,:hover){background:#00543c;color:white}
  .cg-bar{display:grid;gap:8px;color:#00543c;margin:12px 0}.cg-bar progress{width:100%;height:8px;accent-color:#006548}
  .cg-events{list-style:none;padding:0;max-height:260px;overflow:auto}.cg-events li{padding:9px;border-bottom:1px solid #d8e6de;overflow-wrap:anywhere}

@@ -12,6 +12,15 @@ async def main():
   await page.locator('[data-sicip-jefe-servicio-root]>button').click();await page.locator('[data-coverage-new]').click();form=page.locator('[data-coverage-form]');await form.wait_for(timeout=45000)
   panel=page.locator('[data-sicip-module-panel=contratacion]')
   assert await panel.locator('[data-new]').get_attribute('aria-pressed')=='true'
+  opciones=form.locator('.cg-options button')
+  assert await opciones.count()==4
+  for width in (390,1440):
+   await page.set_viewport_size({'width':width,'height':900})
+   assert await opciones.evaluate_all('''buttons=>buttons.every(b=>{
+    const css=getComputedStyle(b)
+    return css.textAlign==='center' && css.justifyContent==='center' && css.alignItems==='center' && b.scrollWidth<=b.clientWidth
+   })''')
+  print('Cuatro solicitudes centradas en celular y escritorio.')
   await form.locator('[data-type=CONTRATO]').click()
   assert not await form.locator('[data-vacante]').count()
   vacant=next(z['plaza_id'] for z in SNAP['plazas'] if not z['ocupante_matricula'] and z['puesto'].startswith(('20','21')) and z['tipo_plaza_codigo']=='11')
