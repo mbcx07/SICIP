@@ -1,5 +1,5 @@
 import {programa,impedimento,motivosExtra,motivoValido,periodoQ,validarCobertura} from './cobertura-reglas.mjs'
-import {catalog,buildPlan} from './contratacion-domain.mjs'
+import {catalog,buildPlan,salidaPendiente} from './contratacion-domain.mjs'
 const tipos={CONTRATO:'Solicitud de contrato',TIEMPO_EXTRA:'Solicitud de tiempo extraordinario',NIVELACION:'Solicitud de nivelación',GUARDIA_FESTIVA:'Solicitud de guardia festiva'}
 const fecha=f=>f.split('-').reverse().join('/')
 export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,clear,initial}){
@@ -58,7 +58,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  const eventos=[add(base,''),add(sup,'')]
  const confirma=add(base,'<label class="cg-check"><input type="checkbox" name="validado">Valido que la información del titular, el motivo y el periodo son correctos.</label>')
  const bolsa=add(sup,'')
- const report=add(sup,'<label class="cg-check"><input type="checkbox" name="reportado">Confirmo que reporté a Bolsa de Trabajo las negativas o la falta de respuesta de las personas anteriores sin contrato.</label><input type="hidden" name="precedentes">')
+ const report=add(sup,'<label class="cg-check"><input type="checkbox" name="reportado">Confirmo que reporté a Bolsa de Trabajo las negativas o la falta de respuesta de las personas con prioridad sin contrato.</label><input type="hidden" name="precedentes">')
  const resumen=add(form,'');firmas.before(resumen);resumen.className='cg-review'
  const acciones=q('[data-send]').parentElement
  const nav=add(form,'<p role="alert" class="coverage-error" data-error></p><div class="coverage-actions"><button type="button" data-back>Anterior</button><button type="button" data-next class="primary">Siguiente</button></div>')
@@ -141,16 +141,25 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    info=r
    if(d.tipo==='TIEMPO_EXTRA')bolsa.textContent='Horas ordinarias solicitadas en SICIP esta quincena: '+r.usadas+' h. '+(d.excepcion||d.motivo==='TRASLADO'?'Excepción justificada al límite ordinario.':'Límite: '+r.limite+' h.')
    if(d.tipo!=='CONTRATO')return
-   if(!r.lista){bolsa.textContent=r.bloqueo?r.bloqueo:r.fuera?'La persona no figura en la lista de esta plaza.':'Bolsa de Trabajo pendiente de carga. El orden de prelación aún no se puede verificar.';return}
+   const referencia=r.circular?'<p><b>Categoría de la plaza '+esc(r.base)+' · Suplente '+esc(r.cat)+'</b><br>Oficio 09 E1 61 1A75/00459_GD · Anexo 1 · Política 5.2.55 del procedimiento 1A75-003-010. <a href="/api/contratacion/circular.pdf" target="_blank" rel="noopener">Ver circular (PDF)</a></p>'+([r.base,r.cat].includes('215600')?'<p>Para Químico Clínico verifica las carreras previstas en el CCT.</p>':''):''
+   bolsa.innerHTML=referencia
+   if(!r.lista){
+    add(bolsa,'<p class="coverage-alert" role="alert">'+esc(r.bloqueo||(r.fuera?'La persona no figura en la lista de esta plaza.':'Bolsa de Trabajo pendiente de carga. El orden de prelación aún no se puede verificar.'))+'</p>')
+    return
+   }
    const corte=r.fechaBolsa?' · Zona '+esc(r.zonaBolsa)+' · '+esc(fecha(r.fechaBolsa)):''
-   bolsa.innerHTML='<h3>Bolsa de Trabajo · Lugar '+r.lista.length+corte+'</h3><ol>'+r.lista.map(a=>{
-    const estado=a.tc==='02'?'Interina vigente':a.ocupado?'Plaza vigente':a.contratos||'Sin contrato en el periodo'
-    const texto=[a.nombre,a.matricula,a.tc&&'TC '+a.tc,estado].filter(Boolean).map(v=>esc(v)).join(' · ')
-    return '<li>'+(a.matricula===mat?'<strong>'+texto+'</strong>':texto)+'</li>'
-   }).join('')+'</ol>'
+   function listado(rows){
+    return '<ol>'+rows.map(a=>{
+     const estado=a.tc==='02'?'Interina vigente':a.ocupado?'Plaza vigente':a.contratos||'Sin contrato en el periodo'
+     const texto=[a.nombre,a.matricula,a.tc&&'TC '+a.tc,estado].filter(Boolean).map(v=>esc(v)).join(' · ')
+     return '<li>'+(a.matricula===mat?'<strong>'+texto+'</strong>':texto)+'</li>'
+    }).join('')+'</ol>'
+   }
+   if(r.circular)add(bolsa,'<h3>Prioridad de la categoría de la plaza</h3>'+(r.original.length?listado(r.original):'<p>Sin suplentes en el listado de esta categoría para la zona.</p>'))
+   add(bolsa,'<h3>Bolsa de Trabajo · Lugar '+r.lista.length+corte+'</h3>'+listado(r.lista))
    if(r.bloqueo)add(bolsa,'<p class="coverage-alert" role="alert">'+esc(r.bloqueo)+'</p>')
    if(r.pendientes.length){
-    add(bolsa,'<p class="coverage-alert">Hay '+r.pendientes.length+' suplente(s) anteriores sin contrato. Consulta a Personal y reporta el resultado a Bolsa de Trabajo para continuar.</p>')
+    add(bolsa,'<p class="coverage-alert">Hay '+r.pendientes.length+' suplente(s) con prioridad sin contrato. Consulta a Personal y reporta el resultado a Bolsa de Trabajo para continuar.</p>')
     report.hidden=false;f.precedentes.value=r.pendientes.join(',')
    }
   }).catch(e=>{if(token===tokens[i]){node.textContent=e.message;const b=document.createElement('button');b.type='button';b.textContent='Reintentar';b.onclick=()=>refresh(i);node.append(b)}})
@@ -163,6 +172,8 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    if(d.tipo==='CONTRATO'&&impedimento(ctx.plaza))return fail(impedimento(ctx.plaza))
    if(!d.motivo||!d.inicio||!d.fin||d.fin<d.inicio)return fail('Selecciona el motivo y un periodo válido.')
    if(['CONTRATO','TIEMPO_EXTRA'].includes(d.tipo)&&periodoQ(d.inicio)!==periodoQ(d.fin))return fail('Divide la solicitud al día 15 o al cierre del mes. No puede cambiar de quincena.')
+   const falta=salidaPendiente(d,ctx.plaza)
+   if(falta&&d.inicio===d.fin)return fail(falta)
    if(!ready())return fail('Verifica que esté disponible el padrón de la quincena.')
    if(d.titular&&consultas[0]!==d.titular)return fail('Espera la consulta de ausencias o reintenta.')
    if(especial()&&!d.jornada_id)return fail('Selecciona un programa autorizado.')
@@ -173,6 +184,8 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   }else if(step===2){
    if(!ctx.suplente||d.titular===d.suplente)return fail('Elige otra persona para la cobertura.')
    if(consultas[1]!==d.suplente)return fail('Espera la consulta de disponibilidad o reintenta.')
+   const falta=salidaPendiente(d,ctx.plaza)
+   if(falta)return fail(falta)
    const errors=validarCobertura(d,{...ctx,...info},buildPlan(d))
    if(errors.length)return fail(errors.join(' '))
    if(especial()&&q('[data-balance]').classList.contains('coverage-error'))return fail('El programa no tiene saldo suficiente.')

@@ -19,6 +19,22 @@ export function horarioPlaza(plaza){
  const horario=String(plaza?.horario||entrada?.descripcion||'').trim()
  return {horario,horario_codigo:codigo,horas_dia:entrada?.minutos?Math.round(entrada.minutos/60*100)/100:null}
 }
+export function salidaPendiente(d,z){
+ if(d.tipo!=='CONTRATO'||!d.inicio||!d.fin||d.fin<d.inicio)return ''
+ const h=horarioPlaza(z)
+ const horas=h.horario.match(/(\d{1,2})[.:](\d\d).*?(\d{1,2})[.:](\d\d)/)
+ const nocturno=horas?Number(horas[1])*60+Number(horas[2])>=Number(horas[3])*60+Number(horas[4]):
+  Number(z?.turno_codigo)===3||catalog.horarios.some(x=>x.codigo===h.horario_codigo&&x.ciclo_dias===2)
+ if(!nocturno)return ''
+ const fin=dateValue(d.fin),inicio=dateValue(d.inicio)
+ if(fin===null||inicio===null)return ''
+ const descansos=d.descansos_titular||[]
+ const entrada=descansos.length?!descansos.includes(new Date(fin).getUTCDay()):((fin-inicio)/86400000)%2===0
+ if(fin!==inicio&&!entrada)return ''
+ const salida=new Date(fin+86400000).toISOString().slice(0,10)
+ return 'Falta incluir la salida de guardia del '+salida.split('-').reverse().join('/')+'. La solicitud debe abarcar la entrada y la salida.'+
+  (periodoQ(salida)!==periodoQ(d.fin)?' La salida cruza de quincena. Consulta a Personal.':'')
+}
 export function buildPlan(input){
  const d=sanitize(input),start=dateValue(d.inicio),end=dateValue(d.fin);if(start==null||end==null||end<start||end-start>3660*86400000)return {dias:[],jornadas:0,total_horas:0};const selected=d.dias_seleccionados===null?null:new Set(d.dias_seleccionados);const dias=[];
  for(let t=start;t<=end;t+=86400000){const fecha=new Date(t).toISOString().slice(0,10),weekday=new Date(t).getUTCDay(),restTitular=d.descansos_titular.includes(weekday),restSuplente=d.descansos_suplente.includes(weekday);const cubrir=selected?selected.has(fecha):(d.motivo==='6TO_Y_7MO'?restTitular:!restSuplente);dias.push({fecha,weekday,descanso_titular:restTitular,descanso_suplente:restSuplente,cubrir,horas:cubrir&&Number.isFinite(d.horas_dia)?d.horas_dia:0});}
@@ -38,6 +54,10 @@ export function check(input,context={},draft=false){
  if(!['GUARDIA_FESTIVA','TIEMPO_EXTRA'].includes(d.tipo)&&horario?.minutos&&d.horas_dia!==null&&d.horas_dia>Math.round(horario.minutos/60*100)/100+.000001)need(false,'Las horas solicitadas superan la jornada del horario seleccionado.');
  const plan=buildPlan(d);
  if(d.dias_seleccionados)need(d.dias_seleccionados.every(day=>day>=d.inicio&&day<=d.fin),'Hay jornadas seleccionadas fuera del periodo.');
+ if(!draft&&plaza){
+  const falta=salidaPendiente(d,plaza)
+  if(falta)errors.push(falta)
+ }
  if(!draft){if(d.motivo==='PLAZA_VACANTE')need(!d.titular&&!plaza?.ocupante_matricula,'Selecciona una plaza vacante sin ocupante.');errors.push(...validarCobertura(d,context,plan));need(!!d.tipo,'Selecciona el tipo de contratación.');need(!!d.motivo,'Selecciona el motivo de sustitución.');need(programa(d)||!!d.plaza,'Selecciona la plaza que se cubrirá.');need(!!d.suplente,'Selecciona al suplente.');need(programa(d)||!!d.titular||d.motivo==='PLAZA_VACANTE','Selecciona al titular; sólo Plaza vacante permite dejarlo vacío.');if(!d.titular&&plaza)need(!plaza.ocupante_matricula,'La plaza tiene ocupante y requiere identificar a la persona cubierta.');need(!!d.inicio&&!!d.fin,'Captura inicio y término del periodo.');need(!!d.horario,'Captura o selecciona el horario.');need(!!d.unidad&&!!d.servicio,'Indica unidad y servicio solicitante.');if(d.tipo==='TIEMPO_EXTRA')need(d.horas_dia!==null,'Captura las horas por jornada.');need(plan.jornadas>0,'Selecciona al menos una jornada de cobertura.');}
  if(horario?.ciclo_dias>1)warnings.push('Horario acumulado o nocturno: el programa original divide los días del periodo entre el ciclo del horario; revisa las jornadas resultantes.');
  if(d.tipo!=='CONTRATO'&&plan.dias.some(day=>day.cubrir&&day.descanso_suplente))warnings.push('Se solicita cobertura en un descanso del suplente. Debe revisarse al autorizar.');

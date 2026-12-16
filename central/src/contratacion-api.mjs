@@ -1,5 +1,5 @@
 import {costoCobertura} from './cobertura-costos.mjs';
-import {consulta,criterios,horasSQL} from './cobertura-consulta.mjs';
+import {consulta,criterios,horasSQL,cruceSQL} from './cobertura-consulta.mjs';
 import {programa,avisoHoras} from './cobertura-reglas.mjs';
 import {unidadTrabajador,filtroUnidades,unidadExpr} from './unidades.mjs';
 import {jornadaPersonal} from './personal-jornadas.mjs';
@@ -13,6 +13,11 @@ export async function coverageAPI(request,env,helpers){
  if(method!=='GET'){const raw=await account(user.matricula);assert(raw?.activo===true,403,'Cuenta inactiva.');user=cleanUser(raw,user.matricula);assert(STAFF.has(user.rol),403,'Tu perfil no permite gestionar coberturas.');}
  const configured=await configAPI(request,env,helpers,user);if(configured)return configured;
  const db=(sql,...args)=>run(env,sql,...args)
+ if(path==='/api/contratacion/circular.pdf'&&method==='GET'){
+  const pdf=await db("SELECT value FROM settings WHERE key='circular:00459_GD'").first()
+  assert(pdf,404,'Circular no disponible.')
+  return new Response(Uint8Array.from(atob(pdf.value),c=>c.charCodeAt(0)),{headers:{'Content-Type':'application/pdf','Content-Disposition':'inline; filename="00459_GD.pdf"','Cache-Control':'private, no-store'}})
+ }
  if(path==='/api/contratacion/consulta'&&method==='GET')return json(await consulta(url,db,assert))
  const canRead=row=>DESK.has(user.rol)||row.creator===user.matricula;
  async function resolve(input,cutId,draft=true){
@@ -20,6 +25,10 @@ export async function coverageAPI(request,env,helpers){
   const [z,t,s]=await Promise.all([get('plazas','plaza',d.plaza),get('personas','matricula',d.titular),get('personas','matricula',d.suplente)]);if(d.plaza)assert(z,400,'La plaza no existe en el corte de origen.');if(d.titular)assert(t,400,'El titular no existe en el padrón del corte.');if(d.suplente)assert(s,400,'El suplente no existe en el padrón del corte.');
   const plaza=z?JSON.parse(z.json):null,titular=t?JSON.parse(t.json):null,suplente=s?JSON.parse(s.json):null;
   if(plaza&&!programa(d)){
+   if(d.tipo==='CONTRATO'&&d.titular){
+    const turno=await jornadaPersonal(env,run,d.titular,cut.id,d.plaza)
+    if(turno)d.descansos_suplente=d.descansos_titular=turno.payload.descansos.map(n=>(n+1)%7)
+   }
    const horario=horarioPlaza(plaza)
    d.horario=horario.horario
    d.horario_codigo=horario.horario_codigo
@@ -59,6 +68,10 @@ export async function coverageAPI(request,env,helpers){
    guard.push("NOT EXISTS(SELECT 1 FROM contratacion_events WHERE solicitud=? AND accion='RECIBIR') AND NOT EXISTS(SELECT 1 FROM documentos_recibidos WHERE folio=?)")
    params.push(id,'C-'+String(row.id).padStart(6,'0'))
   }
+  if(action==='ENVIAR'&&result.data.tipo==='CONTRATO'){
+   guard.push('NOT EXISTS('+cruceSQL+')')
+   params.push(result.data.suplente,result.data.fin,result.data.inicio)
+  }
   if(action==='ENVIAR'&&result.data.tipo==='TIEMPO_EXTRA'&&!result.data.excepcion&&result.data.motivo!=='TRASLADO'){
    guard.push('('+horasSQL+')+?<=?')
    params.push(result.cut.quincena,result.data.suplente,Math.round(result.plan.total_horas*100),Math.round(result.rules.limite*100))
@@ -68,11 +81,11 @@ export async function coverageAPI(request,env,helpers){
    guard.push('(SELECT COALESCE(SUM(centavos),0) FROM cobertura_reservas WHERE jornada=?)+?<=?')
    params.push(result.data.jornada_id,result.snapshot.jornada.importe_centavos,programBudget)
   }
-  const date=new Date().toISOString(),eventId=crypto.randomUUID(),statements=[run(env,'UPDATE contrataciones SET estado=?,version=version+1,updated_at=? WHERE uuid=? AND version=?'+guard.map(g=>' AND '+g).join(''),rule.to,date,id,input.version,...params),run(env,'INSERT INTO contratacion_events SELECT ?,?,?,?,?,? WHERE changes()=1',eventId,id,user.matricula,action,date,JSON.stringify({comentario:comment}))];
+  const date=new Date().toISOString(),eventId=crypto.randomUUID(),statements=[run(env,'UPDATE contrataciones SET estado=?,version=version+1,updated_at=? WHERE uuid=? AND version=?'+guard.map(g=>' AND '+g).join(''),rule.to,date,id,input.version,...params),run(env,'INSERT INTO contratacion_events SELECT ?,?,?,?,?,? WHERE changes()=1',eventId,id,user.matricula,action,date,JSON.stringify({comentario:comment,bolsa:action==='ENVIAR'&&result.rules.circular?{oficio:'00459_GD',base:result.rules.base,suplente:result.rules.cat,fecha:result.rules.fechaBolsa,reportados:result.rules.pendientes}:undefined}))];
   if(action==='ENVIAR'){const d=result.data,j=result.snapshot.jornada;if(j)statements.push(run(env,"INSERT INTO cobertura_reservas SELECT ?,?,? WHERE EXISTS(SELECT 1 FROM contratacion_events WHERE id=?)",id,j.id,j.importe_centavos,eventId));statements.push(run(env,"INSERT INTO cobertura_firmantes SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM contratacion_events WHERE id=?) ON CONFLICT(owner,trabajador) DO UPDATE SET jefe=excluded.jefe,dependencia=excluded.dependencia",user.matricula,d.suplente,d.firmante_jefe,d.firmante_dependencia,eventId));}
   if(['REABRIR','DEVOLVER','CANCELAR'].includes(action))statements.push(run(env,'DELETE FROM cobertura_reservas WHERE solicitud=? AND EXISTS(SELECT 1 FROM contratacion_events WHERE id=?)',id,eventId));
   const datos=JSON.parse(row.payload);if(action!=='REABRIR')for(const mat of new Set([datos.suplente,datos.titular].filter(Boolean)))statements.push(avisoSQL(env,{key:'COB:'+eventId+':'+mat,matricula:mat,...estadoSolicitud({folio:'C-'+String(row.id).padStart(6,'0'),tipo:'Contratación',estado:rule.to}),gate:'EXISTS(SELECT 1 FROM contratacion_events WHERE id=?)',params:[eventId]}));
-  let changed;try{changed=await env.DB.batch(statements);}catch(error){if(String(error.message).includes('Presupuesto'))assert(false,409,'Presupuesto insuficiente: otra solicitud pudo comprometer el saldo. Recarga el catálogo.');throw error;}assert(changed[0].meta.changes===1,409,action==='REABRIR'?'La solicitud ya fue recibida o cambió. Actualiza la bandeja.':Number.isSafeInteger(programBudget)?'Verifica el saldo del programa, las horas disponibles y la versión de la solicitud.':guard.length?avisoHoras:'La solicitud cambió mientras se procesaba.');
+  let changed;try{changed=await env.DB.batch(statements);}catch(error){if(String(error.message).includes('Presupuesto'))assert(false,409,'Presupuesto insuficiente: otra solicitud pudo comprometer el saldo. Recarga el catálogo.');throw error;}assert(changed[0].meta.changes===1,409,action==='REABRIR'?'La solicitud ya fue recibida o cambió. Actualiza la bandeja.':Number.isSafeInteger(programBudget)?'Verifica el saldo del programa, las horas disponibles y la versión de la solicitud.':guard.length&&result?.data?.tipo==='CONTRATO'?'El suplente ya tiene contrato en el periodo o cambió la solicitud. Actualiza la bandeja.':guard.length?avisoHoras:'La solicitud cambió mientras se procesaba.');
  }
  return json(unpack(await run(env,'SELECT * FROM contrataciones WHERE uuid=?',id).first()));
 }

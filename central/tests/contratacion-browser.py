@@ -3,7 +3,7 @@ import asyncio,json,os
 from pathlib import Path
 import fitz
 from playwright.async_api import async_playwright
-SNAP=json.loads(Path(os.environ.get('SICIP_TEST_SNAPSHOT','/workspace/sicip-env/central-snapshot-full.json')).read_text());Z=next(z for z in SNAP['plazas']if z['puesto'][:2] in ('20','21') and z['ocupante_matricula'] and z['tipo_plaza_codigo']=='11' and z['horario_codigo']=='104');P=next(p for p in SNAP['personas']if p['matricula']!=Z['ocupante_matricula'] and p['tipo_contratacion_clave']=='08');REF={'titular':Z['ocupante_matricula'],'plaza':Z['plaza_id'],'suplente':P['matricula']}
+SNAP=json.loads(Path(os.environ.get('SICIP_TEST_SNAPSHOT','/workspace/sicip-env/central-snapshot-full.json')).read_text());Z=next(z for z in SNAP['plazas']if z['puesto'][:2] in ('20','21') and z['ocupante_matricula'] and z['tipo_plaza_codigo']=='11' and z['horario_codigo']=='104');P=next(p for p in SNAP['personas']if p['matricula']!=Z['ocupante_matricula'] and p['tipo_contratacion_clave']=='08' and p['puesto_padron'][:6]==Z['puesto'][:6]);REF={'titular':Z['ocupante_matricula'],'plaza':Z['plaza_id'],'suplente':P['matricula']}
 async def login(context,user):
  page=await context.new_page();await page.goto('http://127.0.0.1:8010/');await page.locator('input[type=text]').first.fill(user);await page.locator('input[type=password]').fill('PruebaSegura123!');await page.get_by_role('button',name='Iniciar Sesión',exact=True).click();await page.locator('[data-coverage-new]').wait_for(state='attached',timeout=45000);return page
 async def main():

@@ -1,3 +1,4 @@
+import {compatibles} from './categorias-afines.mjs'
 import {consultaHistorica} from './tramites-datos.mjs'
 import {leerHistorial,clasificarHecho} from './historial-domain.mjs'
 import {dateValue} from './contratacion-domain.mjs'
@@ -20,24 +21,33 @@ function grupoPlaza(z){
  if(!zona||categoria==='203601'&&!/^2\d\d$/.test(area))return ''
  return zona+':'+categoria+(categoria==='203601'?':'+area.slice(1):'')
 }
-async function ordenBolsa(db,d,z,config){
+async function ordenBolsa(db,d,z,config,p){
  const corte=await db("SELECT value FROM settings WHERE key GLOB 'bolsa08:???????' AND key<=? ORDER BY key DESC LIMIT 1",'bolsa08:'+quincenaDe(d.inicio)).first()
+ const base=String(z.puesto).slice(0,6)
  if(!corte){
   const anterior=config.bolsa?.[z.departamento]?.[z.puesto]
+  const cat=String(p.puesto_padron||'').slice(0,6)
+  if(cat!==base)return {circular:true,cat,base,bloqueo:'Sin listado de Bolsa del periodo no se puede validar una categoría distinta.'}
   return {grupo:anterior?.map(mat=>[mat,''])}
  }
  const {grupos,fecha}=JSON.parse(corte.value)
  const clave=grupoPlaza(z)
- const grupo=grupos[clave]
- if(!grupo?.some(([mat])=>mat===d.suplente)){
-  const persona=Object.values(grupos).flat().find(([mat])=>mat===d.suplente)
-  if(persona?.[1]==='02')return {bloqueo:interina}
-  return {bloqueo:!persona?'La matrícula no figura en el listado de Bolsa de Trabajo.':!grupo?
-   'No se identificó un listado para la zona y categoría de esta plaza. Consulta a Personal.':
-   'La matrícula pertenece a otra zona, categoría o especialidad. Consulta a Bolsa de Trabajo.'}
- }
- return {grupo,fechaBolsa:fecha,zonaBolsa:clave[0]}
+ const seleccion=Object.keys(grupos).find(k=>grupos[k].some(([mat])=>mat===d.suplente))
+ if(!seleccion)return {bloqueo:'La matrícula no figura en el listado de Bolsa de Trabajo.'}
+ const [zona,cat]=seleccion.split(':')
+ const circular=cat!==base
+ const meta={circular,base,cat,fechaBolsa:fecha,zonaBolsa:zona}
+ const grupo=grupos[seleccion]
+ if(grupo.some(([mat,tc])=>mat===d.suplente&&tc==='02')&&clave!==seleccion)return {...meta,bloqueo:interina}
+ if(!clave||zona!==clave[0]||(!circular&&clave!==seleccion))
+  return {...meta,bloqueo:'Verifica la zona y la especialidad de la plaza en Bolsa de Trabajo.'}
+ if(!compatibles(base,cat))return {...meta,bloqueo:'La circular 00459_GD no permite cubrir la categoría '+base+' con la '+cat+'.'}
+ return {...meta,grupo,prioridad:circular?(grupos[clave]||[]):[]}
 }
+export const cruceSQL=`SELECT json_extract(payload,'$.inicio') inicio,json_extract(payload,'$.fin') fin
+ FROM contrataciones WHERE estado IN ('ENVIADA','AUTORIZADA','RECIBIDA','PAGADA')
+ AND json_extract(payload,'$.tipo')='CONTRATO' AND json_extract(payload,'$.suplente')=?
+ AND json_extract(payload,'$.inicio')<=? AND json_extract(payload,'$.fin')>=? LIMIT 1`
 const interina='TC 02 · Interina vigente. No se puede contratar hasta que termine la interina y Bolsa confirme la disponibilidad.'
 export async function criterios(db,d,z,p){
  const config=JSON.parse((await db("SELECT value FROM settings WHERE key='cobertura_reglas'").first())?.value||'{}')
@@ -46,13 +56,15 @@ export async function criterios(db,d,z,p){
  const limite=Number(config.estrategias?.[d.jornada_id])||19.5
  const info={directivo,limite,programa:config.programas?.[d.jornada_id],usadas,sobrantes:config.sobrantes||[],pendientes:[]}
  if(d.tipo!=='CONTRATO'||!z||!p)return info
- const {grupo,fechaBolsa,zonaBolsa,bloqueo}=await ordenBolsa(db,d,z,config)
- if(!grupo)return {...info,bloqueo}
+ const cruce=await db(cruceSQL,d.suplente,d.fin,d.inicio).first()
+ if(cruce)return {...info,bloqueo:'El suplente ya tiene contrato del '+cruce.inicio+' al '+cruce.fin+'. Selecciona fechas sin empalme.'}
+ const {grupo,prioridad=[],...meta}=await ordenBolsa(db,d,z,config,p)
+ if(!grupo)return {...info,...meta}
  const pos=grupo.findIndex(([mat])=>mat===d.suplente)
  if(pos<0)return {...info,fuera:true}
- const tramo=grupo.slice(0,pos+1)
+ const tramo=[...prioridad,...grupo.slice(0,pos+1)]
  const ids=JSON.stringify(tramo.map(([mat])=>mat))
- const vigentes=fechaBolsa?(await db(`SELECT DISTINCT ocupante FROM plazas WHERE corte=?
+ const vigentes=meta.fechaBolsa?(await db(`SELECT DISTINCT ocupante FROM plazas WHERE corte=?
  AND ocupante IN (SELECT value FROM json_each(?))
  AND coalesce(nullif(json_extract(json,'$.fecha_inicio'),''),'0000-01-01')<=?
  AND coalesce(nullif(json_extract(json,'$.fecha_termino'),''),'9999-12-31')>=?`,d.corte,ids,d.fin,d.inicio).all()).results:[]
@@ -70,7 +82,7 @@ export async function criterios(db,d,z,p){
  const impedimento=grupo[pos][1]==='02'?interina:ocupados.has(d.suplente)?
   'Esta persona ocupa una plaza vigente durante el periodo solicitado. Selecciona otro suplente.':''
  const pendientes=impedimento?[]:rows.slice(0,-1).filter(r=>!r.contratos&&!r.ocupado&&r.tc!=='02').map(r=>r.matricula)
- return {...info,lista:rows,fechaBolsa,zonaBolsa,bloqueo:impedimento,pendientes}
+ return {...info,...meta,lista:rows.slice(prioridad.length),original:rows.slice(0,prioridad.length),bloqueo:impedimento,pendientes}
 }
 export async function consulta(url,db,assert){
  const d=Object.fromEntries(url.searchParams),mat=d.matricula
