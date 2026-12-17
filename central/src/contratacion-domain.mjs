@@ -96,7 +96,7 @@ export function check(input,context={},draft=false){
  if(plaza&&d.titular)need([plaza.ocupante_matricula,plaza.titular_matricula].includes(d.titular),'El titular seleccionado no corresponde a esta plaza en el corte.');
  if(d.tipo==='CONTRATO'&&Number(plaza?.tipo_plaza_codigo)===17)need(false,'Esta plaza sobrante no cuenta con presupuesto de cobertura.');
  if(d.tipo==='CONTRATO'&&Number(plaza?.tipo_plaza_codigo)===14)need(false,'La plaza Cubre Vacaciones se destina a cubrir ausencias y no admite sustitución.');
- if(['CONTRATO','TIEMPO_EXTRA'].includes(d.tipo)&&d.inicio&&d.fin)need(periodoQ(d.inicio)===periodoQ(d.fin),'El periodo debe quedar dentro de la misma quincena. Divide la solicitud al día 15 o al cierre de mes.');
+ if(d.inicio&&d.fin)need(periodoQ(d.inicio)===periodoQ(d.fin),'El periodo debe quedar dentro de la misma quincena. Divide la solicitud al día 15 o al cierre de mes.');
  const horario=catalog.horarios.find(h=>String(h.codigo)===d.horario_codigo);
  if(!['GUARDIA_FESTIVA','TIEMPO_EXTRA'].includes(d.tipo)&&horario?.minutos&&d.horas_dia!==null&&d.horas_dia>Math.round(horario.minutos/60*100)/100+.000001)need(false,'Las horas solicitadas superan la jornada del horario seleccionado.');
  const plan=buildPlan(d);

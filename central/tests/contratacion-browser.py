@@ -98,7 +98,12 @@ async def main():
   await form.locator('select[name=plaza]').select_option(REF['plaza'])
   await form.locator('select[name=motivo]').select_option('VACACIONES')
   await form.locator('[name=inicio]').fill('2026-08-01')
+  assert await form.locator('[name=fin]').get_attribute('max')=='2026-08-15'
+  await form.locator('[name=fin]').fill('2026-08-16')
+  assert await form.locator('[data-next]').is_disabled()
+  assert await form.get_by_text('El periodo debe quedar en la misma quincena.',exact=False).is_visible()
   await form.locator('[name=fin]').fill('2026-08-03')
+  assert await form.locator('[data-next]').is_enabled()
   await form.get_by_text('Ausencias y documentos del mes').wait_for()
   await form.locator('[name=validado]').check()
   await form.locator('[data-next]').click()

@@ -83,6 +83,23 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  const saldoHoras=add(horario,'')
  saldoHoras.setAttribute('aria-live','polite')
  label('horas_dia').after(saldoHoras)
+ const avisoPeriodo=document.createElement('span')
+ avisoPeriodo.className='coverage-error'
+ avisoPeriodo.setAttribute('role','alert')
+ label('fin').append(avisoPeriodo)
+ function actualizarPeriodo(){
+  const inicio=f.inicio.value,fin=f.fin.value
+  const [anio,mes,dia]=inicio.split('-').map(Number)
+  f.fin.min=inicio
+  f.fin.max=inicio?inicio.slice(0,8)+(dia<=15?15:new Date(Date.UTC(anio,mes,0)).getUTCDate()):''
+  const error=inicio&&fin&&periodoQ(inicio)!==periodoQ(fin)
+   ?'El periodo debe quedar en la misma quincena. Captura hasta el '+fecha(f.fin.max)+' y registra otra solicitud para la siguiente quincena.'
+   :inicio&&fin&&fin<inicio?'El término no puede ser anterior al inicio.':''
+  avisoPeriodo.textContent=error
+  f.fin.setCustomValidity(error)
+  if(step===1)q('[data-next]').disabled=!!error
+ }
+ for(const fechaCampo of [f.inicio,f.fin])fechaCampo.addEventListener('input',actualizarPeriodo)
  function actualizarHoras(){
   const d=data(),campo=f.horas_dia,activo=d.tipo==='TIEMPO_EXTRA'&&step===2
   saldoHoras.hidden=!activo
@@ -91,6 +108,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   campo.removeAttribute('aria-invalid')
   const siguiente=q('[data-next]')
   siguiente.disabled=false
+  actualizarPeriodo()
   if(!activo)return
   const pendiente=d.suplente&&consultas[1]!==d.suplente
   const plan=buildPlan(d)
@@ -235,7 +253,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    if(!especial()&&(!ctx.plaza||(!d.titular&&!vacante())))return fail('Selecciona al titular y su plaza.')
    if(d.tipo==='CONTRATO'&&impedimento(ctx.plaza))return fail(impedimento(ctx.plaza))
    if(!d.motivo||!d.inicio||!d.fin||d.fin<d.inicio)return fail('Selecciona el motivo y un periodo válido.')
-   if(['CONTRATO','TIEMPO_EXTRA'].includes(d.tipo)&&periodoQ(d.inicio)!==periodoQ(d.fin))return fail('Divide la solicitud al día 15 o al cierre del mes. No puede cambiar de quincena.')
+   if(periodoQ(d.inicio)!==periodoQ(d.fin))return fail('Divide la solicitud al día 15 o al cierre del mes. No puede cambiar de quincena.')
    const falta=salidaPendiente(d,ctx.plaza)
    if(falta&&d.inicio===d.fin)return fail(falta)
    if(cubreDescansos(d)&&!buildPlan(d).jornadas)return fail('El periodo debe incluir un descanso del titular.')
@@ -287,6 +305,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   if(e.target===f.motivo&&((vacante()&&data().titular)||(!vacante()&&!data().titular&&f.plaza.value)))clear()
   if(step===1&&e.target===f.inicio&&f.fin.value&&f.fin.value<f.inicio.value)f.fin.value=''
   if(e.target===f.motivo)f.excepcion.value=''
+  if(e.target===f.inicio)actualizarPeriodo()
   if([f.motivo,f.excepcion,f.plaza,f.jornada_id,f.fin].includes(e.target)){display();refresh(0)}
   if(step===1&&e.target!==f.validado&&!e.target.matches("[data-person-search]"))f.validado.checked=false
  })

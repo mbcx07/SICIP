@@ -382,3 +382,16 @@ test('horas de la plaza y disponibles se validan desde la captura y al guardar',
  assert.equal(exceso.status,400)
  assert.match(await exceso.text(),/19.5/)
 })
+
+test('todas las solicitudes respetan los límites de la quincena incluso en borrador',()=>{
+ for(const tipo of ['CONTRATO','TIEMPO_EXTRA','NIVELACION','GUARDIA_FESTIVA']){
+  for(const draft of [true,false]){
+   const cruza=(inicio,fin)=>check({tipo,inicio,fin},{},draft).errors.some(e=>e.includes('misma quincena'))
+   assert.ok(cruza('2026-12-15','2026-12-16'))
+   assert.ok(cruza('2026-12-31','2027-01-01'))
+   assert.ok(cruza('2028-02-29','2028-03-01'))
+   assert.ok(!cruza('2026-12-01','2026-12-15'))
+   assert.ok(!cruza('2028-02-16','2028-02-29'))
+  }
+ }
+})
