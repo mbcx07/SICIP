@@ -91,3 +91,26 @@ test('segundo periodo acepta 1, 4 y 9 con primer periodo autorizado y conserva t
  }
 });
 test('antigüedad vigente usa la base activa más nueva y conserva periodos históricos',async()=>{const fresh=fixture(),active='44444444-4444-4444-8444-444444444444';fresh.quincena='2026022';fresh.antiguedad=[{matricula:'TESTUSER',concepto:'DP',anios:9,quincenas:1,dias:2,total_dias:3257}];fresh.counts.antiguedad=1;const before=DB.db.prepare('SELECT snapshot FROM vacaciones_periodos LIMIT 1').get().snapshot;await seed(DB,fresh,active,true);const context=await(await call('/api/vacaciones/trabajador?matricula=TESTUSER&corte='+cut)).json();assert.equal(context.antiguedad_vigente.anios,9);assert.equal(context.antiguedad_vigente.quincena,'2026022');const r=await call('/api/vacaciones/periodos','POST',{...basePeriod,numero:'77'});assert.equal(r.status,400);assert.match((await r.json()).error,/base \(9 años\)/);assert.equal(DB.db.prepare('SELECT snapshot FROM vacaciones_periodos LIMIT 1').get().snapshot,before);});
+
+test('roles madre se consultan con permisos, sin crear solicitudes ni duplicar días por marca 07',async()=>{
+ const {rolesMadre,agregarProgramacion}=await import('../src/roles-madre.mjs')
+ const adminCookie=await login('TESTADMIN'),propia=await login('TESTUSER')
+ DB.db.exec(`INSERT INTO settings VALUES('roles_madre_2027','demo');
+ INSERT INTO vacaciones_roles_madre VALUES('demo','TESTUSER','2027-08-16','2027-08-27','0560102','2027015',16,1),
+ ('demo','TESTUSER','2027-08-16','2027-08-16','02807','2027015',16,1),
+ ('otro','TESTUSER','2027-08-16','2027-08-27','0560102','2027015',16,1)`)
+ const url='/api/vacaciones/trabajador?matricula='
+ const before=DB.db.prepare('select count(*) n from vacaciones_registros').get().n
+ const data=await(await call(url+'TESTUSER','GET',null,adminCookie)).json()
+ assert.deepEqual(data.roles_madre.map(r=>r.ausencia),[true,false])
+ assert.equal((await call(url+'TESTADMIN','GET',null,propia)).status,403)
+ const own=await(await call('/api/vacaciones/mi-pecv','GET',null,propia)).json()
+ assert.deepEqual(own.roles_madre,data.roles_madre)
+ const rows=await rolesMadre((sql,...args)=>DB.prepare(sql).bind(...args),'TESTUSER')
+ let count=0
+ agregarProgramacion(rows,[],new Map(),()=>count++)
+ assert.equal(count,1)
+ agregarProgramacion(rows,[{tipo:'PROGRAMACION',estado:'AUTORIZADA',plan:JSON.stringify({madre:{inicio:'2027-08-16'}})}],new Map(),()=>count++)
+ assert.equal(count,1)
+ assert.equal(DB.db.prepare('select count(*) n from vacaciones_registros').get().n,before)
+})

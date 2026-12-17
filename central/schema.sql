@@ -150,3 +150,8 @@ CREATE TABLE IF NOT EXISTS herramientas_eliminados(uuid TEXT PRIMARY KEY REFEREN
 CREATE TABLE IF NOT EXISTS descansos_corte(corte TEXT NOT NULL,matricula TEXT NOT NULL,plaza TEXT NOT NULL,ciclo TEXT NOT NULL,PRIMARY KEY(corte,matricula,plaza));
 CREATE TABLE IF NOT EXISTS confianza_b(id INTEGER PRIMARY KEY AUTOINCREMENT,uuid TEXT UNIQUE NOT NULL,datos TEXT NOT NULL,version INTEGER NOT NULL,operador TEXT NOT NULL,actualizado TEXT NOT NULL,eliminado INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS confianza_eventos(id TEXT PRIMARY KEY,registro TEXT NOT NULL,version INTEGER NOT NULL,accion TEXT NOT NULL,operador TEXT NOT NULL,fecha TEXT NOT NULL,datos TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS vacaciones_roles_madre (
+ carga TEXT NOT NULL, matricula TEXT NOT NULL, inicio TEXT NOT NULL, fin TEXT NOT NULL,
+ periodo TEXT NOT NULL, pago TEXT NOT NULL, rol INTEGER NOT NULL, pagina INTEGER NOT NULL,
+ PRIMARY KEY(carga,matricula,inicio,fin), CHECK(fin>=inicio)
+);

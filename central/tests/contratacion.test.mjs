@@ -469,3 +469,19 @@ test('tiempo extra solo usa el tramo libre del turno distinto, incluso para TC 0
  assert.equal(noche.disponibilidadTurno.detalle,'Disponible de 09:00 a 16:00')
  assert.match(validarTurnos(d,mañana,[{horario:'07:00 A 15:00',descansos:[]}],false),/mismo turno/)
 })
+
+test('periodos madre del mes para titular y del intervalo exacto para quien cubre',async()=>{
+ DB.db.exec(`INSERT INTO settings VALUES('roles_madre_2027','demo');
+ INSERT INTO vacaciones_roles_madre VALUES('demo','TESTBASE','2027-08-16','2027-08-27','0560102','2027015',16,1),
+ ('demo','TESTBASE','2027-08-16','2027-08-16','02807','2027015',16,1)`)
+ const eventos=async(rol,inicio)=>{
+  const q=new URLSearchParams({rol,matricula:'TESTBASE',tipo:'NIVELACION',corte:cut,inicio,fin:inicio})
+  const r=await call('/api/contratacion/consulta?'+q)
+  assert.equal(r.status,200)
+  return (await r.json()).ausencias.filter(a=>a.tipo.includes('Rol madre'))
+ }
+ assert.equal((await eventos('titular','2027-08-01')).length,1)
+ assert.equal((await eventos('suplente','2027-08-15')).length,0)
+ assert.equal((await eventos('suplente','2027-08-27')).length,1)
+ assert.equal((await eventos('suplente','2027-08-28')).length,0)
+})

@@ -1,3 +1,4 @@
+import {rolesMadre,agregarProgramacion} from './roles-madre.mjs'
 import {bloqueoHorario} from './tiempo-extra-turnos.mjs'
 import {compatibles} from './categorias-afines.mjs'
 import {consultaHistorica} from './tramites-datos.mjs'
@@ -130,7 +131,8 @@ export async function consulta(url,db,assert,admin=false){
  for(const r of await rows("SELECT tipo,inicio,fin,estado,folio FROM recepcion_documentos WHERE matricula=? AND inicio<=? AND COALESCE(fin,inicio)>=?",hasta,desde))
   if(!/contrata|tiempo extra|nivelaci|guardia/i.test(r.tipo))add(r.tipo,r.inicio,r.fin,r.estado,r.folio)
  for(const r of await rows("SELECT tipo,fecha,estado FROM personal_incidencias WHERE matricula=? AND fecha BETWEEN ? AND ?",desde,hasta))add(r.tipo,r.fecha,r.fecha,r.estado)
- for(const r of await rows('SELECT id,tipo,estado,plan,payload FROM vacaciones_registros WHERE matricula=?')){
+ const vacaciones=await rows('SELECT id,tipo,estado,plan,payload FROM vacaciones_registros WHERE matricula=?')
+ for(const r of vacaciones){
   const plan=JSON.parse(r.plan),v=plan.real||plan
   if(r.tipo==='PECV'){for(const f of JSON.parse(r.payload).fechas||[])add('PECV',f,f,r.estado)}
   else add('VAC-06 · '+r.tipo,v.inicio,v.fin,r.estado)
@@ -148,6 +150,7 @@ export async function consulta(url,db,assert,admin=false){
   if(!folios.has(folio)&&/licencia|permiso|PCDS|incapacidad|vacaci|vac.?06|comisi|ausencia|PECV|falta|beca/i.test(tipo))
    add(tipo,r.fechaInicio||r.fechaIncidencia,r.fechaTermino||r.fechaFin,r.estatus||r.estado||'Registrada',folio)
  }
+ agregarProgramacion(await rolesMadre(db,mat),vacaciones,out,add)
  delete info.programa
  return {...info,incompleto:!!warnings.length,ausencias:[...out.values()].sort((a,b)=>a.inicio.localeCompare(b.inicio))}
 }
