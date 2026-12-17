@@ -60,15 +60,17 @@ export function maximoJornada(z){
 export function controlHoras(d,ctx,plan){
  if(d.tipo!=='TIEMPO_EXTRA')return {error:'',max:24}
  const jornada=programa(d)?null:maximoJornada(ctx.plaza)
+ const tramo=ctx.disponibilidadTurno
  const exento=d.motivo==='TRASLADO'||['ART24','ART25'].includes(d.excepcion)
  const limite=ctx.limite||19.5,usadas=ctx.usadas||0
  const disponible=Math.max(0,Math.round((limite-usadas)*100)/100)
  const total=Math.round((usadas+plan.total_horas)*100)/100
  let error=''
  if(!programa(d)&&ctx.plaza&&!jornada)error='No se pudo verificar la duración del horario de la plaza. Consulta a Personal.'
+ else if(tramo&&d.horas_dia>tramo.max)error='Solo puedes solicitar hasta '+tramo.max+' h por jornada sin empalme. '+tramo.detalle+'.'
  else if(jornada&&d.horas_dia>jornada)error='El horario de la plaza permite hasta '+jornada+' h por jornada. Reduce las horas solicitadas.'
  else if(!exento&&total>limite)error='La papeleta suma '+plan.total_horas+' h y el total quincenal sería de '+total+' h. El límite es '+limite+' h. Quedan '+disponible+' h disponibles.'
- return {error,max:jornada||24,jornada,exento,limite,disponible,usadas,total}
+ return {error,max:Math.min(jornada||24,tramo?.max??24),jornada,exento,limite,disponible,usadas,total}
 }
 export function salidaPendiente(d,z){
  if(d.tipo!=='CONTRATO'||!d.inicio||!d.fin||d.fin<d.inicio)return ''

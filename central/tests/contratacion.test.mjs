@@ -420,11 +420,11 @@ test('tiempo extra contrasta descansos reales, cruces parciales, turnos consecut
  const {validarTurnos}=await import('../src/tiempo-extra-turnos.mjs')
  const d={inicio:'2026-07-01',fin:'2026-07-01'}
  const check=(horario,descansos=[])=>validarTurnos(d,{horario:'06:00 A 14:00'},[{horario,descansos}],false)
- assert.match(check('06:00 A 14:00'),/empalma/)
- assert.match(check('13:30 A 21:30'),/empalma/)
+ assert.match(check('06:00 A 14:00'),/mismo turno/)
+ assert.equal(check('13:30 A 21:30'),'')
  assert.equal(check('14:00 A 22:00'),'')
  assert.equal(check('06:00 A 14:00',[3]),'')
- assert.match(check('21:00 A 07:00',[3]),/empalma/)
+ assert.equal(check('21:00 A 07:00',[3]),'')
 })
 test('TC 08 exige contrato vigente por día y aplica el horario y los descansos del contrato',async()=>{
  const {validarTurnos}=await import('../src/tiempo-extra-turnos.mjs')
@@ -432,11 +432,40 @@ test('TC 08 exige contrato vigente por día y aplica el horario y los descansos 
  const c={...d,contrato:true,horario:'06:00 A 14:00',descansos:[]}
  const valida=turnos=>validarTurnos(d,c,turnos,true)
  assert.match(valida([]),/TC 08/)
- assert.match(valida([c]),/empalma/)
+ assert.match(valida([c]),/mismo turno/)
  assert.equal(valida([{...c,descansos:[3,4]}]),'')
  assert.match(valida([{...c,fin:d.inicio,descansos:[3]}]),/02\/07/)
  assert.equal(valida([{...c,horario:'14:00 A 22:00'}]),'')
  const payload08={...payload(),suplente:'RESERVA',tipo:'TIEMPO_EXTRA',fin:d.inicio,horas_dia:1}
  const r=await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),payload:payload08})
  assert.equal(r.status,400);assert.match(await r.text(),/TC 08/)
+})
+
+test('tiempo extra solo usa el tramo libre del turno distinto, incluso para TC 08',async()=>{
+ const {validarTurnos}=await import('../src/tiempo-extra-turnos.mjs')
+ const {controlHoras}=await import('../src/contratacion-domain.mjs')
+ const d={tipo:'TIEMPO_EXTRA',inicio:'2026-07-01',fin:'2026-07-01'}
+ const mañana={horario:'08:00 A 16:00',turno_codigo:'01'}
+ const tarde={horario:'14.00 A 21.30',turno_codigo:'02'}
+ for(const [plaza,normal,max,texto] of [[mañana,tarde,6,'08:00 a 14:00'],[tarde,mañana,5.5,'16:00 a 21:30']]){
+  for(const contrato of [false,true]){
+   const ctx={plaza}
+   const h={...normal,...d,contrato,descansos:[]}
+   assert.equal(validarTurnos(d,plaza,[h],contrato,ctx),'')
+   assert.deepEqual(ctx.disponibilidadTurno,{max,detalle:'Disponible de '+texto})
+   const valida=horas_dia=>controlHoras({...d,horas_dia},ctx,{total_horas:horas_dia})
+   assert.equal(valida(max).error,'')
+   assert.match(valida(max+0.01).error,/sin empalme/)
+   assert.equal(valida(max).max,max)
+   ctx.usadas=15
+   assert.match(valida(max).error,/19.5/)
+  }
+ }
+ const ctx={}
+ validarTurnos({...d,fin:'2026-07-02'},mañana,[{...tarde,descansos:[3]}],false,ctx)
+ assert.equal(ctx.disponibilidadTurno.max,6)
+ const noche={}
+ validarTurnos(d,mañana,[{horario:'22:00 A 09:00',descansos:[3]}],false,noche)
+ assert.equal(noche.disponibilidadTurno.detalle,'Disponible de 09:00 a 16:00')
+ assert.match(validarTurnos(d,mañana,[{horario:'07:00 A 15:00',descansos:[]}],false),/mismo turno/)
 })

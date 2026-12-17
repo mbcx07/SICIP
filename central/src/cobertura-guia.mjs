@@ -120,7 +120,8 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   const estado=controlHoras(d,{...context(),...info},plan)
   campo.max=String(estado.max)
   const lineas=[]
-  if(estado.jornada)lineas.push('Máximo por jornada: '+estado.jornada+' h')
+  if(estado.jornada||info.disponibilidadTurno)lineas.push('Máximo por jornada: '+estado.max+' h')
+  if(info.disponibilidadTurno)lineas.push(info.disponibilidadTurno.detalle)
   lineas.push('Papeleta: '+plan.total_horas+' h')
   if(pendiente)lineas.push('Verificando acumulado quincenal…')
   else if(d.suplente&&!estado.exento)lineas.push('Registradas: '+estado.usadas+' h','Total con esta solicitud: '+estado.total+' de '+estado.limite+' h')
