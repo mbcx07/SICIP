@@ -485,6 +485,12 @@ test('periodos madre del mes para titular y del intervalo exacto para quien cubr
  assert.equal((await eventos('suplente','2027-08-27')).length,1)
  assert.equal((await eventos('suplente','2027-08-28')).length,0)
 })
+import {horasPrograma} from '../src/contratacion-domain.mjs'
+test('horas del programa manual diurno, nocturno y de catálogo',()=>{
+ for(const [horario,valor] of [['08:15 a 11:30',3.25],['22:30 a 06:00',7.5],['12:00 a 12:00',null],['23:60 a 07:00',null],['24:01 a 08:00',null],['08:00 a 08:20',0.33]])
+  assert.equal(horasPrograma({horario}),valor)
+ assert.equal(horasPrograma({horario_codigo:'104'}),8)
+})
 test('calendario especial por estrategia, reserva mensual y liberación',async()=>{
  const filas=JSON.parse(readFileSync('data/calendario-especiales-2027.json'))
  const categorias=JSON.parse(readFileSync('data/categorias-especiales-2027.json'))
@@ -502,9 +508,11 @@ test('calendario especial por estrategia, reserva mensual y liberación',async()
  const d={...payload(),inicio:'2027-01-04',fin:'2027-01-04',tipo:'TIEMPO_EXTRA',motivo:'JORNADA_AUTORIZADA',jornada_id:j.id,unidad:j.unidad,plaza:'',titular:'',suplente:'PROGRAMA'}
  const crear=async extra=>call('/api/contratacion','POST',{request_key:crypto.randomUUID(),payload:{...d,...extra}})
  assert.equal((await crear({unidad:'Otra'})).status,400)
- const r=await crear({})
+ const r=await crear({horas_dia:1,horario_codigo:'',horario:'06:30 a 14:00'})
  assert.equal(r.status,201,await r.clone().text())
  const a=await r.json()
+ assert.equal(a.payload.horas_dia,7.5)
+ assert.equal(a.snapshot.costo.cantidad,7.5)
  const accion=(accion,version)=>call('/api/contratacion/'+a.uuid+'/accion','POST',{accion,version,comentario:'Prueba'})
  const sent=await accion('ENVIAR',1)
  assert.equal(sent.status,200,await sent.clone().text())

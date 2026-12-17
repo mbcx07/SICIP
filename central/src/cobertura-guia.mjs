@@ -1,7 +1,7 @@
 import {graficaGasto} from './gasto-unidad-client.mjs'
 import {turnoNivelacion} from './cobertura-costos.mjs'
 import {programa,impedimento,motivosExtra,motivoValido,periodoQ,validarCobertura} from './cobertura-reglas.mjs'
-import {catalog,buildPlan,bloqueoInicio,controlHoras,cubreDescansos,salidaPendiente} from './contratacion-domain.mjs'
+import {catalog,buildPlan,bloqueoInicio,controlHoras,cubreDescansos,salidaPendiente,horasPrograma} from './contratacion-domain.mjs'
 const tipos={CONTRATO:'Solicitud de contrato',TIEMPO_EXTRA:'Solicitud de tiempo extraordinario',NIVELACION:'Solicitud de nivelación',GUARDIA_FESTIVA:'Solicitud de guardia festiva'}
 const fecha=f=>f.split('-').reverse().join('/')
 export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,clear,initial,corteActivo}){
@@ -41,6 +41,49 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   add(dest,'<small data-schedule="'+(i?'suplente':'titular')+'"></small>')
  }
  horario.querySelector('h2').textContent='Horario y horas de cobertura'
+ const manual=document.createElement('div')
+ manual.dataset.horarioManual=''
+ manual.style.gridColumn='1 / -1'
+ manual.innerHTML='<div style="display:flex;flex-wrap:wrap;gap:12px 24px">'+['Entrada','Salida'].map(turno=>
+  '<div role="group" aria-label="'+turno+'"><strong>'+turno+'</strong><div style="display:flex;align-items:center;gap:6px;margin-top:5px">'+
+  ['Hora','Minutos'].map((parte,i)=>`<input type="text" inputmode="numeric" autocomplete="off" maxlength="2" placeholder="${i?'MM':'HH'}" aria-label="${parte} de ${turno.toLowerCase()}" style="width:3.6rem;min-width:0;text-align:center;padding:10px 4px;font-variant-numeric:tabular-nums">`).join('<span>:</span>')+
+  '</div></div>').join('')+'</div><small role="status"></small>'
+ label('horario').after(manual)
+ const partes=[...manual.querySelectorAll('input')],aviso=manual.querySelector('small')
+ function calcularPrograma(){
+  if(f.jornada_id.value.startsWith('CAL27-'))f.horas_dia.value=horasPrograma(data())??''
+  calcular()
+  actualizarHoras()
+ }
+ function mostrarManual(){
+  manual.hidden=!especial()||!!f.horario_codigo.value
+  label('horario').hidden=!manual.hidden
+  if(manual.hidden)return
+  const m=f.horario.value.match(/^\s*(\d{1,2})[.:]([0-5]\d)\s*(?:AL?|[-–])\s*(\d{1,2})[.:]([0-5]\d)\s*$/i)
+  partes.forEach((el,i)=>{el.value=m?m[i+1].padStart(2,'0'):''})
+  aviso.textContent='Formato de 24 horas'
+ }
+ partes.forEach((el,i)=>{
+  el.oninput=()=>{
+   el.value=el.value.replace(/\D/g,'').slice(0,2)
+   const valores=partes.map(p=>p.value)
+   const error=valores.some((v,k)=>Number(v)>(k%2?59:23))
+   const listo=valores.every(v=>v.length===2)
+   const [h,m,s,t]=valores
+   const iguales=listo&&h===s&&m===t
+   aviso.textContent=error?'Usa horas de 00 a 23 y minutos de 00 a 59.':iguales?'La entrada y la salida deben ser distintas.':'Formato de 24 horas'
+   f.horario.value=listo&&!error&&!iguales?h+':'+m+' a '+s+':'+t:''
+   calcularPrograma()
+   if(f.horario.value)refresh(1)
+   if(!error&&el.value.length===2)partes[i+1]?.focus()
+  }
+ })
+ f.horario_codigo.addEventListener('change',()=>{
+  if(!especial())return
+  if(!f.horario_codigo.value)f.horario.value=''
+  mostrarManual()
+  calcularPrograma()
+ })
  firmas.querySelector('h2').textContent='Firmas'
  obs.querySelector('h2').textContent='Conceptos y observaciones'
  obs.querySelector('.coverage-note').remove()
@@ -127,7 +170,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   lineas.push('Papeleta: '+plan.total_horas+' h')
   if(pendiente)lineas.push('Verificando acumulado quincenal…')
   else if(d.suplente&&!estado.exento)lineas.push('Registradas: '+estado.usadas+' h','Total con esta solicitud: '+estado.total+' de '+estado.limite+' h')
-  const error=estado.error||(!d.horas_dia||d.horas_dia<=0?'Captura las horas por jornada.':'')
+  const error=estado.error||(!d.horas_dia||d.horas_dia<=0?especial()?'Completa el horario del programa.':'Captura las horas por jornada.':'')
   saldoHoras.innerHTML='<p class="coverage-note">'+esc(lineas.join(' · '))+'</p>'+(error?'<p class="coverage-error" role="alert">'+esc(error)+'</p>':'')
   campo.setCustomValidity(error)
   if(error)campo.setAttribute('aria-invalid','true')
@@ -158,11 +201,13 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   bar.lastChild.value=step+1
   label('horario_codigo').hidden=!pr
   f.horario_codigo.disabled=!pr
-  f.horario.readOnly=!pr
+  f.horario.readOnly=true
+  mostrarManual()
   label('horario').firstChild.textContent=pr?'Horario del programa':'Horario de la plaza'
   label('horas_dia').hidden=!te
   f.horas_dia.required=te
-  f.horas_dia.readOnly=pr&&!f.jornada_id.value.startsWith('CAL27-')
+  f.horas_dia.readOnly=pr
+  if(pr&&step===2)calcularPrograma()
   actualizarHoras()
   horario.querySelector('h2').textContent=te?'Horario y horas de cobertura':'Horario y periodo'
   const sinTitular=vacante()

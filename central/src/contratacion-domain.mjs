@@ -57,6 +57,13 @@ export function maximoJornada(z){
  }
  return null
 }
+export function horasPrograma(d){
+ if(d.horario_codigo)return horarioPlaza({horario_codigo:d.horario_codigo}).horas_dia
+ const m=d.horario?.match(/^([01]?\d|2[0-3])[.:]([0-5]\d)\s*(?:AL?|[-–])\s*([01]?\d|2[0-3])[.:]([0-5]\d)$/i)
+ if(!m)return null
+ const minutos=(60*(m[3]-m[1])+Number(m[4])-Number(m[2])+1440)%1440
+ return minutos?Math.round(minutos*100/60)/100:null
+}
 export function controlHoras(d,ctx,plan){
  if(d.tipo!=='TIEMPO_EXTRA')return {error:'',max:24}
  const jornada=programa(d)?null:maximoJornada(ctx.plaza)

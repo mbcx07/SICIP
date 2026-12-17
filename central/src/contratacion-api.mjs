@@ -9,7 +9,7 @@ import {unidadTrabajador,filtroUnidades,unidadExpr} from './unidades.mjs';
 import {jornadaPersonal} from './personal-jornadas.mjs';
 import {avisoSQL,estadoSolicitud} from './notificaciones-core.mjs';
 import {configAPI,quincenaDe} from './contratacion-config.mjs';
-import {horarioPlaza,check,sanitize,STAFF,DESK,catalog} from './contratacion-domain.mjs';
+import {horarioPlaza,horasPrograma,check,sanitize,STAFF,DESK,catalog} from './contratacion-domain.mjs';
 const unpack=row=>({...row,folio:'C-'+String(row.id).padStart(6,'0'),payload:JSON.parse(row.payload),snapshot:JSON.parse(row.snapshot),plan:JSON.parse(row.plan)});
 export async function coverageAPI(request,env,helpers){
  const {session,account,cleanUser,body,current,run,json,assert}=helpers,url=new URL(request.url),path=url.pathname,method=request.method;
@@ -37,6 +37,11 @@ export async function coverageAPI(request,env,helpers){
    d.horario=horario.horario
    d.horario_codigo=horario.horario_codigo
    if(d.tipo!=='TIEMPO_EXTRA')d.horas_dia=horario.horas_dia
+  }
+  if(programa(d)&&d.jornada_id.startsWith('CAL27-')){
+   d.horas_dia=horasPrograma(d)
+   if(d.horario_codigo)d.horario=horarioPlaza({horario_codigo:d.horario_codigo}).horario
+   assert(d.horas_dia||draft&&!d.horario,400,'Completa el horario del programa con una entrada y una salida válidas.')
   }
   const rules=draft&&d.tipo!=='TIEMPO_EXTRA'?{}:await criterios(db,{...d,corte:cut.id},plaza,suplente)
   if(draft&&rules.bloqueoHorario)assert(false,400,rules.bloqueoHorario)
