@@ -109,7 +109,7 @@ p.write_text(s)
 
 
 # Build a single Pages advanced-mode Worker; only API routes execute it.
-subprocess.run([str(ROOT/'node_modules/.bin/esbuild'),str(ROOT/'src/worker.mjs'),'--external:cloudflare:sockets','--bundle','--format=esm','--platform=browser','--target=es2022','--outfile='+str(a.out/'_worker.js')],check=True)
+subprocess.run([str(ROOT/'node_modules/.bin/esbuild'),str(ROOT/'src/worker.mjs'),'--external:cloudflare:sockets','--external:cloudflare:workers','--inject:'+str(ROOT/'src/firestore-inject.mjs'),'--bundle','--format=esm','--platform=browser','--target=es2022','--outfile='+str(a.out/'_worker.js')],check=True)
 # All paths pass through the Worker so private legacy JSONs cannot bypass it.
 (a.out/'_routes.json').write_text('{"version":1,"include":["/*"],"exclude":["/assets/*","/icons/*","/sicip-central/*"]}')
 print('Build preparado en',a.out)
@@ -145,4 +145,4 @@ import hashlib,json
 files=sorted(f for f in a.out.rglob('*') if f.is_file() and f.suffix in ['.js','.mjs','.css','.html','.png','.svg','.ico','.webmanifest'])
 build_id=hashlib.sha256(b''.join(f.relative_to(a.out).as_posix().encode()+hashlib.sha256(f.read_bytes()).digest() for f in files)).hexdigest()
 p=a.out/'sicip-pwa.js';p.write_text(p.read_text().replace('__SICIP_BUILD_ID__',build_id))
-(a.out/'sicip-version.json').write_text(json.dumps({'version':'5.86.6','build':build_id}))
+(a.out/'sicip-version.json').write_text(json.dumps({'version':'5.86.7','build':build_id}))
