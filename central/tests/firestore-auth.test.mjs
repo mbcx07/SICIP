@@ -9,6 +9,7 @@ test('OAuth solo para Firestore de SICIP, firma, caché y redirecciones',async()
  const call=authorizedFetch(()=>pem,async(url,options)=>{
   if(url==='https://oauth2.googleapis.com/token'){
    tokens++
+   assert.equal(options.redirect,'manual')
    const [a,b,s]=options.body.get('assertion').split('.')
    assert.ok(await crypto.subtle.verify('RSASSA-PKCS1-v1_5',keys.publicKey,Buffer.from(s,'base64url'),Buffer.from(a+'.'+b)))
    assert.equal(JSON.parse(Buffer.from(b,'base64url')).scope,'https://www.googleapis.com/auth/datastore')
@@ -17,7 +18,7 @@ test('OAuth solo para Firestore de SICIP, firma, caché y redirecciones',async()
   if(url===base+'/usuarios/FICTICIO'||url===base+':runQuery'){
    reads++
    assert.equal(options.headers.get('Authorization'),'Bearer test')
-   assert.equal(options.redirect,'error')
+   assert.equal(options.redirect,'manual')
   }else assert.equal(options?.headers?.get('Authorization'),undefined)
   return Response.json({})
  })
