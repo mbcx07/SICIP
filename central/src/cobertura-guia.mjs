@@ -1,7 +1,7 @@
 import {graficaGasto} from './gasto-unidad-client.mjs'
 import {turnoNivelacion} from './cobertura-costos.mjs'
 import {programa,impedimento,motivosExtra,motivoValido,periodoQ,validarCobertura} from './cobertura-reglas.mjs'
-import {catalog,buildPlan,controlHoras,cubreDescansos,salidaPendiente} from './contratacion-domain.mjs'
+import {catalog,buildPlan,bloqueoInicio,controlHoras,cubreDescansos,salidaPendiente} from './contratacion-domain.mjs'
 const tipos={CONTRATO:'Solicitud de contrato',TIEMPO_EXTRA:'Solicitud de tiempo extraordinario',NIVELACION:'Solicitud de nivelación',GUARDIA_FESTIVA:'Solicitud de guardia festiva'}
 const fecha=f=>f.split('-').reverse().join('/')
 export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,clear,initial,corteActivo}){
@@ -87,7 +87,12 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  avisoPeriodo.className='coverage-error'
  avisoPeriodo.setAttribute('role','alert')
  label('fin').append(avisoPeriodo)
+ const avisoInicio=avisoPeriodo.cloneNode(false)
+ label('inicio').append(avisoInicio)
  function actualizarPeriodo(){
+  const descanso=bloqueoInicio(data())
+  avisoInicio.textContent=descanso
+  f.inicio.setCustomValidity(descanso)
   const inicio=f.inicio.value,fin=f.fin.value
   const [anio,mes,dia]=inicio.split('-').map(Number)
   f.fin.min=inicio
@@ -97,7 +102,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    :inicio&&fin&&fin<inicio?'El término no puede ser anterior al inicio.':''
   avisoPeriodo.textContent=error
   f.fin.setCustomValidity(error)
-  if(step===1)q('[data-next]').disabled=!!error
+  if(step===1)q('[data-next]').disabled=!!(descanso||error)
  }
  for(const fechaCampo of [f.inicio,f.fin])fechaCampo.addEventListener('input',actualizarPeriodo)
  function actualizarHoras(){
@@ -254,6 +259,8 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    if(d.tipo==='CONTRATO'&&impedimento(ctx.plaza))return fail(impedimento(ctx.plaza))
    if(!d.motivo||!d.inicio||!d.fin||d.fin<d.inicio)return fail('Selecciona el motivo y un periodo válido.')
    if(periodoQ(d.inicio)!==periodoQ(d.fin))return fail('Divide la solicitud al día 15 o al cierre del mes. No puede cambiar de quincena.')
+   const descanso=bloqueoInicio(d)
+   if(descanso)return fail(descanso)
    const falta=salidaPendiente(d,ctx.plaza)
    if(falta&&d.inicio===d.fin)return fail(falta)
    if(cubreDescansos(d)&&!buildPlan(d).jornadas)return fail('El periodo debe incluir un descanso del titular.')
@@ -311,5 +318,5 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  })
  form.addEventListener('submit',e=>{if(step!==3){e.preventDefault();e.stopImmediatePropagation();avanzar()}},true)
  motivos();step=initial.tipo?1:0;display();refresh(0);report.hidden=true
- return {refresh,info:()=>info}
+ return {refresh,actualizarPeriodo,info:()=>info}
 }

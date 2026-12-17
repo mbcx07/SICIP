@@ -395,3 +395,16 @@ test('todas las solicitudes respetan los límites de la quincena incluso en borr
   }
  }
 })
+
+test('descanso inicial del titular en las cuatro solicitudes y excepción de sexto y séptimo',()=>{
+ for(const tipo of ['CONTRATO','TIEMPO_EXTRA','NIVELACION','GUARDIA_FESTIVA']){
+  const d={...payload(),tipo,inicio:'2026-08-01',fin:'2026-08-04',descansos_titular:[6,0],motivo:tipo==='GUARDIA_FESTIVA'?tipo:'VACACIONES'}
+  for(const draft of [true,false]){
+   const bloqueado=datos=>check(datos,{},draft).errors.some(e=>e.includes('es descanso del titular'))
+   assert.ok(bloqueado(d))
+   assert.ok(bloqueado({...d,inicio:'2026-08-02'}))
+   assert.ok(!bloqueado({...d,inicio:'2026-08-03'}))
+   if(tipo!=='GUARDIA_FESTIVA')assert.ok(!bloqueado({...d,motivo:'6TO_Y_7MO'}))
+  }
+ }
+})

@@ -27,7 +27,7 @@ export async function coverageAPI(request,env,helpers){
   const [z,t,s]=await Promise.all([get('plazas','plaza',d.plaza),get('personas','matricula',d.titular),get('personas','matricula',d.suplente)]);if(d.plaza)assert(z,400,'La plaza no existe en el corte de origen.');if(d.titular)assert(t,400,'El titular no existe en el padrón del corte.');if(d.suplente)assert(s,400,'El suplente no existe en el padrón del corte.');
   const plaza=z?JSON.parse(z.json):null,titular=t?JSON.parse(t.json):null,suplente=s?JSON.parse(s.json):null;
   if(plaza&&!programa(d)){
-   if(d.tipo==='CONTRATO'&&d.titular){
+   if(d.titular){
     const turno=await jornadaPersonal(env,run,d.titular,cut.id,d.plaza)
     if(turno)d.descansos_titular=turno.payload.descansos.map(n=>(n+1)%7)
    }

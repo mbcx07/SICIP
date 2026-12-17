@@ -36,6 +36,10 @@ async def main():
   await form.locator('select[name=plaza]').select_option(REF['plaza'])
   await form.locator('[name=inicio]').fill('2026-08-01');await form.locator('[name=fin]').fill('2026-08-15')
   for day in ['0','6']:await form.locator('[data-rest=titular][value="'+day+'"]').check()
+  assert await form.locator('[data-next]').is_disabled()
+  assert await form.get_by_role('alert').filter(has_text='El sábado es descanso del titular.').is_visible()
+  await form.locator('[name=inicio]').fill('2026-08-03')
+  assert await form.locator('[data-next]').is_enabled()
   await form.get_by_text('Ausencias y documentos del mes').wait_for()
   await form.locator('[name=validado]').check();await form.locator('[data-next]').click()
   await persona('suplente')
@@ -50,7 +54,7 @@ async def main():
    root=form.locator('[data-signer='+role+']');await root.locator('input').fill(mat);await root.get_by_role('option').filter(has_text=mat).click()
   assert await form.locator('[data-calendar]').count()==0
   assert 'Gasto estimado' in await form.locator('[data-cost]').text_content()
-  await form.get_by_role('button',name='Guardar borrador',exact=True).click();await page.get_by_text('Borrador C-000001 guardado.',exact=False).wait_for();await page.reload();await page.locator('[data-coverage-new]').wait_for(state='attached');await page.evaluate("window.SICIPContratacion.open(null,'list')");await page.get_by_role('button',name='Abrir',exact=True).first.click();await form.wait_for();assert await form.locator('[name=inicio]').input_value()=='2026-08-01';assert await form.locator('[data-rest=titular]:checked').count()==2
+  await form.get_by_role('button',name='Guardar borrador',exact=True).click();await page.get_by_text('Borrador C-000001 guardado.',exact=False).wait_for();await page.reload();await page.locator('[data-coverage-new]').wait_for(state='attached');await page.evaluate("window.SICIPContratacion.open(null,'list')");await page.get_by_role('button',name='Abrir',exact=True).first.click();await form.wait_for();assert await form.locator('[name=inicio]').input_value()=='2026-08-03';assert await form.locator('[data-rest=titular]:checked').count()==2
   assert await panel.locator('[data-list]').get_attribute('aria-pressed')=='true'
   await page.set_viewport_size({'width':390,'height':844});assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth+1');await page.set_viewport_size({'width':1440,'height':1000});print('Captura recuperada: titular, plaza, suplente, tipo, motivo, periodo y descansos; borrador persistente.',flush=True)
   await form.get_by_text('Ausencias y documentos del mes').wait_for()

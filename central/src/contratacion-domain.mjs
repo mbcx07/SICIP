@@ -11,6 +11,14 @@ export const STAFF=new Set([...DESK,'JEFE_SERVICIO']);
 export function dateValue(value){if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value))return null;const n=Date.parse(value+'T12:00:00Z');return Number.isFinite(n)&&new Date(n).toISOString().slice(0,10)===value?n:null;}
 const weekdays=v=>Array.isArray(v)?[...new Set(v.filter(n=>Number.isInteger(n)&&n>=0&&n<=6))].sort():[];
 export const cubreDescansos=d=>d.tipo==='CONTRATO'&&d.motivo==='6TO_Y_7MO'
+export function bloqueoInicio(d){
+ const inicio=dateValue(d.inicio)
+ if(inicio===null||programa(d)||d.motivo==='6TO_Y_7MO')return ''
+ const dia=new Date(inicio).getUTCDay()
+ return d.descansos_titular?.includes(dia)
+  ?'El '+DAYS[dia].toLowerCase()+' es descanso del titular. Elige un día laborable para iniciar. Solo el motivo de 6.º y 7.º día permite iniciar en descanso.'
+  :''
+}
 export function sanitize(input={}){
  const out={};for(const key of ['tipo','motivo','titular','suplente','plaza','inicio','fin','horario_codigo','horario','unidad','servicio','jefe','jefe_dependencia','firmante_jefe','firmante_dependencia','jornada_id','metodo_jornadas','observaciones','observaciones_extra'])out[key]=String(input[key]??'').trim().slice(0,['observaciones','observaciones_extra'].includes(key)?2000:250);
  out.excepcion=String(input.excepcion||'').trim();out.validado=input.validado===true;out.reportado=input.reportado===true;out.precedentes=String(input.precedentes||'').slice(0,5000);
@@ -96,6 +104,7 @@ export function check(input,context={},draft=false){
  if(plaza&&d.titular)need([plaza.ocupante_matricula,plaza.titular_matricula].includes(d.titular),'El titular seleccionado no corresponde a esta plaza en el corte.');
  if(d.tipo==='CONTRATO'&&Number(plaza?.tipo_plaza_codigo)===17)need(false,'Esta plaza sobrante no cuenta con presupuesto de cobertura.');
  if(d.tipo==='CONTRATO'&&Number(plaza?.tipo_plaza_codigo)===14)need(false,'La plaza Cubre Vacaciones se destina a cubrir ausencias y no admite sustitución.');
+ const bloqueo=bloqueoInicio(d);if(bloqueo)errors.push(bloqueo)
  if(d.inicio&&d.fin)need(periodoQ(d.inicio)===periodoQ(d.fin),'El periodo debe quedar dentro de la misma quincena. Divide la solicitud al día 15 o al cierre de mes.');
  const horario=catalog.horarios.find(h=>String(h.codigo)===d.horario_codigo);
  if(!['GUARDIA_FESTIVA','TIEMPO_EXTRA'].includes(d.tipo)&&horario?.minutos&&d.horas_dia!==null&&d.horas_dia>Math.round(horario.minutos/60*100)/100+.000001)need(false,'Las horas solicitadas superan la jornada del horario seleccionado.');
