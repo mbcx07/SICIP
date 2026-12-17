@@ -162,7 +162,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   label('horario').firstChild.textContent=pr?'Horario del programa':'Horario de la plaza'
   label('horas_dia').hidden=!te
   f.horas_dia.required=te
-  f.horas_dia.readOnly=pr
+  f.horas_dia.readOnly=pr&&!f.jornada_id.value.startsWith('CAL27-')
   actualizarHoras()
   horario.querySelector('h2').textContent=te?'Horario y horas de cobertura':'Horario y periodo'
   const sinTitular=vacante()
@@ -288,7 +288,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    if(errors.length)return fail(errors.join(' '))
    calcular()
    if(q('[data-cost]').dataset.error)return fail(q('[data-cost]').dataset.error)
-   if(especial()&&q('[data-balance]').classList.contains('coverage-error'))return fail('El programa no tiene saldo suficiente.')
+   if(especial()&&q('[data-balance]').classList.contains('coverage-error'))return fail('Revisa el aviso del programa sobre periodo, categoría o saldo.')
    if(especial()&&!d.jornada_id)return fail('Regresa y selecciona un programa autorizado.')
    if(!d.horario)return fail(especial()?'Indica el horario del programa.':'La plaza no tiene horario registrado. Solicita la corrección a Personal.')
    if(d.tipo==='TIEMPO_EXTRA'&&(!d.horas_dia||d.horas_dia<0||d.horas_dia>24))return fail('Revisa las horas por jornada.')

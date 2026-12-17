@@ -485,3 +485,31 @@ test('periodos madre del mes para titular y del intervalo exacto para quien cubr
  assert.equal((await eventos('suplente','2027-08-27')).length,1)
  assert.equal((await eventos('suplente','2027-08-28')).length,0)
 })
+test('calendario especial por estrategia, reserva mensual y liberación',async()=>{
+ const filas=JSON.parse(readFileSync('data/calendario-especiales-2027.json'))
+ const categorias=JSON.parse(readFileSync('data/categorias-especiales-2027.json'))
+ DB.db.prepare('INSERT INTO settings VALUES(?,?)').run('especiales:calendario:2027',JSON.stringify({filas,categorias}))
+ const lista=async()=> (await (await call('/api/contratacion/programas-especiales')).json()).asignaciones
+ const items=await lista()
+ assert.equal(new Set(items.map(x=>x.id)).size,77)
+ assert.equal(items.flatMap(x=>x.meses).reduce((a,b)=>a+b),674583300)
+ assert.equal(items.filter(x=>x.adscripcion==='03HD010000'&&x.clave==='37P').length,7)
+ const j=items.find(x=>x.id.endsWith('37PMejoradel'))
+ const copia=structuredClone(f)
+ copia.quincena='2027001'
+ copia.personas.find(x=>x.matricula==='PROGRAMA').puesto_padron='21210080'
+ await seed(DB,copia,crypto.randomUUID())
+ const d={...payload(),inicio:'2027-01-04',fin:'2027-01-04',tipo:'TIEMPO_EXTRA',motivo:'JORNADA_AUTORIZADA',jornada_id:j.id,unidad:j.unidad,plaza:'',titular:'',suplente:'PROGRAMA'}
+ const crear=async extra=>call('/api/contratacion','POST',{request_key:crypto.randomUUID(),payload:{...d,...extra}})
+ assert.equal((await crear({unidad:'Otra'})).status,400)
+ const r=await crear({})
+ assert.equal(r.status,201,await r.clone().text())
+ const a=await r.json()
+ const accion=(accion,version)=>call('/api/contratacion/'+a.uuid+'/accion','POST',{accion,version,comentario:'Prueba'})
+ const sent=await accion('ENVIAR',1)
+ assert.equal(sent.status,200,await sent.clone().text())
+ const saldo=async()=> (await lista()).find(x=>x.id===j.id).reservas[0]
+ assert.equal(await saldo(),a.snapshot.costo.importe_centavos)
+ assert.equal((await accion('CANCELAR',2)).status,200)
+ assert.equal(await saldo(),0)
+})

@@ -10,5 +10,5 @@ export async function nombresPrograma(env,run){
  FROM plazas WHERE corte=(SELECT value FROM settings WHERE key='active')
  AND (substr(departamento,7)='0000' OR departamento IN ('03DL036000','03DL031493')) GROUP BY departamento`).all()).results
  const nombres=new Map(rows.map(r=>[r.departamento,r.nombre]))
- return nombre=>nombres.get(adscripcionPrograma(nombre))||nombre
+ return nombre=>nombres.get(adscripcionPrograma(nombre)||nombre)||nombre
 }

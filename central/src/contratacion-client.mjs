@@ -1,3 +1,4 @@
+import {saldoMes} from './especiales.mjs'
 import {esAdmin} from './accesos.mjs';
 import {costoCobertura,detalleCosto,pesos} from './cobertura-costos.mjs';
 import {guia} from './cobertura-guia.mjs';
@@ -45,6 +46,7 @@ async function formView(existing=null,prefill=null){
  const form=view.querySelector('form'),fields=form.elements;window.addEventListener('beforeunload',event=>{if(form.isConnected&&dirty){event.preventDefault();event.returnValue='';}});let titular=initial.titular,suplente=initial.suplente,selection=null,selectedCut=service().current,cutReady=true,jornadas=[],cutToken=0,programasCatalogo=null;const signers={jefe:initial.firmante_jefe||'',dependencia:initial.firmante_dependencia||''};
  function mostrarProgramas(old){
   const list=form.querySelector('#programas-unidades')
+  jornadas=jornadas.map(j=>j.meses?saldoMes(j,fields.inicio.value):j)
   const opciones=jornadas.filter(j=>j.estado==='AUTORIZADA')
   const nombres=new Set([...(programasCatalogo?.unidades||[]),...opciones.map(j=>j.unidad)])
   const current=opciones.find(j=>j.id===old)?.unidad||fields.unidad.value
@@ -53,7 +55,7 @@ async function formView(existing=null,prefill=null){
   if(!programa(data()))return
   fields.unidad.value=list.value
   const eligible=opciones.filter(j=>j.unidad===list.value)
-  fields.jornada_id.replaceChildren(new Option(!list.value?'Selecciona primero la unidad':eligible.length?'Selecciona un programa':'Sin jornadas autorizadas para esta quincena',''),...eligible.map(j=>new Option([j.clave,j.nombre,pesos(j.disponible/100),j.horas+' h'].filter(Boolean).join(' · '),j.id)))
+  fields.jornada_id.replaceChildren(new Option(!list.value?'Selecciona primero la unidad':eligible.length?'Selecciona un programa':'Sin jornadas autorizadas para esta quincena',''),...eligible.map(j=>new Option([j.clave,j.nombre,pesos(j.disponible/100),j.meses?(fields.inicio.value.startsWith('2027-')?'mes':'anual 2027'):j.horas+' h'].filter(Boolean).join(' · '),j.id)))
   fields.jornada_id.value=eligible.some(j=>j.id===old)?old:''
   drawBalance()
  }
@@ -69,16 +71,30 @@ async function formView(existing=null,prefill=null){
  try{const r=await service().api('/api/personal/jornadas?'+new URLSearchParams({matricula:mat,corte:cut,plaza}));if(role==='suplente'&&fields.tipo.value==='CONTRATO'||cut!==selectedCut.id||role==='titular'&&plaza!==fields.plaza.value||(role==='titular'?titular:suplente)!==selected||!form.isConnected)return;if(!r){form.querySelector('[data-schedule='+role+']').textContent='Confirma manualmente los descansos de '+role+'.';return;}const p=r.payload;if(role==='titular'&&fields.validado)fields.validado.checked=false;form.querySelectorAll(`[data-rest="${role}"]`).forEach(x=>x.checked=(p.descansos||[]).map(n=>(n+1)%7).includes(Number(x.value)));form.querySelector('[data-schedule='+role+']').textContent='Descansos de '+role+(r.quincena?' · quincena '+r.quincena:' · jornada compartida')+'. Confirma que correspondan a esta cobertura.';drawCalendar();}catch(e){messages('No se pudo recuperar la jornada: '+e.message,true);}}
  async function loadJornadas(){
   const token=++programToken
-  const [items,cat]=await Promise.all([service().api('/api/contratacion/jornadas?quincena='+selectedCut.quincena),programasCatalogo||service().api('/api/contratacion/programas-especiales')])
+  const [items,cat]=await Promise.all([service().api('/api/contratacion/jornadas?quincena='+selectedCut.quincena),service().api('/api/contratacion/programas-especiales')])
   if(token!==programToken)return
   programasCatalogo=cat
-  jornadas=items
+  jornadas=items.concat(cat.asignaciones||[])
   mostrarProgramas(fields.jornada_id.value||(token===1?initial.jornada_id:''))
  }
- function drawBalance(){const j=jornadas.find(j=>j.id===fields.jornada_id.value),node=form.querySelector('[data-balance]');if(!j){node.textContent=fields.motivo.value==='JORNADA_AUTORIZADA'?'Elige una unidad con programa autorizado. Si no aparece, solicita la carga del programa a Personal.':'';return;}node.className='coverage-note';const d=data(),costo=costoCobertura(d,buildPlan(d),context()),amount=costo?.importe_centavos,fmt=n=>pesos(n/100);if(amount==null){node.textContent='Saldo disponible: '+fmt(j.disponible)+'. Selecciona a quien cubre y las horas para calcular el gasto.';return;}node.textContent=`Autorizado: ${fmt(j.presupuesto_centavos)} · Comprometido: ${fmt(j.reservado)} · Disponible: ${fmt(j.disponible)} · Esta captura: ${fmt(amount)} · Saldo estimado: ${fmt(j.disponible-amount)}. Se reserva al enviar.`;node.className='coverage-alert'+(amount>j.disponible?' coverage-error':'');}
- fields.jornada_id.onchange=()=>{const j=jornadas.find(j=>j.id===fields.jornada_id.value);if(j){fields.horas_dia.value=j.horas;fields.motivo.value='JORNADA_AUTORIZADA';}drawCalendar();};fields.unidad.addEventListener('change',()=>loadJornadas().catch(e=>messages(e.message,true)));
+ function drawBalance(){const j=jornadas.find(j=>j.id===fields.jornada_id.value),node=form.querySelector('[data-balance]');if(!j){node.textContent=fields.motivo.value==='JORNADA_AUTORIZADA'?'Elige una unidad con programa autorizado. Si no aparece, solicita la carga del programa a Personal.':'';return;}node.className='coverage-note'
+ if(j.meses){
+  const d=data(),c=costoCobertura(d,buildPlan(d),context()),importe=c?.importe_centavos||0
+  const annual=saldoMes(j,''),monthly=d.inicio.startsWith('2027-')
+  const fmt=n=>pesos(n/100)
+  const warn=!monthly?'Selecciona una fecha de 2027 para ejercer el recurso.':!j.categorias.length?'Categorías pendientes de confirmar con Personal.':j.disponible<=0||importe>j.disponible?'Saldo insuficiente en el mes.':d.suplente&&!j.categorias.includes('*')&&!j.categorias.includes(String(context().suplente?.puesto_padron).trim())?'Categoría no autorizada para esta estrategia.':''
+  node.classList.toggle('coverage-error',!!warn)
+  node.textContent=j.clave+' · '+j.nombre+' · Autorizado anual '+fmt(annual.presupuesto_centavos)+' · Saldo anual '+fmt(annual.disponible)+(monthly?' · '+d.inicio.slice(0,7)+' · Autorizado '+fmt(j.presupuesto_centavos)+' · Comprometido '+fmt(j.reservado)+' · Disponible '+fmt(j.disponible)+' · Esta solicitud '+fmt(importe)+' · Saldo estimado '+fmt(j.disponible-importe):'')+' '+warn
+  const detalle=document.createElement('details')
+  detalle.innerHTML='<summary>Ver saldos mensuales de 2027</summary>'+j.meses.map((n,i)=>'<div>'+['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'][i]+' · '+fmt(n-j.reservas[i])+'</div>').join('')
+  node.append(detalle)
+  return
+ }
+ const d=data(),costo=costoCobertura(d,buildPlan(d),context()),amount=costo?.importe_centavos,fmt=n=>pesos(n/100);if(amount==null){node.textContent='Saldo disponible: '+fmt(j.disponible)+'. Selecciona a quien cubre y las horas para calcular el gasto.';return;}node.textContent=`Autorizado: ${fmt(j.presupuesto_centavos)} · Comprometido: ${fmt(j.reservado)} · Disponible: ${fmt(j.disponible)} · Esta captura: ${fmt(amount)} · Saldo estimado: ${fmt(j.disponible-amount)}. Se reserva al enviar.`;node.className='coverage-alert'+(amount>j.disponible?' coverage-error':'');}
+ fields.jornada_id.onchange=()=>{const j=jornadas.find(j=>j.id===fields.jornada_id.value);if(j){fields.horas_dia.value=j.horas||'';fields.horas_dia.readOnly=!j.meses;fields.validado.checked=false;fields.motivo.value='JORNADA_AUTORIZADA';}drawCalendar();};fields.unidad.addEventListener('change',()=>loadJornadas().catch(e=>messages(e.message,true)));
  async function detectCut(){const token=++cutToken,day=fields.inicio.value;if(!day){cutReady=!record;return;}cutReady=false;const q=quincenaDe(day);try{const cuts=await service().api('/api/contratacion/cortes');if(token!==cutToken)return;const match=cuts.find(c=>c.quincena===q&&(record?.corte?c.id===record.corte:true))||cuts.find(c=>c.quincena===q);if(!match)throw Error('No está cargada la base de la quincena '+q+'. Cárgala en Administración para continuar.');if(selectedCut.id!==match.id){const tables=await Promise.all(['personas','plazas'].map(async table=>{const parts=[];for(let page=0;page<Math.ceil(match.counts[table]/1000);page++)parts.push(await service().api('/api/base/datasets/'+table+'?version='+match.id+'&page='+page));return parts.flat();}));if(token!==cutToken)return;const [personas,plazas]=tables;s={personas,plazas,byMat:new Map(personas.map(p=>[p.matricula,p])),byPlaza:new Map(plazas.map(z=>[z.plaza_id,z])),people:personas.map(p=>({...p,key:normal(p.nombre+' '+displayName(p.nombre)+' '+p.matricula+' '+p.categoria_padron)}))};if(!s.byMat.has(titular))titular='';if(!s.byMat.has(suplente))suplente='';picked('titular',titular);picked('suplente',suplente);plazaOptions(fields.plaza.value);for(const role of ['jefe','dependencia']){if(!s.byMat.has(signers[role]))signers[role]='';signerDraw(role);}}const cambioCorte=selectedCut.id!==match.id;selectedCut=match;cutReady=true;
  if(cambioCorte&&!record){if(titular)loadWorkerSchedule('titular',titular);if(suplente)loadWorkerSchedule('suplente',suplente);}form.querySelector('[data-record]').textContent=(record?.folio||'Nueva solicitud')+' · Base detectada '+q+' · '+match.source_name;messages('');await loadJornadas();wizard?.refresh(0);}catch(e){if(token!==cutToken)return;messages(e.message,true);form.querySelector('[data-record]').textContent='Base requerida: '+q+' · No disponible';}}
+ fields.inicio.addEventListener('change',()=>{if(programa(data()))mostrarProgramas(fields.jornada_id.value)})
  fields.inicio.addEventListener('change',detectCut);
  function context(){return {plaza:s.byPlaza.get(fields.plaza.value),titular:s.byMat.get(titular),suplente:s.byMat.get(suplente)};}
  function drawCalendar(){wizard?.actualizarPeriodo();const d=data(),result=check(d,{...context(),...wizard?.info()},true),p=result.plan;
