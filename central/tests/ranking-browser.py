@@ -22,6 +22,25 @@ async def main():
     assert await p.locator('#'+prefix+'-mat').input_value()=='TESTADMIN'
     await p.locator('#'+prefix+'-search').fill('')
     assert await p.locator('#'+prefix+'-mat').input_value()==''
+   assert await form.locator('[name=ambito]').input_value()=='ANIO'
+   await form.locator('[name=desde]').fill('2026-11-17')
+   await form.locator('[name=hasta]').fill('2026-12-17')
+   assert await form.locator('[name=ambito]').input_value()=='RANGO'
+   await form.locator('[type=submit]').click()
+   await box.locator('[data-ranking-status]').filter(has_text='17/11/2026 al 17/12/2026 · Mostrando 1 de 1').wait_for(timeout=5000)
+   assert await box.locator('[data-ranking-worker]').count()==1
+   await box.locator('[data-ranking-worker]').click()
+   assert '19/11/2026' in await p.locator('#sf-result').inner_text()
+   await form.locator('[name=hasta]').fill('2026-11-16')
+   await box.get_by_text('Indica ambas fechas.',exact=False).wait_for(timeout=4000)
+   assert await box.locator('[data-ranking-worker]').count()==0
+   assert await box.locator('[data-ranking-print]').is_disabled()
+   await form.locator('[name=hasta]').fill('2026-11-19')
+   await form.locator('[name=desde]').fill('2026-11-19')
+   await box.locator('[data-ranking-worker]').wait_for(timeout=4000)
+   await form.locator('[type=reset]').click()
+   await p.wait_for_function("document.querySelectorAll('[data-ranking-worker]').length===10")
+   assert await form.locator('[name=desde]').input_value()==''
    await form.locator('[name=mes]').select_option('11')
    await p.wait_for_function("document.querySelectorAll('[data-ranking-worker]').length===1 && document.querySelector('[data-ranking-results]').textContent.includes('2026-11-19')")
    await box.locator('[data-ranking-worker]').click()
