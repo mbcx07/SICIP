@@ -24,6 +24,7 @@ export function impedimento(z,sobrantes=[]){
 }
 export function validarCobertura(d,ctx,plan){
  const errors=[],te=d.tipo==='TIEMPO_EXTRA'
+ if(te&&ctx.bloqueoHorario)errors.push(ctx.bloqueoHorario)
  if(te&&ctx.bloqueoNivel)errors.push(ctx.bloqueoNivel)
  if(!motivoValido(d.tipo,d.motivo))errors.push('El motivo no corresponde a la solicitud.')
  if(d.tipo==='CONTRATO'&&ctx.plaza){

@@ -113,6 +113,11 @@ async def main():
   await form.locator('[data-next]').click()
   await persona('suplente')
   await form.get_by_text('Ausencias del periodo').wait_for()
+  await form.get_by_text('no tiene contrato autorizado vigente',exact=False).first.wait_for(timeout=5000)
+  assert await form.locator('[data-next]').is_disabled()
+  REF['suplente']=next(z['ocupante_matricula'] for z in SNAP['plazas'] if z.get('ocupante_matricula') and z.get('tipo_contratacion_codigo')=='2' and z.get('horario','').startswith('14.00 A 21.30') and sum(t.get('ocupante_matricula')==z['ocupante_matricula'] for t in SNAP['plazas'])==1)
+  await persona('suplente')
+  await form.get_by_text('Ausencias del periodo').wait_for()
   campo=form.locator('[name=horas_dia]')
   assert await campo.get_attribute('max')=='8'
   for val,blocked in [('8.01',True),('6.51',True),('6.5',False)]:

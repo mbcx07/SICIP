@@ -1,3 +1,4 @@
+import {bloqueoHorario} from './tiempo-extra-turnos.mjs'
 import {compatibles} from './categorias-afines.mjs'
 import {consultaHistorica} from './tramites-datos.mjs'
 import {leerHistorial,clasificarHecho} from './historial-domain.mjs'
@@ -70,6 +71,7 @@ export async function criterios(db,d,z,p){
  const limite=d.motivo==='JORNADA_AUTORIZADA'&&d.jornada_id?Number(config.estrategias?.[d.jornada_id])||19.5:19.5
  const info={directivo,limite,programa:config.programas?.[d.jornada_id],usadas,sobrantes:config.sobrantes||[],pendientes:[]}
  if(d.tipo==='TIEMPO_EXTRA'&&p)info.bloqueoNivel=await restriccionTiempoExtra(db,d,p)
+ if(d.tipo==='TIEMPO_EXTRA'&&p&&!info.bloqueoNivel)info.bloqueoHorario=await bloqueoHorario(db,d,z,p)
  if(d.tipo!=='CONTRATO'||!z||!p)return info
  const cruce=await db(cruceSQL,d.suplente,d.fin,d.inicio).first()
  if(cruce)return {...info,bloqueo:'El suplente ya tiene contrato en el periodo solicitado. Selecciona fechas sin empalme.'}

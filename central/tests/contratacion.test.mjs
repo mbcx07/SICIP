@@ -7,6 +7,11 @@ for(const matricula of ['PRIMERO','VACANTE','RESERVA','SEGUNDA','ORDEN']){
  f.counts.personas++
 }
 f.personas.push({matricula:'TESTBASE',nombre:'Base de prueba',puesto_padron:'20530080',tipo_contratacion_codigo:'2'});f.counts.personas++;
+for(const [i,matricula] of ['TESTBASE','TURNO','PROGRAMA'].entries()){
+ if(i){f.personas.push({...f.personas[1],matricula,tipo_contratacion_codigo:'2',tipo_contratacion_clave:'02'});f.counts.personas++}
+ f.plazas.push({plaza_id:'90'+i,ocupante_matricula:matricula,horario:'14:00 A 22:00',puesto:'21210080',tipo_contratacion_codigo:'2'})
+ f.counts.plazas++;f.counts.ocupadas++
+}
 f.plazas.push({plaza_id:'103',ocupante_matricula:'TESTADMIN',titular_matricula:'TESTADMIN',tipo_plaza_codigo:'14'});f.counts.plazas++;await seed(DB,f,cut,true);const env={DB,ASSETS:{fetch:()=>new Response('asset')}};let admin,jefe,trabajador,record;
 async function call(path,method='GET',data,cookie=admin){return worker.fetch(new Request('https://sicip.test'+path,{method,headers:{Origin:'https://sicip.test',...(cookie?{Cookie:cookie}:{}),'Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})}),env,{});}
 const payload=()=>({validado:true,tipo:'CONTRATO',motivo:'VACACIONES',titular:'TESTADMIN',suplente:'TESTUSER',plaza:'101',inicio:'2026-07-01',fin:'2026-07-15',unidad:'Unidad de prueba',servicio:'Servicio de prueba',jefe:'Jefe de prueba',firmante_jefe:'TESTADMIN',firmante_dependencia:'TESTUSER',horario_codigo:'104',horario:'06:00 a 14:00',horas_dia:8,descansos_titular:[0,6],descansos_suplente:[0,6],descansos_confirmados:true});
@@ -19,7 +24,7 @@ test('plaza sin presupuesto, identidad falsa, ocupante incorrecto y concurrencia
 test('envío y revisión: jefe no se autoautoriza; versión y autorización se auditan',async()=>{let r=await call('/api/contratacion/'+record.uuid+'/accion','POST',{version:record.version,accion:'ENVIAR'},jefe);assert.equal(r.status,200);record=await r.json();assert.equal(record.estado,'ENVIADA');assert.equal((await call('/api/contratacion/'+record.uuid,'PUT',{version:record.version,payload:payload()},jefe)).status,409);assert.equal((await call('/api/contratacion/'+record.uuid+'/accion','POST',{version:record.version,accion:'AUTORIZAR'},jefe)).status,403);r=await call('/api/contratacion/'+record.uuid+'/accion','POST',{version:record.version,accion:'AUTORIZAR'});assert.equal(r.status,200);record=await r.json();assert.equal(record.estado,'AUTORIZADA');assert.equal((await call('/api/contratacion/'+record.uuid+'/accion','POST',{version:record.version,accion:'CANCELAR',comentario:'Prueba'},jefe)).status,403);const events=await(await call('/api/contratacion/'+record.uuid+'/eventos')).json();assert.deepEqual(events.map(e=>e.accion),['CREAR','GUARDAR','ENVIAR','AUTORIZAR']);});
 test('bandeja y exportación fuente: jefe sólo ve sus solicitudes, y la vuelta no elimina historial',async()=>{const r=await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),corte:cut,payload:payload()});assert.equal(r.status,201);const own=(await(await call('/api/contratacion','GET',null,jefe)).json()).solicitudes;assert.equal(own.length,1);const all=(await(await call('/api/contratacion')).json()).solicitudes;assert.equal(all.length,2);const adminRecord=all.find(r=>r.creator==='TESTADMIN');assert.equal((await call('/api/contratacion/'+adminRecord.uuid,'GET',null,jefe)).status,404);assert.equal(DB.db.prepare('SELECT COUNT(*) n FROM contratacion_events').get().n,5);});
 
-test('cuatro tipos comparten calendario y plaza vacante conserva la falta de ocupante',async()=>{for(const tipo of ['TIEMPO_EXTRA','NIVELACION','GUARDIA_FESTIVA']){let r=await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),corte:cut,payload:{...payload(),tipo,...(tipo==='TIEMPO_EXTRA'?{horas_dia:1}:tipo==='NIVELACION'?{suplente:'TESTBASE',nivelacion:{dias:8,antiguedad:8,crm:'NO',titular_61:'NO',suplente_61:'NO',turno:'MV'}}:{motivo:'GUARDIA_FESTIVA'})}});assert.equal(r.status,201);let record=await r.json();r=await call('/api/contratacion/'+record.uuid+'/accion','POST',{version:record.version,accion:'ENVIAR'});assert.equal(r.status,200,await r.clone().text());record=await r.json();assert.equal(record.payload.tipo,tipo);assert.equal(record.plan.total_horas,tipo==='TIEMPO_EXTRA'?11:tipo==='NIVELACION'?64:88);}
+test('cuatro tipos comparten calendario y plaza vacante conserva la falta de ocupante',async()=>{for(const tipo of ['TIEMPO_EXTRA','NIVELACION','GUARDIA_FESTIVA']){let r=await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),corte:cut,payload:{...payload(),tipo,...(tipo==='TIEMPO_EXTRA'?{horas_dia:1,suplente:'TURNO'}:tipo==='NIVELACION'?{suplente:'TESTBASE',nivelacion:{dias:8,antiguedad:8,crm:'NO',titular_61:'NO',suplente_61:'NO',turno:'MV'}}:{motivo:'GUARDIA_FESTIVA'})}});assert.equal(r.status,201);let record=await r.json();r=await call('/api/contratacion/'+record.uuid+'/accion','POST',{version:record.version,accion:'ENVIAR'});assert.equal(r.status,200,await r.clone().text());record=await r.json();assert.equal(record.payload.tipo,tipo);assert.equal(record.plan.total_horas,tipo==='TIEMPO_EXTRA'?11:tipo==='NIVELACION'?64:88);}
  const r=await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),corte:cut,payload:{...payload(),suplente:'VACANTE',plaza:'102',titular:'',motivo:'PLAZA_VACANTE'}});assert.equal(r.status,201);const record=await r.json();assert.equal(record.snapshot.titular,null);assert.equal((await call('/api/contratacion/'+record.uuid+'/accion','POST',{version:record.version,accion:'ENVIAR'})).status,200);
  assert.equal((await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),corte:cut,payload:{...payload(),descansos_suplente:[7]}})).status,400);
  const h=catalog.horarios.find(h=>h.minutos%60===40);assert.ok(h);assert.ok(!check({...payload(),horario_codigo:h.codigo,horas_dia:Math.round(h.minutos/60*100)/100}).errors.some(e=>e.includes('superan')));
@@ -104,7 +109,7 @@ test('guardia no festiva exige TC 1 y clasificación Otros Médicos en plaza ocu
  const params=new URLSearchParams({rol:'suplente',matricula:'TESTBASE',tipo:'GUARDIA_FESTIVA',motivo:'GUARDIA_NO_FESTIVA',corte:cut,inicio:'2026-07-01',fin:'2026-07-01'})
  const info=async()=> (await call('/api/contratacion/consulta?'+params)).json()
  assert.equal((await info()).directivo,false)
- DB.db.prepare('INSERT INTO plazas VALUES(?,?,?,?,?,?,?)').run(cut,'789','TESTBASE',null,'12345678','DEP',JSON.stringify({tipo_contratacion_codigo:'1',clasificacion:'OTROS MÉDICOS'}))
+ DB.db.prepare('INSERT INTO plazas VALUES(?,?,?,?,?,?,?)').run(cut,'789','TESTBASE',null,'12345678','DEP',JSON.stringify({horario:'14:00 A 22:00',tipo_contratacion_codigo:'1',clasificacion:'OTROS MÉDICOS'}))
  assert.equal((await info()).directivo,true)
 })
 test('prelación de Bolsa se valida en servidor incluso al modificar la confirmación',async()=>{
@@ -122,7 +127,7 @@ test('programa especial sin titular, límite autorizado de 40 h y saldo propio p
  const j=await(await call('/api/contratacion/jornadas','POST',config)).json()
  DB.db.prepare("UPDATE settings SET value=? WHERE key='cobertura_reglas'").run(JSON.stringify({estrategias:{[j.id]:40},programas:{[j.id]:{clave:'P1',centavos:356854}}}))
  async function send(fin){
-  const r=await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),payload:{...payload(),tipo:'TIEMPO_EXTRA',motivo:'JORNADA_AUTORIZADA',plaza:'',titular:'',unidad:config.unidad,jornada_id:j.id,fin}})
+  const r=await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),payload:{...payload(),tipo:'TIEMPO_EXTRA',suplente:'PROGRAMA',motivo:'JORNADA_AUTORIZADA',plaza:'',titular:'',unidad:config.unidad,jornada_id:j.id,fin}})
   assert.equal(r.status,201)
   const a=await r.json()
   return call('/api/contratacion/'+a.uuid+'/accion','POST',{version:a.version,accion:'ENVIAR'})
@@ -336,11 +341,13 @@ test('tiempo extra de confianza permite N41 y bloquea desde N42 incluso al envia
  const setNivel=n=>DB.db.prepare("UPDATE personas SET json=json_set(json,'$.tipo_contratacion_codigo','01','$.categoria_padron',?) WHERE corte=? AND matricula=?").run('N'+n+' ANALISTA 80',cut,suplente)
  const crear=datos=>call('/api/contratacion','POST',{request_key:crypto.randomUUID(),corte:cut,payload:datos},jefe)
  const buscar=async rol=>(await call('/api/contratacion/consulta?'+new URLSearchParams({tipo:d.tipo,matricula:suplente,rol,corte:cut,inicio:d.inicio,fin:d.fin}), 'GET',null,jefe)).json()
+ DB.db.prepare('INSERT INTO plazas VALUES(?,?,?,?,?,?,?)').run(cut,'899',suplente,null,'21210080','DEP',JSON.stringify({horario:'14:00 A 22:00'}))
  setNivel(41)
  assert.equal((await buscar('suplente')).bloqueoNivel,'')
  const borrador=await crear(d)
  assert.equal(borrador.status,201)
  const r=await borrador.json()
+ DB.db.prepare("DELETE FROM plazas WHERE plaza='899'").run()
  setNivel(42)
  assert.match((await buscar('suplente')).bloqueoNivel,/N42/)
  assert.ok(!(await buscar('titular')).bloqueoNivel)
@@ -375,7 +382,7 @@ test('horas de la plaza y disponibles se validan desde la captura y al guardar',
  assert.equal(maximoJornada({horario_codigo:'0173'}),7.5)
  assert.equal(maximoJornada({horario:'20:00 A 06:00'}),10)
  const guardar=extra=>call('/api/contratacion','POST',{request_key:crypto.randomUUID(),payload:{...d,...extra}})
- const jornada=await guardar({horas_dia:9,horario_codigo:'D731',fin:d.inicio})
+ const jornada=await guardar({suplente:'TURNO',horas_dia:9,horario_codigo:'D731',fin:d.inicio})
  assert.equal(jornada.status,400)
  assert.match(await jornada.text(),/8 h por jornada/)
  const exceso=await guardar({suplente:'TESTBASE',horas_dia:0.01})
@@ -407,4 +414,29 @@ test('descanso inicial del titular en las cuatro solicitudes y excepción de sex
    if(tipo!=='GUARDIA_FESTIVA')assert.ok(!bloqueado({...d,motivo:'6TO_Y_7MO'}))
   }
  }
+})
+
+test('tiempo extra contrasta descansos reales, cruces parciales, turnos consecutivos y salida nocturna',async()=>{
+ const {validarTurnos}=await import('../src/tiempo-extra-turnos.mjs')
+ const d={inicio:'2026-07-01',fin:'2026-07-01'}
+ const check=(horario,descansos=[])=>validarTurnos(d,{horario:'06:00 A 14:00'},[{horario,descansos}],false)
+ assert.match(check('06:00 A 14:00'),/empalma/)
+ assert.match(check('13:30 A 21:30'),/empalma/)
+ assert.equal(check('14:00 A 22:00'),'')
+ assert.equal(check('06:00 A 14:00',[3]),'')
+ assert.match(check('21:00 A 07:00',[3]),/empalma/)
+})
+test('TC 08 exige contrato vigente por día y aplica el horario y los descansos del contrato',async()=>{
+ const {validarTurnos}=await import('../src/tiempo-extra-turnos.mjs')
+ const d={inicio:'2026-07-01',fin:'2026-07-02'}
+ const c={...d,contrato:true,horario:'06:00 A 14:00',descansos:[]}
+ const valida=turnos=>validarTurnos(d,c,turnos,true)
+ assert.match(valida([]),/TC 08/)
+ assert.match(valida([c]),/empalma/)
+ assert.equal(valida([{...c,descansos:[3,4]}]),'')
+ assert.match(valida([{...c,fin:d.inicio,descansos:[3]}]),/02\/07/)
+ assert.equal(valida([{...c,horario:'14:00 A 22:00'}]),'')
+ const payload08={...payload(),suplente:'RESERVA',tipo:'TIEMPO_EXTRA',fin:d.inicio,horas_dia:1}
+ const r=await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),payload:payload08})
+ assert.equal(r.status,400);assert.match(await r.text(),/TC 08/)
 })

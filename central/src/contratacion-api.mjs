@@ -37,6 +37,7 @@ export async function coverageAPI(request,env,helpers){
    if(d.tipo!=='TIEMPO_EXTRA')d.horas_dia=horario.horas_dia
   }
   const rules=draft&&d.tipo!=='TIEMPO_EXTRA'?{}:await criterios(db,{...d,corte:cut.id},plaza,suplente)
+  if(draft&&rules.bloqueoHorario)assert(false,400,rules.bloqueoHorario)
   if(draft&&rules.bloqueoNivel)assert(false,400,rules.bloqueoNivel)
   const result=check(d,{plaza,titular,suplente,...rules},draft);assert(!result.errors.length,400,result.errors.join(' '));
   const person=p=>p?{matricula:p.matricula,nombre:p.nombre,categoria:p.categoria_padron,puesto:p.puesto_padron,tipo_contratacion:p.tipo_contratacion_codigo}:null;

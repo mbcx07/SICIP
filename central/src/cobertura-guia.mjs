@@ -128,7 +128,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   saldoHoras.innerHTML='<p class="coverage-note">'+esc(lineas.join(' · '))+'</p>'+(error?'<p class="coverage-error" role="alert">'+esc(error)+'</p>':'')
   campo.setCustomValidity(error)
   if(error)campo.setAttribute('aria-invalid','true')
-  siguiente.disabled=!!(error||pendiente||info.bloqueoNivel)
+  siguiente.disabled=!!(error||pendiente||info.bloqueoNivel||info.bloqueoHorario)
  }
  f.horas_dia.addEventListener('input',actualizarHoras)
  const fail=msg=>{q('[data-error]').textContent=msg;return false}
@@ -206,7 +206,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   if(!mat||!d.inicio||!ready()||!i&&especial())return
   const fin=d.fin>=d.inicio?d.fin:d.inicio
   node.textContent='Consultando ausencias…'
-  api('/api/contratacion/consulta?'+new URLSearchParams({matricula:mat,rol:i?'suplente':'titular',corte:cut(),inicio:d.inicio,fin,plaza:d.plaza,tipo:d.tipo,motivo:d.motivo,jornada_id:d.jornada_id})).then(r=>{
+  api('/api/contratacion/consulta?'+new URLSearchParams({matricula:mat,rol:i?'suplente':'titular',corte:cut(),inicio:d.inicio,fin,plaza:d.plaza,tipo:d.tipo,motivo:d.motivo,jornada_id:d.jornada_id,horario:d.horario,horario_codigo:d.horario_codigo})).then(r=>{
    if(token!==tokens[i]||!form.isConnected)return
    consultas[i]=mat
    node.innerHTML=`<h3>${i?'Ausencias del periodo':'Ausencias y documentos del mes'}</h3>`+(r.ausencias.length?`<ul class="cg-events">${r.ausencias.map(a=>`<li><b>${esc(a.tipo)}</b> · ${esc(a.estado)} <small>${esc(fecha(a.inicio))} al ${esc(fecha(a.fin))} · ${esc(a.folio)}</small></li>`).join('')}</ul>${i?'<p class="coverage-alert">Hay registros en el periodo. Verifica la disponibilidad antes de continuar.</p>':''}`:'<p>Sin registros en las fuentes consultadas.</p>')
@@ -222,6 +222,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
     if(!campo('antiguedad').value&&r.anios!=null)campo('antiguedad').value=r.anios
     calcular()
    }
+   if(r.bloqueoHorario){add(node,'<p role="alert" class="coverage-error">'+esc(r.bloqueoHorario)+'</p>');return}
    if(d.tipo==='TIEMPO_EXTRA'&&r.bloqueoNivel){
     add(bolsa,'<p role="alert" class="coverage-error">'+esc(r.bloqueoNivel)+'</p><p class="coverage-note">Procedimiento 1A74-003-031 · apartado 5.2.13 · página 11. Para niveles superiores, el procedimiento contempla el pago con tope salarial.</p>')
     return
@@ -273,6 +274,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    refresh(1);go(2)
   }else if(step===2){
    if(!ctx.suplente||d.titular===d.suplente)return fail('Elige otra persona para la cobertura.')
+   if(info.bloqueoHorario)return fail(info.bloqueoHorario)
    if(d.tipo==='TIEMPO_EXTRA'&&info.bloqueoNivel)return fail(info.bloqueoNivel)
    if(consultas[1]!==d.suplente)return fail('Espera la consulta de disponibilidad o reintenta.')
    const falta=salidaPendiente(d,ctx.plaza)
@@ -313,6 +315,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   if(step===1&&e.target===f.inicio&&f.fin.value&&f.fin.value<f.inicio.value)f.fin.value=''
   if(e.target===f.motivo)f.excepcion.value=''
   if(e.target===f.inicio)actualizarPeriodo()
+  if(step===2&&especial()&&[f.horario,f.horario_codigo].includes(e.target))refresh(1)
   if([f.motivo,f.excepcion,f.plaza,f.jornada_id,f.fin].includes(e.target)){display();refresh(0)}
   if(step===1&&e.target!==f.validado&&!e.target.matches("[data-person-search]"))f.validado.checked=false
  })
