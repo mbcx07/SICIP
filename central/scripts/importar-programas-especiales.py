@@ -7,6 +7,7 @@ def main():
     p=argparse.ArgumentParser();p.add_argument('catalogo',type=Path);p.add_argument('--database',required=True);a=p.parse_args()
     raw=a.catalogo.read_text(encoding='utf-8'); data=json.loads(raw)
     assert data.get('anio')==2027 and data.get('programas'), 'Catálogo vacío'
+    assert data.get('asignaciones'), 'Faltan asignaciones por unidad'
     for x in data['programas']:
         assert x.get('clave') and isinstance(x.get('categorias_autorizadas'),list)
         assert len(x['mensual_centavos'])==12 and sum(x['mensual_centavos'])==x['presupuesto_centavos']

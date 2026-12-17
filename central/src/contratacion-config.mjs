@@ -19,6 +19,9 @@ export async function configAPI(request,env,h,user){
  }))
 
  }
+ if(path==='/api/contratacion/programas-especiales'&&method==='GET'){
+  const row=await run(env,"SELECT value FROM settings WHERE key='programas_especiales_2027'").first();assert(row,404,'Catálogo de programas especiales no disponible.');const c=JSON.parse(row.value);return json({anio:c.anio,unidades:[...new Set((c.asignaciones||[]).map(x=>x.unidad))].sort(),asignaciones:c.asignaciones||[],programas:c.programas||[]});
+ }
  if(path==='/api/contratacion/jornadas'&&method==='POST'){
  const a=await admin(),d=await body(request,20000),id=d.id||crypto.randomUUID();assert(validQ(d.quincena)&&d.unidad?.trim()&&d.nombre?.trim(),400,'Indica quincena, unidad y nombre.');assert(Array.isArray(d.categorias)&&d.categorias.length&&d.categorias.every(c=>typeof c==='string'&&c.trim()&&c.length<=80),400,'Selecciona los códigos de categoría permitidos.');const catConfig=JSON.parse((await run(env,"SELECT value FROM settings WHERE key='programas_especiales_2027'").first())?.value||'{"programas":[]}');const normal=s=>String(s).normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();const doc=catConfig.programas?.find(x=>normal(x.nombre)===normal(d.nombre));if(doc?.categorias_autorizadas?.length)assert(d.categorias.every(c=>doc.categorias_autorizadas.includes(c.trim())),`La categoría seleccionada no está autorizada para ${doc.clave} según su lineamiento.`);if(d.categorias.every(k=>tarifaHora(k.trim())))d.tarifa_centavos=Math.round(tarifaHora(d.categorias[0].trim())*100);
  assert(Number.isFinite(d.horas)&&d.horas>0&&d.horas<=24&&Number.isSafeInteger(d.tarifa_centavos)&&d.tarifa_centavos>0&&Number.isSafeInteger(d.presupuesto_centavos)&&d.presupuesto_centavos>=0,400,'Horas, tarifa y presupuesto inválidos.');assert(['BORRADOR','AUTORIZADA','SUSPENDIDA'].includes(d.estado),400,'Estado inválido.');
