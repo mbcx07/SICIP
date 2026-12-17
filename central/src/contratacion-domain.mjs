@@ -14,6 +14,12 @@ export const cubreDescansos=d=>d.tipo==='CONTRATO'&&d.motivo==='6TO_Y_7MO'
 export function sanitize(input={}){
  const out={};for(const key of ['tipo','motivo','titular','suplente','plaza','inicio','fin','horario_codigo','horario','unidad','servicio','jefe','jefe_dependencia','firmante_jefe','firmante_dependencia','jornada_id','metodo_jornadas','observaciones','observaciones_extra'])out[key]=String(input[key]??'').trim().slice(0,['observaciones','observaciones_extra'].includes(key)?2000:250);
  out.excepcion=String(input.excepcion||'').trim();out.validado=input.validado===true;out.reportado=input.reportado===true;out.precedentes=String(input.precedentes||'').slice(0,5000);
+ if(out.tipo==='NIVELACION'){
+  out.nivelacion={}
+  for(const k of ['antiguedad','turno','dias','titular_61','suplente_61','crm','titular_50','titular_20','suplente_50','suplente_20']){
+   if(input.nivelacion?.[k]!=null)out.nivelacion[k]=String(input.nivelacion[k]).trim().slice(0,20)
+  }
+ }
  out.horas_dia=input.horas_dia===''||input.horas_dia==null?null:Number(input.horas_dia);out.descansos_titular=weekdays(input.descansos_titular);out.descansos_suplente=cubreDescansos(out)?[]:out.tipo==='CONTRATO'?[...out.descansos_titular]:weekdays(input.descansos_suplente);out.descansos_confirmados=input.descansos_confirmados===true;out.infectocontagiosidad=input.infectocontagiosidad===true;out.emanaciones=input.emanaciones===true;out.dias_seleccionados=Array.isArray(input.dias_seleccionados)?[...new Set(input.dias_seleccionados.filter(v=>dateValue(v)!=null))].sort():null;return out;
 }
 export function horarioPlaza(plaza){
@@ -42,6 +48,10 @@ export function salidaPendiente(d,z){
 export function buildPlan(input){
  const d=sanitize(input),start=dateValue(d.inicio),end=dateValue(d.fin);if(start==null||end==null||end<start||end-start>3660*86400000)return {dias:[],jornadas:0,total_horas:0};const selected=d.dias_seleccionados===null?null:new Set(d.dias_seleccionados);const dias=[];
  for(let t=start;t<=end;t+=86400000){const fecha=new Date(t).toISOString().slice(0,10),weekday=new Date(t).getUTCDay(),restTitular=d.descansos_titular.includes(weekday),restSuplente=d.descansos_suplente.includes(weekday);const cubrir=cubreDescansos(d)?restTitular&&(!selected||selected.has(fecha)):selected?selected.has(fecha):(d.motivo==='6TO_Y_7MO'?restTitular:!restSuplente);dias.push({fecha,weekday,descanso_titular:restTitular,descanso_suplente:restSuplente,cubrir,horas:cubrir&&Number.isFinite(d.horas_dia)?d.horas_dia:0});}
+ if(d.tipo==='NIVELACION'){
+  const jornadas=Number(d.nivelacion.dias||dias.filter(x=>!x.descanso_titular).length)
+  return {dias,jornadas:Number.isFinite(jornadas)?jornadas:0,total_horas:Number.isFinite(jornadas)?Math.round(jornadas*(d.horas_dia||0)*100)/100:0}
+ }
  const excel=d.metodo_jornadas==='EXCEL'&&!cubreDescansos(d);const jornadas=excel?dias.length/(catalog.horarios.find(h=>h.codigo===d.horario_codigo)?.ciclo_dias||1):dias.filter(x=>x.cubrir).length;return {dias,jornadas,total_horas:Math.round((excel?jornadas*(d.horas_dia||0):dias.reduce((n,r)=>n+r.horas,0))*100)/100};
 }
 export function check(input,context={},draft=false){
@@ -63,7 +73,7 @@ export function check(input,context={},draft=false){
   if(falta)errors.push(falta)
  }
  if(!draft){if(d.motivo==='PLAZA_VACANTE')need(!d.titular&&!plaza?.ocupante_matricula,'Selecciona una plaza vacante sin ocupante.');errors.push(...validarCobertura(d,context,plan));need(!!d.tipo,'Selecciona el tipo de contratación.');need(!!d.motivo,'Selecciona el motivo de sustitución.');need(programa(d)||!!d.plaza,'Selecciona la plaza que se cubrirá.');need(!!d.suplente,'Selecciona al suplente.');need(programa(d)||!!d.titular||d.motivo==='PLAZA_VACANTE','Selecciona al titular; sólo Plaza vacante permite dejarlo vacío.');if(!d.titular&&plaza)need(!plaza.ocupante_matricula,'La plaza tiene ocupante y requiere identificar a la persona cubierta.');need(!!d.inicio&&!!d.fin,'Captura inicio y término del periodo.');need(!!d.horario,'Captura o selecciona el horario.');need(!!d.unidad&&!!d.servicio,'Indica unidad y servicio solicitante.');if(d.tipo==='TIEMPO_EXTRA')need(d.horas_dia!==null,'Captura las horas por jornada.');need(plan.jornadas>0,cubreDescansos(d)?'El periodo debe incluir un descanso del titular.':'Selecciona al menos una jornada de cobertura.');}
- if(horario?.ciclo_dias>1&&!cubreDescansos(d))warnings.push('Horario acumulado o nocturno: el programa original divide los días del periodo entre el ciclo del horario; revisa las jornadas resultantes.');
+ if(d.tipo!=='NIVELACION'&&horario?.ciclo_dias>1&&!cubreDescansos(d))warnings.push('Horario acumulado o nocturno: el programa original divide los días del periodo entre el ciclo del horario; revisa las jornadas resultantes.');
  if(d.tipo!=='CONTRATO'&&plan.dias.some(day=>day.cubrir&&day.descanso_suplente))warnings.push('Se solicita cobertura en un descanso del suplente. Debe revisarse al autorizar.');
  if(plaza?.restriccion_origen)warnings.push('La plaza tiene una marca de restricción en el corte. Personal debe revisar su procedencia.');
  if(d.tipo==='NIVELACION'&&plaza&&context.suplente?.puesto_padron===plaza.puesto)warnings.push('El puesto del suplente coincide con el de la plaza a cubrir; revisa la procedencia de la nivelación.');

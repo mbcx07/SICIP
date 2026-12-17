@@ -1,14 +1,17 @@
+import {graficaGasto} from './gasto-unidad-client.mjs'
+import {turnoNivelacion} from './cobertura-costos.mjs'
 import {programa,impedimento,motivosExtra,motivoValido,periodoQ,validarCobertura} from './cobertura-reglas.mjs'
 import {catalog,buildPlan,cubreDescansos,salidaPendiente} from './contratacion-domain.mjs'
 const tipos={CONTRATO:'Solicitud de contrato',TIEMPO_EXTRA:'Solicitud de tiempo extraordinario',NIVELACION:'Solicitud de nivelación',GUARDIA_FESTIVA:'Solicitud de guardia festiva'}
 const fecha=f=>f.split('-').reverse().join('/')
-export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,clear,initial}){
+export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,clear,initial,corteActivo}){
  const q=s=>form.querySelector(s),f=form.elements
  const [base,tit,sup,horario,firmas,obs]=form.querySelectorAll('section.coverage-card')
  const label=k=>f[k].closest('label'),rest=horario.querySelectorAll('.coverage-rest')
  const add=(parent,html)=>{const el=document.createElement('div');el.innerHTML=html;parent.append(el);return el}
  const pick=add(form,`<section class="coverage-card"><h2>¿Qué solicitud necesitas?</h2><div class="cg-options">${Object.entries(tipos).map(([k,t])=>`<button type="button" data-type="${k}">${t}</button>`).join('')}</div></section>`)
  form.prepend(pick)
+ graficaGasto(pick,api,esc,corteActivo)
  const bar=add(form,'<strong></strong><progress max="4"></progress>')
  form.prepend(bar);bar.className='cg-bar'
  add(form,`<style>
@@ -41,6 +44,18 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  firmas.querySelector('h2').textContent='Firmas'
  obs.querySelector('h2').textContent='Conceptos y observaciones'
  obs.querySelector('.coverage-note').remove()
+ const nivel=add(horario,`<h3>Pago de nivelación · Concepto 010</h3>
+ <div class="coverage-grid"><label>Antigüedad de quien cubre (años completos)<input data-niv="antiguedad" type="number" min="0" max="40" step="1"></label>
+ <label>Días laborados (ajustables)<input data-niv="dias" type="number" min="0.01" step="0.01"></label>
+ <label>Turno de la plaza<select data-niv="turno"><option value="">Selecciona…</option><option value="MV">Matutino / Vespertino</option><option value="NO">Nocturno</option><option value="JA">Jornada acumulada</option></select></label>
+ ${[['crm','Cumple requisito R51 / CRM'],['titular_61','Titular · Concepto 61'],['suplente_61','Suplente · Concepto 61']].map(([k,t])=>`<label>${t}<select data-niv="${k}"><option value="">Selecciona…</option><option value="SI">Sí</option><option value="NO">No</option></select></label>`).join('')}
+ </div><details><summary>Revisar conceptos 50 y 20</summary><div class="coverage-grid">
+ ${['titular','suplente'].flatMap(r=>[50,20].map(c=>`<label>${r==='titular'?'Titular':'Suplente'} · Concepto ${c}<input type="number" min="0" step="0.01" data-niv="${r}_${c}" value="${c===50?200:250}"></label>`)).join('')}
+ </div></details>`)
+ q('[data-summary]').before(nivel)
+ const campo=k=>nivel.querySelector('[data-niv="'+k+'"]')
+ for(const [k,v] of Object.entries(initial.nivelacion||{}))if(campo(k))campo(k).value=v
+ let personaNivel=initial.suplente
  const route=add(form,'<label>Origen de la cobertura<select data-route><option value="ausencia">Ausencia de titular</option><option value="programa">Programa especial</option></select></label>')
  tit.before(route)
  const vacante=()=>f.motivo.value==='PLAZA_VACANTE'
@@ -76,6 +91,13 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  function display(){
   const te=f.tipo.value==='TIEMPO_EXTRA',pr=especial(),guard=f.tipo.value==='GUARDIA_FESTIVA'
   pick.hidden=step!==0;route.hidden=step!==1||!te;tit.hidden=step!==1||pr;base.hidden=step!==1
+  nivel.hidden=f.tipo.value!=='NIVELACION'
+  for(const el of nivel.querySelectorAll('[data-niv]'))el.disabled=nivel.hidden
+  if(!nivel.hidden){
+   const turno=turnoNivelacion(context().plaza)
+   campo('turno').disabled=!!turno
+   if(turno)campo('turno').value=turno
+  }
   sup.hidden=step!==2;horario.hidden=step!==2;firmas.hidden=obs.hidden=resumen.hidden=step!==3
   nav.hidden=acciones.hidden=!step;q('[data-next]').hidden=step===3;q('[data-send]').hidden=step!==3
   bar.firstChild.textContent='Paso '+(step+1)+' de 4 · '+(step?tipos[f.tipo.value]:'Tipo de solicitud')
@@ -139,6 +161,14 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    if(r.incompleto)add(node,'<p class="coverage-alert">Consulta parcial. Verifica con Personal los trámites del sistema anterior.</p>')
    if(!i)return
    info=r
+   if(d.tipo==='NIVELACION'){
+    if(personaNivel!==mat){
+     for(const k of ['crm','suplente_61','antiguedad'])campo(k).value=''
+     personaNivel=mat
+    }
+    if(!campo('antiguedad').value&&r.anios!=null)campo('antiguedad').value=r.anios
+    calcular()
+   }
    if(d.tipo==='TIEMPO_EXTRA')bolsa.textContent='Horas ordinarias solicitadas en SICIP esta quincena: '+r.usadas+' h. '+(d.excepcion||d.motivo==='TRASLADO'?'Excepción justificada al límite ordinario.':'Límite: '+r.limite+' h.')
    if(d.tipo!=='CONTRATO')return
    const referencia=r.circular?'<p><b>Categoría de la plaza '+esc(r.base)+' · Suplente '+esc(r.cat)+'</b><br>Oficio 09 E1 61 1A75/00459_GD · Anexo 1 · Política 5.2.55 del procedimiento 1A75-003-010. <a href="/api/contratacion/circular.pdf" target="_blank" rel="noopener">Ver circular (PDF)</a></p>'+([r.base,r.cat].includes('215600')?'<p>Para Químico Clínico verifica las carreras previstas en el CCT.</p>':''):''
@@ -189,6 +219,8 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    if(falta)return fail(falta)
    const errors=validarCobertura(d,{...ctx,...info},buildPlan(d))
    if(errors.length)return fail(errors.join(' '))
+   calcular()
+   if(q('[data-cost]').dataset.error)return fail(q('[data-cost]').dataset.error)
    if(especial()&&q('[data-balance]').classList.contains('coverage-error'))return fail('El programa no tiene saldo suficiente.')
    if(especial()&&!d.jornada_id)return fail('Regresa y selecciona un programa autorizado.')
    if(!d.horario)return fail(especial()?'Indica el horario del programa.':'La plaza no tiene horario registrado. Solicita la corrección a Personal.')
@@ -206,11 +238,15 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   motivos();display();refresh(0);calcular()
  }
  q('[data-route]').onchange=cambiar
- pick.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+ pick.querySelectorAll('button[data-type]').forEach(b=>b.onclick=()=>{
   if(f.tipo.value!==b.dataset.type){f.tipo.value=b.dataset.type;q('[data-route]').value='ausencia';f.motivo.value='';cambiar()}
   go(1)
  })
  form.addEventListener('change',e=>{
+  if([f.inicio,f.fin,f.plaza].includes(e.target)||e.target.matches('[data-rest="titular"]')){
+   campo('dias').value=''
+   if(e.target===f.plaza)campo('titular_61').value=''
+  }
   if(e.target===f.motivo&&((vacante()&&data().titular)||(!vacante()&&!data().titular&&f.plaza.value)))clear()
   if(step===1&&e.target===f.inicio&&f.fin.value&&f.fin.value<f.inicio.value)f.fin.value=''
   if(e.target===f.motivo)f.excepcion.value=''

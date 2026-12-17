@@ -1,3 +1,4 @@
+import {gastosUnidad} from './cobertura-gastos.mjs'
 import {tarifaHora} from './cobertura-costos.mjs';
 export function quincenaDe(fecha){if(!/^\d{4}-\d{2}-\d{2}$/.test(fecha||''))return '';const t=new Date(fecha+'T12:00:00Z');if(!Number.isFinite(+t)||t.toISOString().slice(0,10)!==fecha)return '';return fecha.slice(0,4)+String(t.getUTCMonth()*2+(t.getUTCDate()<=15?1:2)).padStart(3,'0');}
 export async function configAPI(request,env,h,user){
@@ -24,15 +25,10 @@ export async function configAPI(request,env,h,user){
  const pool=await run(env,'SELECT centavos FROM cobertura_presupuestos WHERE quincena=? AND unidad=?',d.quincena,d.unidad.trim()).first();assert(!pool||pool.centavos===d.presupuesto_centavos,409,'La unidad ya tiene presupuesto. Usa el mismo importe o ajústalo en Presupuesto por unidad.');
  const saved=await env.DB.batch([run(env,'INSERT INTO cobertura_presupuestos VALUES(?,?,?,1,?,?) ON CONFLICT(quincena,unidad) DO NOTHING',d.quincena,d.unidad.trim(),d.presupuesto_centavos,a.matricula,date),previous?run(env,'UPDATE cobertura_jornadas SET quincena=?,unidad=?,nombre=?,categorias=?,horas=?,tarifa_centavos=?,presupuesto_centavos=?,estado=?,version=version+1,actualizado_por=?,actualizado_en=? WHERE id=? AND version=?',d.quincena,d.unidad.trim(),d.nombre.trim(),JSON.stringify([...new Set(d.categorias)]),d.horas,d.tarifa_centavos,d.presupuesto_centavos,d.estado,a.matricula,date,id,d.version):run(env,'INSERT INTO cobertura_jornadas VALUES(?,?,?,?,?,?,?,?,?,1,?,?)',id,d.quincena,d.unidad.trim(),d.nombre.trim(),JSON.stringify([...new Set(d.categorias)]),d.horas,d.tarifa_centavos,d.presupuesto_centavos,d.estado,a.matricula,date),run(env,'INSERT INTO cobertura_config_audit SELECT ?,?,?,?,?,? WHERE changes()=1',crypto.randomUUID(),'JORNADA',id,a.matricula,date,JSON.stringify(d))]);assert(saved[1].meta.changes===1,409,'El catálogo cambió.');return json({id});
  }
+ if(path==='/api/contratacion/gastos-unidad'&&method==='GET')return json(await gastosUnidad(env,run,user,assert))
  if(path==='/api/contratacion/gastos'&&method==='GET'){
-  await admin()
-  const rows=await run(env,`SELECT quincena,json_extract(payload,'$.unidad') unidad,json_extract(payload,'$.tipo') tipo,
-   COUNT(*) solicitudes,COUNT(json_extract(snapshot,'$.costo.importe_centavos')) calculadas,
-   SUM(json_extract(snapshot,'$.costo.importe_centavos')) centavos
-   FROM contrataciones WHERE estado IN ('ENVIADA','AUTORIZADA','RECIBIDA','PAGADA')
-   AND json_extract(payload,'$.tipo') IN ('TIEMPO_EXTRA','CONTRATO')
-   GROUP BY quincena,unidad,tipo ORDER BY quincena DESC,unidad,tipo`).all()
-  return json(rows.results)
+  const administrador=await admin()
+  return json((await gastosUnidad(env,run,administrador,assert)).filas)
  }
  if(path==='/api/contratacion/presupuestos'&&method==='GET'){return json((await run(env,'SELECT p.*,COALESCE((SELECT SUM(r.centavos) FROM cobertura_reservas r JOIN cobertura_jornadas j ON j.id=r.jornada WHERE j.quincena=p.quincena AND j.unidad=p.unidad),0) comprometido FROM cobertura_presupuestos p ORDER BY p.quincena DESC,p.unidad').all()).results);}
  if(path==='/api/contratacion/presupuestos'&&method==='POST'){

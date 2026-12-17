@@ -97,6 +97,9 @@ export async function consulta(url,db,assert,admin=false){
    if(r.contratos)r.contratos='Con contrato en el periodo'
   }
  }
+ if(suplente&&d.tipo==='NIVELACION'){
+  info.anios=(await db("SELECT json_extract(json,'$.anios') anios FROM antiguedad WHERE corte=? AND matricula=?",d.corte,mat).first())?.anios
+ }
  const {warnings,fetchOwn}=consultaHistorica({matricula:mat},(url,args)=>fetch(url,{...args,signal:AbortSignal.timeout(3500)}))
  const legacy=Promise.all([fetchOwn('tramites','trabajadorMatricula'),fetchOwn('recepcionesDocumentos','trabajadorMatricula')])
  const out=new Map()

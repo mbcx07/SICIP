@@ -69,5 +69,27 @@ async def main():
   html=await admin.evaluate("async()=>{const r=await fetch('/api/contratacion').then(r=>r.json());return window.SICIPContratacion.printHTML(r.solicitudes[0]);}");preview=await desk.new_page();await preview.set_content(html);await preview.locator('.qr img').first.evaluate('(img)=>img.decode()');await preview.add_script_tag(path='/workspace/SICIP/central/public/vendor/jsQR.js');decoded=await preview.locator('.qr img').first.evaluate('''img=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);const pixels=ctx.getImageData(0,0,c.width,c.height);return window.jsQR(pixels.data,c.width,c.height)?.data;}''');assert decoded=='C-000001',decoded;assert await preview.locator('.qr').first.evaluate('''el=>{const box=el.getBoundingClientRect(),cell=el.closest('td.title').getBoundingClientRect(),img=el.querySelector('img').getBoundingClientRect();return box.top>cell.top+2&&box.bottom<cell.bottom-2&&box.right<cell.right-2&&Math.abs(img.width-10*96/25.4)<1;}''');assert await preview.locator('table').first.evaluate('(h)=>h.scrollWidth<=h.clientWidth+1');await preview.pdf(path='/workspace/sicip-env/cobertura-prueba.pdf',format='Letter',print_background=True,prefer_css_page_size=True);pdf=fitz.open('/workspace/sicip-env/cobertura-prueba.pdf');assert len(pdf)==1,len(pdf);text=''.join(p.get_text()for p in pdf);assert text.count('C-000001')>=2 and 'AUTORIZADA'in text and 'EJEMPLAR DEL TRABAJADOR'in text and 'EJEMPLAR DE PERSONAL'in text;await preview.close();print('Personal: revisión, autorización, auditoría y PDF con corte y calendario de origen.',flush=True)
   await admin.get_by_role('button',name='Bandeja de coberturas',exact=True).first.click()
   async with admin.expect_download() as d:await admin.get_by_role('button',name='Exportar registros mostrados',exact=True).click()
-  assert (await d.value).suggested_filename.endswith('.csv');assert not errors,errors;print('Exportación y cero errores JavaScript no controlados.',flush=True);await browser.close()
+  assert (await d.value).suggested_filename.endswith('.csv');assert not errors,errors;print('Exportación y cero errores JavaScript no controlados.',flush=True)
+  async def presupuesto_simulado(route):
+   response=await route.fetch()
+   data=await response.json()
+   data['presupuesto']={'unidades':[{'clave':'03AA01','nombre':'Unidad de prueba','datos':{'2027':{'NIVELACION':[125000]*12}}}],'gasto':[{'quincena':'2027001','tipo':'NIVELACION','clave':'03AA01','centavos':15000}],'sinClave':0}
+   await route.fulfill(response=response,json=data)
+  await admin.route('**/api/contratacion/gastos-unidad',presupuesto_simulado)
+  await admin.locator('[data-coverage-new]').evaluate('(el)=>el.click()')
+  chart=admin.locator('.gasto-unidad')
+  await chart.locator('[data-gu-unidad]').wait_for(timeout=12000)
+  assert await chart.locator('button[data-mes]').count()==12
+  await chart.locator('[data-pres-tipo]').select_option('NIVELACION')
+  assert await chart.locator('[data-pres-detalle] tbody tr').count()==12
+  assert '1,100.00' in await chart.locator('[data-pres-detalle] tbody tr').first.inner_text()
+  for w in (390,1440):
+   await admin.set_viewport_size({'width':w,'height':900})
+   await chart.locator('[data-mes="8"]').evaluate('(el)=>el.click()')
+   assert await chart.locator('[data-mes="8"]').get_attribute('aria-pressed')=='true'
+   assert await chart.evaluate('(c)=>c.scrollWidth<=c.clientWidth+1')
+  await admin.locator('[data-type=NIVELACION]').evaluate('(el)=>el.click()')
+  assert await admin.locator('[data-niv]').count()==10
+  print('Gráfica mensual y selector de unidades en móvil y escritorio.')
+  await browser.close()
 asyncio.run(main())
