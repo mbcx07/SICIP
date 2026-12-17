@@ -130,7 +130,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  function motivos(){
   const actual=f.motivo.value,guard=f.tipo.value==='GUARDIA_FESTIVA'
   const opciones=[...catalog.motivos,{id:'GUARDIA_NO_FESTIVA'}].filter(m=>motivoValido(f.tipo.value,m.id)&&!['JORNADA_AUTORIZADA','NIVELACION'].includes(m.id))
-  f.motivo.innerHTML='<option value="">Selecciona el motivo</option>'+opciones.map(m=>`<option value="${m.id}">${esc(motivosExtra[m.id]||m.nombre)}</option>`).join('')+'<option hidden value="JORNADA_AUTORIZADA">Programa especial</option>'
+  f.motivo.innerHTML='<option value="">Selecciona el motivo</option>'+opciones.map(m=>`<option value="${m.id}">${esc(motivosExtra[m.id]||m.nombre)}</option>`).join('')+'<option hidden value="JORNADA_AUTORIZADA">PROGRAMA ESPECIAL</option>'
   f.motivo.value=especial()?'JORNADA_AUTORIZADA':opciones.some(m=>m.id===actual)?actual:guard?'GUARDIA_FESTIVA':''
  }
  const especial=()=>f.tipo.value==='TIEMPO_EXTRA'&&q('[data-route]').value==='programa'

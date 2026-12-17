@@ -1,4 +1,4 @@
-export const motivosExtra={GUARDIA_NO_FESTIVA:'Guardia no festiva',JORNADA_AUTORIZADA:'Programa especial',TRASLADO:'Traslado de paciente · cláusula 100'}
+export const motivosExtra={GUARDIA_NO_FESTIVA:'GUARDIA NO FESTIVA',JORNADA_AUTORIZADA:'PROGRAMA ESPECIAL',TRASLADO:'TRASLADO DE PACIENTES · CLÁUSULA 100'}
 export const fundamentos={
  ART24:'Art. 24 RIT · Labores continuadas sin relevo oportuno',
  ART25:'Art. 25 RIT · Continuación por peligro para personas, equipo o instalaciones',
