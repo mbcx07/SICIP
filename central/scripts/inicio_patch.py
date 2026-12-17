@@ -15,8 +15,45 @@ s=s.replace("esc(f.registradoPorNombre||f.registradoPor||'')", "esc(f.origen||f.
 # Append the central quincenal summary after rendering the existing review.
 anchor="    }\n    $('sf-review').onclick="
 s=s.replace(anchor,"      $('sf-result').insertAdjacentHTML('beforeend','<h3>Faltas por quincena</h3><table class=\"sicip-flow-table\"><thead><tr><th>Quincena</th><th>Faltas</th></tr></thead><tbody>'+(central.quincenas||[]).map(function(q){return '<tr><td>'+esc(q.quincena.slice(-2)+'/'+q.quincena.slice(0,4))+'</td><td>'+q.faltas+'</td></tr>'}).join('')+'</tbody></table><p>Las faltas de las incidencias diarias y capturas manuales se cuentan una vez por matrícula y fecha. La consulta sólo refleja las fuentes disponibles.</p>'+(central.pendientes_nomina?'<p>Hay '+central.pendientes_nomina+' movimientos de faltas con estado de origen por confirmar, separados de los totales V.</p>':'')+(central.avisos||[]).map(function(a){return '<p>'+esc(a)+'</p>'}).join(''));\n    }\n    $('sf-review').onclick=")
+# Resolve only the selected worker from the directory instead of loading the entire payroll.
+ini=s.index('    async function pick(q,mode)')
+fin=s.index("    $('sf-save').onclick",ini)
+s=s[:ini]+"""
+    async function exactWorker(q){
+      var d=await window.SICIPCentral.api('/api/base/directorio?q='+encodeURIComponent(q));
+      return d.personas.find(function(p){return String(p.matricula)===q});
+    }
+    var tickets={reg:0,rev:0};
+    function clearPick(mode){
+      tickets[mode]++;
+      if(mode==='reg'){selected=null;$('sf-worker').textContent='';}
+      else reviewSelected=null;
+    }
+    async function pick(q,mode){
+      clearPick(mode);
+      var key=mode==='reg'?'sf-mat':'sf-review-mat', ticket=tickets[mode];
+      $(key).value=q;
+      if(!q)return;
+      try{
+        var t=await exactWorker(q);
+        if(ticket!==tickets[mode]||!node.isConnected)return;
+        if(!t)return;
+        t.categoria=t.categoria||t.cargo;
+        if(mode==='reg'){selected=t;$('sf-worker').innerHTML=workerMini(t);}
+        else reviewSelected=t;
+      }catch(e){if(ticket===tickets[mode])toast(e.message)}
+    }
+    ['sf','sf-review'].forEach(function(prefix){
+      var mode=prefix==='sf'?'reg':'rev',search=$(prefix+'-search'),id=$(prefix+'-mat');
+      search.addEventListener('input',function(){clearPick(mode);id.value=''});
+      search.oninput=function(){pick(this.value.trim(),mode)};
+      id.addEventListener('input',function(){clearPick(mode);search.value=''});
+      id.onblur=function(){pick(this.value.trim(),mode)};
+    });
+""" +s[fin:]
 # General ranking is mounted ahead of the existing individual controls.
-s=s.replace("    $('sf-review').onclick=async function()", "    var ranking=document.createElement('section');ranking.className='sicip-flow-card';ranking.dataset.faltasRanking='';node.querySelector('.sicip-flow-hero').after(ranking);import('/sicip-central/faltas-ranking-client.mjs?v=20261114-ausentismo').then(function(module){module.mountRanking(ranking,{onSelect:async function(m){reviewSelected=await findWorker(m)||{};$('sf-review-mat').value=m;await renderReview(m,$('sf-from').value||today());$('sf-result').scrollIntoView({block:'start'});}});}).catch(function(e){ranking.textContent=e.message;});\n    $('sf-review').onclick=async function()")
+s=s.replace("    $('sf-review').onclick=async function()", "    var ranking=document.createElement('section');ranking.className='sicip-flow-card';ranking.dataset.faltasRanking='';node.querySelector('.sicip-flow-hero').after(ranking);import('/sicip-central/faltas-ranking-client.mjs?v=5869-faltas').then(function(module){module.mountRanking(ranking,{onSelect:async function(m){reviewSelected=await findWorker(m)||{};$('sf-review-mat').value=m;await renderReview(m,$('sf-from').value||today());$('sf-result').scrollIntoView({block:'start'});}});}).catch(function(e){ranking.textContent=e.message;});\n    $('sf-review').onclick=async function()")
+s=s[:ini]+s[ini:].replace('reviewSelected=reviewSelected||await findWorker(m)||{}','reviewSelected=await exactWorker(m)||{matricula:m}').replace('reviewSelected=await findWorker(m)||{}','reviewSelected=await exactWorker(m)||{matricula:m}').replace('var t=selected||await findWorker(m)||{};var rec=',"var t=selected||await exactWorker(m);if(!t){toast('Selecciona un trabajador del padrón.');return;}reviewSelected=t;var rec=")
 p.write_text(s)
 p=out/'pases/index.html';s=p.read_text()
 for name,next_name,body in [('checkQuincenaReward','renderRewards','return;'),('renderRewards','renderTable',"var box=$('rewardsBox');if(box)box.innerHTML='<p>Aura Laboral ahora se calcula en el servidor con tus registros de SICIP.</p><a href=\"/\" target=\"_top\">Consultar mi avance en Inicio →</a>';")]:
