@@ -1,7 +1,7 @@
 import {graficaGasto} from './gasto-unidad-client.mjs'
 import {turnoNivelacion} from './cobertura-costos.mjs'
 import {programa,impedimento,motivosExtra,motivoValido,periodoQ,validarCobertura} from './cobertura-reglas.mjs'
-import {catalog,buildPlan,cubreDescansos,salidaPendiente} from './contratacion-domain.mjs'
+import {catalog,buildPlan,controlHoras,cubreDescansos,salidaPendiente} from './contratacion-domain.mjs'
 const tipos={CONTRATO:'Solicitud de contrato',TIEMPO_EXTRA:'Solicitud de tiempo extraordinario',NIVELACION:'Solicitud de nivelación',GUARDIA_FESTIVA:'Solicitud de guardia festiva'}
 const fecha=f=>f.split('-').reverse().join('/')
 export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,clear,initial,corteActivo}){
@@ -80,6 +80,34 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  acciones.before(nav)
  q('[data-send]').textContent='Generar papeleta con QR'
  let step=0,info={},tokens=[0,0],consultas=['','']
+ const saldoHoras=add(horario,'')
+ saldoHoras.setAttribute('aria-live','polite')
+ label('horas_dia').after(saldoHoras)
+ function actualizarHoras(){
+  const d=data(),campo=f.horas_dia,activo=d.tipo==='TIEMPO_EXTRA'&&step===2
+  saldoHoras.hidden=!activo
+  campo.setCustomValidity('')
+  campo.max='24'
+  campo.removeAttribute('aria-invalid')
+  const siguiente=q('[data-next]')
+  siguiente.disabled=false
+  if(!activo)return
+  const pendiente=d.suplente&&consultas[1]!==d.suplente
+  const plan=buildPlan(d)
+  const estado=controlHoras(d,{...context(),...info},plan)
+  campo.max=String(estado.max)
+  const lineas=[]
+  if(estado.jornada)lineas.push('Máximo por jornada: '+estado.jornada+' h')
+  lineas.push('Papeleta: '+plan.total_horas+' h')
+  if(pendiente)lineas.push('Verificando acumulado quincenal…')
+  else if(d.suplente&&!estado.exento)lineas.push('Registradas: '+estado.usadas+' h','Total con esta solicitud: '+estado.total+' de '+estado.limite+' h')
+  const error=estado.error||(!d.horas_dia||d.horas_dia<=0?'Captura las horas por jornada.':'')
+  saldoHoras.innerHTML='<p class="coverage-note">'+esc(lineas.join(' · '))+'</p>'+(error?'<p class="coverage-error" role="alert">'+esc(error)+'</p>':'')
+  campo.setCustomValidity(error)
+  if(error)campo.setAttribute('aria-invalid','true')
+  siguiente.disabled=!!(error||pendiente||info.bloqueoNivel)
+ }
+ f.horas_dia.addEventListener('input',actualizarHoras)
  const fail=msg=>{q('[data-error]').textContent=msg;return false}
  function motivos(){
   const actual=f.motivo.value,guard=f.tipo.value==='GUARDIA_FESTIVA'
@@ -109,6 +137,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   label('horas_dia').hidden=!te
   f.horas_dia.required=te
   f.horas_dia.readOnly=pr
+  actualizarHoras()
   horario.querySelector('h2').textContent=te?'Horario y horas de cobertura':'Horario y periodo'
   const sinTitular=vacante()
   rest[0].previousElementSibling.textContent=sinTitular?'Descansos de la plaza':'Descansos del titular'
@@ -149,7 +178,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  function refresh(i){
   const d=data(),mat=i?d.suplente:d.titular,node=eventos[i],token=++tokens[i]
   consultas[i]='';node.replaceChildren()
-  if(i){info={};report.hidden=true;bolsa.replaceChildren();f.reportado.checked=false;f.precedentes.value=''}
+  if(i){info={};report.hidden=true;bolsa.replaceChildren();f.reportado.checked=false;f.precedentes.value='';actualizarHoras()}
   else {f.validado.checked=false;revisar()}
   if(!mat||!d.inicio||!ready()||!i&&especial())return
   const fin=d.fin>=d.inicio?d.fin:d.inicio
@@ -161,6 +190,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    if(r.incompleto)add(node,'<p class="coverage-alert">Consulta parcial. Verifica con Personal los trámites del sistema anterior.</p>')
    if(!i)return
    info=r
+   actualizarHoras()
    if(d.tipo==='NIVELACION'){
     if(personaNivel!==mat){
      for(const k of ['crm','suplente_61','antiguedad'])campo(k).value=''
@@ -173,7 +203,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
     add(bolsa,'<p role="alert" class="coverage-error">'+esc(r.bloqueoNivel)+'</p><p class="coverage-note">Procedimiento 1A74-003-031 · apartado 5.2.13 · página 11. Para niveles superiores, el procedimiento contempla el pago con tope salarial.</p>')
     return
    }
-   if(d.tipo==='TIEMPO_EXTRA')bolsa.textContent='Horas ordinarias solicitadas en SICIP esta quincena: '+r.usadas+' h. '+(d.excepcion||d.motivo==='TRASLADO'?'Excepción justificada al límite ordinario.':'Límite: '+r.limite+' h.')
+   if(d.tipo==='TIEMPO_EXTRA'&&(d.excepcion||d.motivo==='TRASLADO'))bolsa.textContent='Excepción justificada al límite quincenal.'
    if(d.tipo!=='CONTRATO')return
    const referencia=r.circular?'<p><b>Categoría de la plaza '+esc(r.base)+' · Suplente '+esc(r.cat)+'</b><br>Oficio 09 E1 61 1A75/00459_GD · Anexo 1 · Política 5.2.55 del procedimiento 1A75-003-010. <a href="/api/contratacion/circular.pdf" target="_blank" rel="noopener">Ver circular (PDF)</a></p>'+([r.base,r.cat].includes('215600')?'<p>Para Químico Clínico verifica las carreras previstas en el CCT.</p>':''):''
    bolsa.innerHTML=referencia
@@ -222,6 +252,8 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    if(consultas[1]!==d.suplente)return fail('Espera la consulta de disponibilidad o reintenta.')
    const falta=salidaPendiente(d,ctx.plaza)
    if(falta)return fail(falta)
+   const exceso=controlHoras(d,{...ctx,...info},buildPlan(d)).error
+   if(exceso)return fail(exceso)
    const errors=validarCobertura(d,{...ctx,...info},buildPlan(d))
    if(errors.length)return fail(errors.join(' '))
    calcular()

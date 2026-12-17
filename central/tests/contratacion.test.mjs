@@ -80,14 +80,15 @@ test('contrato respeta escalafón, confianza, presupuesto y cierre de quincena',
 })
 test('horas de toda la quincena, excepciones justificadas, edición y recepción',async()=>{
  const create=async d=>{
-  const r=await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),payload:{...payload(),tipo:'TIEMPO_EXTRA',suplente:'TESTBASE',fin:'2026-07-01',horas_dia:10,...d}})
+  const r=await call('/api/contratacion','POST',{request_key:crypto.randomUUID(),payload:{...payload(),tipo:'TIEMPO_EXTRA',suplente:'TESTBASE',fin:'2026-07-02',horas_dia:5,...d}})
   assert.equal(r.status,201);return r.json()
  }
  const action=(r,accion)=>call('/api/contratacion/'+r.uuid+'/accion','POST',{version:r.version,accion})
+ const previo=await create({horas_dia:0.01})
  const a=await create({}),sent=await (await action(a,'ENVIAR')).json()
  assert.equal(sent.estado,'ENVIADA')
- assert.equal((await action(await create({horas_dia:9.5}),'ENVIAR')).status,200)
- assert.equal((await action(await create({horas_dia:0.01}),'ENVIAR')).status,400)
+ assert.equal((await action(await create({horas_dia:4.75}),'ENVIAR')).status,200)
+ assert.equal((await action(previo,'ENVIAR')).status,400)
  for(const d of [{excepcion:'ART24'},{excepcion:'ART25'},{motivo:'TRASLADO'}]){
   assert.equal((await action(await create(d),'ENVIAR')).status,400)
   assert.equal((await action(await create({...d,observaciones_extra:'Prueba justificada'}),'ENVIAR')).status,200)
@@ -359,4 +360,25 @@ test('tiempo extra de confianza permite N41 y bloquea desde N42 incluso al envia
  assert.match((await buscar('suplente')).bloqueoNivel,/N47/)
  plaza('00',47)
  assert.equal((await buscar('suplente')).bloqueoNivel,'')
+})
+
+test('horas de la plaza y disponibles se validan desde la captura y al guardar',async()=>{
+ const {controlHoras,maximoJornada}=await import('../src/contratacion-domain.mjs')
+ const plaza={horario_codigo:'0104'}
+ const d={...payload(),tipo:'TIEMPO_EXTRA',horas_dia:3.25,fin:'2026-07-02',metodo_jornadas:'EXCEL'}
+ const validar=(datos,usadas=13)=>controlHoras(datos,{plaza,usadas},buildPlan(datos))
+ assert.equal(validar(d).error,'')
+ assert.match(validar({...d,horas_dia:3.26}).error,/19.5/)
+ assert.match(validar({...d,horas_dia:8.01,motivo:'TRASLADO'}).error,/jornada/)
+ assert.equal(validar({...d,horas_dia:8,motivo:'TRASLADO'}).error,'')
+ assert.equal(maximoJornada({horario:'07:00 A 11:00 Y 13:00 A 17:00'}),8)
+ assert.equal(maximoJornada({horario_codigo:'0173'}),7.5)
+ assert.equal(maximoJornada({horario:'20:00 A 06:00'}),10)
+ const guardar=extra=>call('/api/contratacion','POST',{request_key:crypto.randomUUID(),payload:{...d,...extra}})
+ const jornada=await guardar({horas_dia:9,horario_codigo:'D731',fin:d.inicio})
+ assert.equal(jornada.status,400)
+ assert.match(await jornada.text(),/8 h por jornada/)
+ const exceso=await guardar({suplente:'TESTBASE',horas_dia:0.01})
+ assert.equal(exceso.status,400)
+ assert.match(await exceso.text(),/19.5/)
 })

@@ -60,7 +60,7 @@ async function formView(existing=null,prefill=null){
  if(cambioCorte&&!record){if(titular)loadWorkerSchedule('titular',titular);if(suplente)loadWorkerSchedule('suplente',suplente);}form.querySelector('[data-record]').textContent=(record?.folio||'Nueva solicitud')+' · Base detectada '+q+' · '+match.source_name;messages('');await loadJornadas();wizard?.refresh(0);}catch(e){if(token!==cutToken)return;messages(e.message,true);form.querySelector('[data-record]').textContent='Base requerida: '+q+' · No disponible';}}
  fields.inicio.addEventListener('change',detectCut);
  function context(){return {plaza:s.byPlaza.get(fields.plaza.value),titular:s.byMat.get(titular),suplente:s.byMat.get(suplente)};}
- function drawCalendar(){const d=data(),result=check(d,context(),true),p=result.plan;
+ function drawCalendar(){const d=data(),result=check(d,{...context(),...wizard?.info()},true),p=result.plan;
   const nota=form.querySelector('[data-cost]')
   nota.hidden=!d.tipo
   nota.dataset.error=''

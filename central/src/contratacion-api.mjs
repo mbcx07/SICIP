@@ -1,7 +1,7 @@
 import {clavePresupuestal} from './cobertura-gastos.mjs'
 import {esAdmin,puede} from './accesos.mjs';
 import {costoCobertura} from './cobertura-costos.mjs';
-import {consulta,criterios,horasSQL,cruceSQL,restriccionTiempoExtra} from './cobertura-consulta.mjs';
+import {consulta,criterios,horasSQL,cruceSQL} from './cobertura-consulta.mjs';
 import {programa,avisoHoras} from './cobertura-reglas.mjs';
 import {unidadTrabajador,filtroUnidades,unidadExpr} from './unidades.mjs';
 import {jornadaPersonal} from './personal-jornadas.mjs';
@@ -26,10 +26,6 @@ export async function coverageAPI(request,env,helpers){
   assert(!input?.descansos_titular||Array.isArray(input.descansos_titular)&&input.descansos_titular.every(n=>Number.isInteger(n)&&n>=0&&n<=6),400,'Descansos del titular inválidos.');assert(!input?.descansos_suplente||Array.isArray(input.descansos_suplente)&&input.descansos_suplente.every(n=>Number.isInteger(n)&&n>=0&&n<=6),400,'Descansos del suplente inválidos.');const d=sanitize(input);const unidadServicio=d.motivo==='PLAZA_VACANTE'?null:await unidadTrabajador(env,run,d.titular||d.suplente);if(unidadServicio&&!programa(d)&&d.motivo!=='PLAZA_VACANTE')d.unidad=unidadServicio.nombre;let cut=await current(env,cutId);if(d.inicio){const q=quincenaDe(d.inicio);assert(q,400,'Fecha inicial inválida.');if(cut.quincena!==q){const detected=await run(env,"SELECT id FROM cortes WHERE quincena=? AND status='VALIDADO' ORDER BY created_at DESC LIMIT 1",q).first();assert(detected,409,'No está cargada la base de la quincena '+q+'. Cárgala en Administración.');cut=await current(env,detected.id);}}for(const role of ['titular','suplente'])if(!(d.tipo==='CONTRATO'&&role==='suplente')&&input['descansos_'+role]==null&&d[role]){const p=await jornadaPersonal(env,run,d[role],cut.id,role==='titular'?d.plaza||'':'');if(p)d['descansos_'+role]=p.payload.descansos.map(n=>(n+1)%7);}const get=async(table,column,key)=>key?await run(env,`SELECT json FROM ${table} WHERE corte=? AND ${column}=?`,cut.id,key).first():null;
   const [z,t,s]=await Promise.all([get('plazas','plaza',d.plaza),get('personas','matricula',d.titular),get('personas','matricula',d.suplente)]);if(d.plaza)assert(z,400,'La plaza no existe en el corte de origen.');if(d.titular)assert(t,400,'El titular no existe en el padrón del corte.');if(d.suplente)assert(s,400,'El suplente no existe en el padrón del corte.');
   const plaza=z?JSON.parse(z.json):null,titular=t?JSON.parse(t.json):null,suplente=s?JSON.parse(s.json):null;
-  if(draft&&d.tipo==='TIEMPO_EXTRA'&&suplente){
-   const bloqueo=await restriccionTiempoExtra(db,{...d,corte:cut.id},suplente)
-   assert(!bloqueo,400,bloqueo)
-  }
   if(plaza&&!programa(d)){
    if(d.tipo==='CONTRATO'&&d.titular){
     const turno=await jornadaPersonal(env,run,d.titular,cut.id,d.plaza)
@@ -40,7 +36,9 @@ export async function coverageAPI(request,env,helpers){
    d.horario_codigo=horario.horario_codigo
    if(d.tipo!=='TIEMPO_EXTRA')d.horas_dia=horario.horas_dia
   }
-  const rules=draft?{}:await criterios(db,{...d,corte:cut.id},plaza,suplente),result=check(d,{plaza,titular,suplente,...rules},draft);assert(!result.errors.length,400,result.errors.join(' '));
+  const rules=draft&&d.tipo!=='TIEMPO_EXTRA'?{}:await criterios(db,{...d,corte:cut.id},plaza,suplente)
+  if(draft&&rules.bloqueoNivel)assert(false,400,rules.bloqueoNivel)
+  const result=check(d,{plaza,titular,suplente,...rules},draft);assert(!result.errors.length,400,result.errors.join(' '));
   const person=p=>p?{matricula:p.matricula,nombre:p.nombre,categoria:p.categoria_padron,puesto:p.puesto_padron,tipo_contratacion:p.tipo_contratacion_codigo}:null;
   let costo=null
   try{costo=costoCobertura(d,result.plan,{plaza,suplente})}catch(error){if(!draft)assert(false,400,error.message)}

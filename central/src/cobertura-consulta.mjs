@@ -67,7 +67,7 @@ export async function criterios(db,d,z,p){
  const config=JSON.parse((await db("SELECT value FROM settings WHERE key='cobertura_reglas'").first())?.value||'{}')
  const usadas=d.tipo==='TIEMPO_EXTRA'&&d.suplente?(await db(horasSQL,quincenaDe(d.inicio),d.suplente).first()).total/100:0
  const directivo=!!p&&d.motivo==='GUARDIA_NO_FESTIVA'&&!!await db(`SELECT 1 FROM plazas WHERE corte=? AND ocupante=? AND CAST(json_extract(json,'$.tipo_contratacion_codigo') AS INTEGER)=1 AND trim(json_extract(json,'$.clasificacion')) IN ('OTROS MÉDICOS','OTROS MEDICOS') LIMIT 1`,d.corte,p.matricula).first()
- const limite=Number(config.estrategias?.[d.jornada_id])||19.5
+ const limite=d.motivo==='JORNADA_AUTORIZADA'&&d.jornada_id?Number(config.estrategias?.[d.jornada_id])||19.5:19.5
  const info={directivo,limite,programa:config.programas?.[d.jornada_id],usadas,sobrantes:config.sobrantes||[],pendientes:[]}
  if(d.tipo==='TIEMPO_EXTRA'&&p)info.bloqueoNivel=await restriccionTiempoExtra(db,d,p)
  if(d.tipo!=='CONTRATO'||!z||!p)return info

@@ -91,5 +91,25 @@ async def main():
   await admin.locator('[data-type=NIVELACION]').evaluate('(el)=>el.click()')
   assert await admin.locator('[data-niv]').count()==10
   print('Gráfica mensual y selector de unidades en móvil y escritorio.')
+  await page.set_viewport_size({'width':1440,'height':900})
+  await page.locator('[data-coverage-new]').evaluate('(el)=>el.click()')
+  await form.locator('[data-type=TIEMPO_EXTRA]').click()
+  await persona('titular')
+  await form.locator('select[name=plaza]').select_option(REF['plaza'])
+  await form.locator('select[name=motivo]').select_option('VACACIONES')
+  await form.locator('[name=inicio]').fill('2026-08-01')
+  await form.locator('[name=fin]').fill('2026-08-03')
+  await form.get_by_text('Ausencias y documentos del mes').wait_for()
+  await form.locator('[name=validado]').check()
+  await form.locator('[data-next]').click()
+  await persona('suplente')
+  await form.get_by_text('Ausencias del periodo').wait_for()
+  campo=form.locator('[name=horas_dia]')
+  assert await campo.get_attribute('max')=='8'
+  for val,blocked in [('8.01',True),('6.51',True),('6.5',False)]:
+   await campo.fill(val)
+   assert await form.locator('[data-next]').is_disabled()==blocked
+   assert await campo.evaluate('el=>el.validity.valid')!=blocked
+  print('Tiempo extra: bloqueo inmediato por jornada y quincena, 19.5 permitido.')
   await browser.close()
 asyncio.run(main())

@@ -29,6 +29,39 @@ export function horarioPlaza(plaza){
  const horario=String(plaza?.horario||entrada?.descripcion||'').trim()
  return {horario,horario_codigo:codigo,horas_dia:entrada?.minutos?Math.round(entrada.minutos/60*100)/100:null}
 }
+export function maximoJornada(z){
+ const h=horarioPlaza(z)
+ if(h.horas_dia)return h.horas_dia
+ const texto=h.horario.toUpperCase()
+ const rangos=[...texto.matchAll(/(\d{1,2})[.:](\d{2})\s*(?:A|-)\s*(\d{1,2})[.:](\d{2})/g)]
+ if(rangos.length>1){
+  const minutos=rangos.map(([,a,b,c,d])=>(60*(c-a)+Number(d)-Number(b)+1440)%1440||1440)
+  return Math.min(24,Math.round(minutos.reduce((a,b)=>a+b,0)*100/60)/100)
+ }
+ if(rangos.length){
+  const [,a,b,c,d]=rangos[0]
+  return Math.round(((60*(c-a)+Number(d)-Number(b)+1440)%1440||1440)*100/60)/100
+ }
+ const movil=texto.match(/(\d{1,2})(?:([.:])(\d{1,2}))?\s*HRS?\b/)
+ if(movil){
+  const horas=Number(movil[1])+(movil[2]===':'?Number(movil[3])/60:Number('0.'+(movil[3]||0)))
+  if(horas>0&&horas<=24)return Math.round(horas*100)/100
+ }
+ return null
+}
+export function controlHoras(d,ctx,plan){
+ if(d.tipo!=='TIEMPO_EXTRA')return {error:'',max:24}
+ const jornada=programa(d)?null:maximoJornada(ctx.plaza)
+ const exento=d.motivo==='TRASLADO'||['ART24','ART25'].includes(d.excepcion)
+ const limite=ctx.limite||19.5,usadas=ctx.usadas||0
+ const disponible=Math.max(0,Math.round((limite-usadas)*100)/100)
+ const total=Math.round((usadas+plan.total_horas)*100)/100
+ let error=''
+ if(!programa(d)&&ctx.plaza&&!jornada)error='No se pudo verificar la duración del horario de la plaza. Consulta a Personal.'
+ else if(jornada&&d.horas_dia>jornada)error='El horario de la plaza permite hasta '+jornada+' h por jornada. Reduce las horas solicitadas.'
+ else if(!exento&&total>limite)error='La papeleta suma '+plan.total_horas+' h y el total quincenal sería de '+total+' h. El límite es '+limite+' h. Quedan '+disponible+' h disponibles.'
+ return {error,max:jornada||24,jornada,exento,limite,disponible,usadas,total}
+}
 export function salidaPendiente(d,z){
  if(d.tipo!=='CONTRATO'||!d.inicio||!d.fin||d.fin<d.inicio)return ''
  const h=horarioPlaza(z)
@@ -67,6 +100,10 @@ export function check(input,context={},draft=false){
  const horario=catalog.horarios.find(h=>String(h.codigo)===d.horario_codigo);
  if(!['GUARDIA_FESTIVA','TIEMPO_EXTRA'].includes(d.tipo)&&horario?.minutos&&d.horas_dia!==null&&d.horas_dia>Math.round(horario.minutos/60*100)/100+.000001)need(false,'Las horas solicitadas superan la jornada del horario seleccionado.');
  const plan=buildPlan(d);
+ if(d.tipo==='TIEMPO_EXTRA'&&d.horas_dia!=null){
+  const limite=controlHoras(d,context,plan)
+  if(limite.error)errors.push(limite.error)
+ }
  if(d.dias_seleccionados)need(d.dias_seleccionados.every(day=>day>=d.inicio&&day<=d.fin),'Hay jornadas seleccionadas fuera del periodo.');
  if(!draft&&plaza){
   const falta=salidaPendiente(d,plaza)
