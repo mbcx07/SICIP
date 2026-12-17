@@ -60,9 +60,11 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  tit.before(route)
  const vacante=()=>f.motivo.value==='PLAZA_VACANTE'
  const programBox=add(base,'')
- const unidades=document.createElement('datalist')
+ const unidades=document.createElement('select')
  unidades.id='programas-unidades'
- label('unidad').after(unidades)
+ const destino=document.createElement('label')
+ destino.append('Unidad',unidades)
+ programBox.append(destino)
  programBox.append(label('jornada_id'),q('[data-balance]'))
  label('jornada_id').firstChild.textContent='Programa autorizado para la unidad'
  const normativa=add(base,`<p data-advice></p><label>Justificación del tiempo extraordinario<select name="excepcion"><option value="">Ordinaria · hasta 19.5 h por quincena</option><option value="ART24">Art. 24 · Sin relevo en labores continuadas</option><option value="ART25">Art. 25 · Riesgo al suspender el servicio</option></select></label>
@@ -168,8 +170,8 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   rest[0].nextElementSibling.hidden=sinTitular
   for(const el of [rest[1],rest[1].previousElementSibling,rest[1].nextElementSibling])el.hidden=f.tipo.value==='CONTRATO'
   q('[data-picker=titular] label').firstChild.textContent=sinTitular?'Buscar plaza vacante por número':'Buscar por matrícula, nombre o plaza'
-  if(pr)f.unidad.setAttribute('list',unidades.id)
-  else f.unidad.removeAttribute('list')
+  label('unidad').hidden=pr
+  if(!pr)unidades.value=''
   const balance=q('[data-balance]')
   if(pr&&step===2)horario.append(balance)
   else programBox.append(balance)
@@ -297,7 +299,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  q('[data-back]').onclick=()=>go(step-1)
  q('[data-route]').value=programa(initial)?'programa':'ausencia'
  function cambiar(){
-  if(especial()){f.unidad.value='';f.servicio.value='';f.horario.value='';f.horario_codigo.value='';f.horas_dia.value='';clear();programas()}
+  if(especial()){f.unidad.value='';f.servicio.value='';f.horario.value='';f.horario_codigo.value='';f.horas_dia.value='';clear();unidades.value='';queueMicrotask(programas)}
   if(!data().titular&&f.plaza.value)clear()
   f.excepcion.value='';f.jornada_id.value='';f.observaciones_extra.value=''
   motivos();display();refresh(0);calcular()
