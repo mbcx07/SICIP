@@ -169,6 +169,10 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
     if(!campo('antiguedad').value&&r.anios!=null)campo('antiguedad').value=r.anios
     calcular()
    }
+   if(d.tipo==='TIEMPO_EXTRA'&&r.bloqueoNivel){
+    add(bolsa,'<p role="alert" class="coverage-error">'+esc(r.bloqueoNivel)+'</p><p class="coverage-note">Procedimiento 1A74-003-031 · apartado 5.2.13 · página 11. Para niveles superiores, el procedimiento contempla el pago con tope salarial.</p>')
+    return
+   }
    if(d.tipo==='TIEMPO_EXTRA')bolsa.textContent='Horas ordinarias solicitadas en SICIP esta quincena: '+r.usadas+' h. '+(d.excepcion||d.motivo==='TRASLADO'?'Excepción justificada al límite ordinario.':'Límite: '+r.limite+' h.')
    if(d.tipo!=='CONTRATO')return
    const referencia=r.circular?'<p><b>Categoría de la plaza '+esc(r.base)+' · Suplente '+esc(r.cat)+'</b><br>Oficio 09 E1 61 1A75/00459_GD · Anexo 1 · Política 5.2.55 del procedimiento 1A75-003-010. <a href="/api/contratacion/circular.pdf" target="_blank" rel="noopener">Ver circular (PDF)</a></p>'+([r.base,r.cat].includes('215600')?'<p>Para Químico Clínico verifica las carreras previstas en el CCT.</p>':''):''
@@ -214,6 +218,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    refresh(1);go(2)
   }else if(step===2){
    if(!ctx.suplente||d.titular===d.suplente)return fail('Elige otra persona para la cobertura.')
+   if(d.tipo==='TIEMPO_EXTRA'&&info.bloqueoNivel)return fail(info.bloqueoNivel)
    if(consultas[1]!==d.suplente)return fail('Espera la consulta de disponibilidad o reintenta.')
    const falta=salidaPendiente(d,ctx.plaza)
    if(falta)return fail(falta)

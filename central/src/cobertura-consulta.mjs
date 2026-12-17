@@ -49,12 +49,27 @@ export const cruceSQL=`SELECT json_extract(payload,'$.inicio') inicio,json_extra
  AND json_extract(payload,'$.tipo')='CONTRATO' AND json_extract(payload,'$.suplente')=?
  AND json_extract(payload,'$.inicio')<=? AND json_extract(payload,'$.fin')>=? LIMIT 1`
 const interina='TC 02 · Interina vigente. No se puede contratar hasta que termine la interina y Bolsa confirme la disponibilidad.'
+// Concepto 37. El bloqueo de captura es un control interno; 5.2.13
+// también contempla el pago con tope para niveles superiores.
+export async function restriccionTiempoExtra(db,d,p){
+ if(d.tipo!=='TIEMPO_EXTRA'||!p||!d.suplente)return ''
+ const plazas=(await db(`SELECT json FROM plazas WHERE corte=? AND ocupante=?`,d.corte,d.suplente).all()).results.map(r=>JSON.parse(r.json))
+ const niveles=plazas.length?plazas:[p]
+ for(const plaza of niveles){
+  if(Number(plaza.tipo_contratacion_codigo??plaza.tipo_contratacion_clave)!==1)continue
+  const categoria=plaza.categoria||plaza.categoria_padron||p.categoria_padron||''
+  const nivel=Number(/^\s*N\s*[-.]?\s*(\d{2})(?!\d)/i.exec(categoria)?.[1])
+  if(nivel>41)return 'No procede la solicitud de tiempo extraordinario. La persona seleccionada es de confianza N'+nivel+' y el límite de captura en SICIP es N41. Selecciona a otra persona o consulta a Personal.'
+ }
+ return ''
+}
 export async function criterios(db,d,z,p){
  const config=JSON.parse((await db("SELECT value FROM settings WHERE key='cobertura_reglas'").first())?.value||'{}')
  const usadas=d.tipo==='TIEMPO_EXTRA'&&d.suplente?(await db(horasSQL,quincenaDe(d.inicio),d.suplente).first()).total/100:0
  const directivo=!!p&&d.motivo==='GUARDIA_NO_FESTIVA'&&!!await db(`SELECT 1 FROM plazas WHERE corte=? AND ocupante=? AND CAST(json_extract(json,'$.tipo_contratacion_codigo') AS INTEGER)=1 AND trim(json_extract(json,'$.clasificacion')) IN ('OTROS MÉDICOS','OTROS MEDICOS') LIMIT 1`,d.corte,p.matricula).first()
  const limite=Number(config.estrategias?.[d.jornada_id])||19.5
  const info={directivo,limite,programa:config.programas?.[d.jornada_id],usadas,sobrantes:config.sobrantes||[],pendientes:[]}
+ if(d.tipo==='TIEMPO_EXTRA'&&p)info.bloqueoNivel=await restriccionTiempoExtra(db,d,p)
  if(d.tipo!=='CONTRATO'||!z||!p)return info
  const cruce=await db(cruceSQL,d.suplente,d.fin,d.inicio).first()
  if(cruce)return {...info,bloqueo:'El suplente ya tiene contrato en el periodo solicitado. Selecciona fechas sin empalme.'}
