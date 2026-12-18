@@ -5,16 +5,18 @@ const post=(path,data)=>api(path,{method:'POST',body:JSON.stringify(data)});
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const zona='America/Mazatlan';
 
+export const avisoOOAD = '<p role="note" style="margin:8px 0;padding:10px 14px;border-left:4px solid #00654b;border-radius:6px;background:#edf7f2;color:#164738;font-size:15px;line-height:1.45;text-align:left">Para tramitar el envío de documentos al OOAD, escribe <strong>OOAD</strong> en el campo «Derivar a».</p>';
+
 export function ofrecerDerivacion(button){
  if(!button||button._derivar)return;
  const panel=document.createElement('section');
  panel.className='sicip-coberturas coverage-card';
- panel.innerHTML=`<div data-elegir><div data-picker></div><small>Opcional · Busca por nombre, matrícula o escribe OOAD. El envío se realiza al guardar.</small></div>
+ panel.innerHTML=`<div data-elegir><div data-picker></div>${avisoOOAD}<small>La derivación es opcional. Si eliges un destino, el envío se realiza al guardar.</small></div>
  <p role="status" data-resultado-derive aria-live="polite"></p>`;
  if(button.id==='sicip-recep-guardar-btn')button.parentElement.before(panel);
  else button.before(panel);
  const wrap=panel.querySelector('[data-elegir]'),status=panel.querySelector('[role=status]');
- const picker=buscarPersona(wrap.querySelector('[data-picker]'),{label:'Derivar a',ooad:true});
+ const picker=buscarPersona(wrap.querySelector('[data-picker]'),{label:'Derivar a · nombre o matrícula',ooad:true});
  button._derivar=()=>{
   if(!picker.input.value.trim())return null;
   const dest=picker.selected;
