@@ -77,8 +77,9 @@ export function recepcionManual(selector){
  }
  if(!active)return;
  const f=document.createElement('form');f.dataset.manualPd='';f.className='sicip-coberturas';
- f.innerHTML=`<h3>Recibir reclamación PD44</h3><div class="coverage-grid"><label>Folio<input name="folio" required></label><label>Matrícula<input name="matricula" required></label><label>Concepto reclamado<input name="concepto" required></label></div><div class="coverage-actions"><button>Recibir en OOAD</button><button type="button" data-scan>Escanear QR de relación</button></div><p role="status"></p>`;
+ f.innerHTML=`<h3>Recibir reclamación PD44</h3><div class="coverage-grid"><label>Folio<input name="folio" required></label><label>Matrícula<input name="matricula" required></label><label>Concepto reclamado<input name="concepto" required></label></div><div class="coverage-actions"><button>Recibir en OOAD</button><button type="button" data-scan>Escanear QR de relación</button><button type="button" data-usb-qr>Lector QR USB</button></div><p role="status"></p>`;
  card.append(f);const choose=destino(f.querySelector('.coverage-actions'));
+ f.querySelector('[data-usb-qr]').onclick=()=>window.__SICIP_RECEP_QR_SCAN__('usb');
  f.querySelector('[data-scan]').onclick=()=>window.__SICIP_RECEP_QR_SCAN__();
  f.onsubmit=async e=>{e.preventDefault();const status=f.querySelector('p'),btn=e.submitter;btn.disabled=true;
   try{await confirmar(Object.fromEntries(new FormData(f)),status,choose());f.reset();f.querySelector('input[type=search]').dispatchEvent(new Event('input'));window.dispatchEvent(new Event('sicip:documentos-cambiados'));}

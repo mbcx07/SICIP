@@ -9,11 +9,16 @@ change('sicip-cuadros-v2.js',"modalContent.innerHTML = buildAsignacionPanel(_asi
 p=out/'sicip-pro-design.js';s=p.read_text();start=s.index('  function fixSidebar()');end=s.index('\n  function run()',start);s=s[:start]+'  function fixSidebar() { /* Selection is owned by the host and layout controller. */ }\n'+s[end:];s=s.replace('main *,[role="main"] *{max-width:100vw!important;overflow-x:hidden!important}','main,[role="main"]{max-width:100vw!important}');p.write_text(s)
 # The camera was explicitly disabled by both document response headers.
 p=out/'_headers';p.write_text(p.read_text().replace('camera=()','camera=(self)'))
-change('sicip-recepciones-module.js',"https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js","/sicip-central/vendor/jsQR.js")
-change('sicip-recepciones-module.js',"      navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function(stream) {","      if(!navigator.mediaDevices?.getUserMedia){toast('La cámara requiere HTTPS y un navegador compatible. Puedes capturar el folio manualmente.','error');overlay.remove();return;}\n      _qrScanning=true;\n      navigator.mediaDevices.getUserMedia({ video: { facingMode: {ideal:'environment'} }, audio:false }).then(async function(stream) {\n        if(!overlay.isConnected||!_qrScanning){stream.getTracks().forEach(function(t){t.stop();});return;}")
-change('sicip-recepciones-module.js','        video.play();','        await video.play();')
-change('sicip-recepciones-module.js',"        toast('No se pudo acceder a la camara: ' + err.message, 'error');","        window.__SICIP_RECEP_QR_CANCEL__();\n        toast(err.name==='NotAllowedError'?'Permite el acceso a la cámara en la configuración del navegador. También puedes capturar el folio manualmente.':'No se pudo abrir la cámara. Revisa que esté conectada y que otra aplicación no la esté usando.','error');")
-change('sicip-recepciones-module.js',"{ inversionAttempts: 'dontInvert' }","{ inversionAttempts: 'attemptBoth' }")
+p=out/'sicip-recepciones-module.js'
+s=p.read_text()
+start=s.index('  var _qrStream = null;')
+end=s.index('  function processQRData(rawData)',start)
+p.write_text(s[:start]+(Path(__file__).resolve().parents[1]/'src/recepcion-qr.js').read_text()+'\n'+s[end:])
+change(p.name,'.sicip-recep-methods { display:grid;grid-template-columns:1fr 1fr 1fr;', '.sicip-recep-methods { display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));')
+change(p.name,'Escanea el código QR del documento','Cámara web o del celular')
+anchor="""            '<div class="sicip-recep-method-card" onclick="window.__SICIP_RECEP_SHOW_FOLIO__()">' +"""
+change(p.name,anchor,"""            '<button type="button" class="sicip-recep-method-card" onclick="window.__SICIP_RECEP_QR_SCAN__(&quot;usb&quot;)"><span class="sicip-recep-method-label">Lector QR USB</span><br>Pistola en modo teclado</button>' +
+"""+anchor)
 # Same-origin iframe grows with its document instead of imposing a second, clipped scroll area.
 change('sicip-pases-module.js',"if(host())host().mount(v,btn);else main().appendChild(v)","if(host())host().mount(v,btn);else main().appendChild(v);var frame=v.querySelector('iframe');frame.onload=function(){try{var doc=frame.contentDocument;doc.documentElement.style.overflowY='hidden';var resize=function(){frame.style.height=Math.max(600,doc.body.scrollHeight,doc.documentElement.scrollHeight)+'px';};new ResizeObserver(resize).observe(doc.body);resize();}catch(e){frame.style.height='1200px';}}")
 change('sicip-panels-v5.js',"{ id: 'JEFE_SERVICIO', nombre: 'Jefe de Servicio', modulos: ['solicitudes','cuadros','recepciones','reportes'] }","{ id: 'JEFE_SERVICIO', nombre: 'Jefe de Servicio', modulos: ['solicitudes','contrato','cuadros','recepciones','reportes'] }")
