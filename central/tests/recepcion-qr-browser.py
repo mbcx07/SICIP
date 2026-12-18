@@ -12,25 +12,28 @@ async def main():
   await page.goto('http://127.0.0.1:8010/');await page.locator('input[type=text]').first.fill('TESTADMIN');await page.locator('input[type=password]').fill('PruebaSegura123!');await page.get_by_role('button',name='Iniciar Sesión',exact=True).click();await page.wait_for_function('window.SICIPCentral?.user')
   page.set_default_timeout(9000)
   await page.evaluate("history.pushState({},'', '/recepciones');dispatchEvent(new PopStateEvent('popstate'))")
-  usb=page.get_by_role('button',name='Lector QR USB')
+  scan=page.locator('.sicip-recep-method-card').filter(has_text='Escanear QR')
   d=page.locator('.sicip-recep-qr-overlay')
-  await usb.wait_for()
+  await scan.wait_for()
+  assert 'Cámara web, celular o dispositivo' in await scan.inner_text()
+  assert not await page.get_by_role('button',name='Lector QR USB').count()
   await page.evaluate("""() => {
     const media=navigator.mediaDevices, open=media.getUserMedia.bind(media)
-    window.calls=0
-    media.getUserMedia=async opts=>{calls++;return open(opts)}
+    window.restoreCamera=()=>{media.getUserMedia=open}
+    media.getUserMedia=async ()=>{throw new DOMException('','NotAllowedError')}
   }""")
   for key,n in [('Enter',1),('Tab',2),('',3)]:
-   await usb.click()
+   await scan.click()
+   await d.locator('[data-usb]').click()
    field=d.locator('input')
    await field.press_sequentially('R-'+str(n))
    if key: await field.press(key)
    else: await d.get_by_text('Leer código',exact=True).click()
    await d.wait_for(state='detached')
    assert await page.locator('#sicip-recep-folio-input').input_value()==f'R-{n:06d}'
-  assert await page.evaluate('calls')==0
+  await page.evaluate('restoreCamera()')
   print('USB OK',flush=True)
-  await page.evaluate('window.__SICIP_RECEP_QR_SCAN__()')
+  await scan.click()
   await page.wait_for_function("document.querySelector('#sicip-recep-folio-input')?.value==='R-123456'")
   assert await d.count()==0
   await page.evaluate("""() => {
