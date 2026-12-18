@@ -5,11 +5,11 @@ import {importeMensual,pesosMensuales,formato,ajustar,esc,prefijoPropuesta,sufij
 const grupos={
  'Nombramiento y propuesta':'tipo Tipo de nombramiento|inicio Inicio de labores|fecha Fecha de elaboración|numero Número de propuesta|convocatoria Convocatoria|emision Modalidad|oficio Oficio de la Comisión|motivo Motivo|lugar Lugar|ooad OOAD|quincena Quincena de inclusión',
  'Plaza a ocupar':'unidad Nombre de la unidad de servicio|puesto Clave y nombre del puesto|clave Clave de categoría|categoria Categoría|sueldo Sueldo mensual|marca Marca de ocupación|marcaTexto Descripción de marca|departamento Clave departamental|descripcion Departamento|area Área de responsabilidad|descanso Descansos|sexo Sexo señalado en la propuesta|turno Turno|claveHorario Clave de horario|horario Horario',
- 'Candidato y procedencia':'nombre Nombre|origen Adscripción de origen|departamentoOrigen Clave departamental|ip Adscripción IP|procedencia Contratación de origen|claveOrigen Clave de categoría|categoriaOrigen Categoría de origen|sueldoOrigen Sueldo mensual de origen|plazaOrigen Plaza de origen|especialidad Clave de especialidad|especialidadNombre Especialidad|umf Unidad de atención médica|rfc RFC|curp CURP|nss Número de afiliación',
+ 'Candidato y procedencia':'nombre Nombre|origen Adscripción de origen|departamentoOrigen Clave departamental|ip Adscripción IP|procedencia Contratación de origen|modalidadOrigen Modalidad de Confianza B *|claveOrigen Clave de categoría|categoriaOrigen Categoría de origen|sueldoOrigen Sueldo mensual de origen|plazaOrigen Plaza de origen|especialidad Clave de especialidad|especialidadNombre Especialidad|umf Unidad de atención médica|rfc RFC|curp CURP|nss Número de afiliación',
  'Último ocupante y titular':'anterior Matrícula anterior|nombreAnterior Nombre anterior|baja Marca de baja|motivoBaja Motivo de baja|fechaBaja Fecha de baja|titular Matrícula titular|nombreTitular Nombre titular|bajaTitular Marca de baja titular|motivoTitular Motivo de baja titular|fechaTitular Fecha de baja titular|lugarTitular Lugar de baja',
  'Firmas':'jefe Jefe de unidad|firma Titular del OOAD|desarrollo Responsable de Desarrollo de Personal'
 };
-const opciones={tipo:['INTERINO','DEFINITIVO'],emision:['PRIMERA','SUBSECUENTE','HORIZONTAL','NOMINACIÓN INTERINA','ARTÍCULO 15'],sexo:['Masculino','Femenino'],procedencia:['Confianza B','Definitiva','Interina','Base','Otra']};
+const opciones={tipo:['INTERINO','DEFINITIVO'],emision:['PRIMERA','SUBSECUENTE','HORIZONTAL','NOMINACIÓN INTERINA','ARTÍCULO 15'],sexo:['Masculino','Femenino'],procedencia:['Confianza B','Base','Otra'],modalidadOrigen:['Interina','Definitiva']};
 const api=(path,data)=>window.SICIPCentral.api('/api/confianza/'+path,data?{method:'POST',body:JSON.stringify(data)}:undefined);
 const btn=(id,t)=>`<button type="button" data-act="${id}">${t}</button>`;
 const fmt=s=>new Date(s).toLocaleString('es-MX',{timeZone:'America/Mazatlan'});
@@ -114,7 +114,12 @@ export function abrir(button,uuid){
    prints.forEach(b=>b.disabled=!r?.version||dirty);
   }
   function render(note=''){
-   const d=r?.datos||{};
+   const d={...r?.datos};
+   // El CB-14 guarda ambas marcas en un único valor de procedencia.
+   if(opciones.modalidadOrigen.includes(d.procedencia)){
+    d.modalidadOrigen=d.procedencia;
+    d.procedencia='Confianza B';
+   }
    fields.disabled=!r;
    fields.innerHTML=sections.map(([title,items],i)=>{
     const content=`<div class="coverage-grid">${items.split('|').map(x=>field(x,d)).join('')}</div>`;
@@ -125,6 +130,16 @@ export function abrir(button,uuid){
     input.onfocus=()=>{input.value=importeMensual(input.value)??input.value;input.select();};
     input.onblur=()=>{input.value=pesosMensuales(input.value);};
    }
+   const origen=f.elements.procedencia,modalidad=f.elements.modalidadOrigen;
+   function actualizarOrigen(){
+    const confianza=origen.value==='Confianza B';
+    modalidad.closest('label').style.display=confianza?'':'none';
+    modalidad.required=confianza;
+    modalidad.disabled=!confianza;
+    if(!confianza)modalidad.value='';
+   }
+   origen.onchange=actualizarOrigen;
+   actualizarOrigen();
    const numero=fields.querySelector('[name=numero]');
    numero.onchange=()=>{numero.value=sufijoPropuesta(numero.value);};
    const unit=fields.querySelector('[name=unidad]');
@@ -204,6 +219,8 @@ export function abrir(button,uuid){
     }
     datos[input.name]=amount;
    }
+   if(datos.procedencia==='Confianza B')datos.procedencia=datos.modalidadOrigen;
+   delete datos.modalidadOrigen;
    datos.numero=prefijoPropuesta+sufijoPropuesta(datos.numero);
    box.inert=true;notice('Guardando el movimiento en SICIP…');
    try{

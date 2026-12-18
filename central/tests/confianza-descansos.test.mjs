@@ -70,3 +70,11 @@ test('CB-14 usa la raíz de la unidad, conserva el departamento y aplica correcc
  await call('unidades',{...cambio,version:1,nombre:d.unidad});
  assert.equal((await ficha()).unidad,d.unidad);
 });
+
+test('CB-14 distingue procedencia de la plaza y tipo del nuevo nombramiento',()=>{
+ for(const [procedencia,marcas] of [['Interina',[95,235]],['Definitiva',[95,176]],['Base',[312]],['Otra',[384]]]){
+  const html=formato({inicio:'2027-01-01',tipo:'INTERINO',procedencia},'CB14');
+  const casillas=[95,176,235,312,384].filter(x=>html.includes(`left:${100*x/657}%;top:${100*594/850}%`));
+  assert.deepEqual(casillas,marcas);
+ }
+});

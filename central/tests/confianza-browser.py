@@ -30,12 +30,24 @@ with sync_playwright() as w:
  for k,v in dict(inicio='2027-01-01',unidad='Unidad de prueba',categoria='N51 JEFE SERVICIO UMH 80',puesto='DO.PM.CPAS.4.1.6 JEFE DE SERVICIO DE GINECO-OBSTETRICIA').items():f.locator('[name='+k+']').fill(v)
  f.locator('[name=sueldo]').fill('12578.88')
  f.locator('details').filter(has_text='Candidato y procedencia').locator('summary').click()
+ origen=f.locator('[name=procedencia]'); modalidad=f.locator('[name=modalidadOrigen]')
+ assert origen.locator('option').all_text_contents()[1:]==['Confianza B','Base','Otra']
+ origen.select_option('Confianza B')
+ assert modalidad.is_visible() and modalidad.evaluate('el=>el.required')
+ modalidad.select_option('Interina')
+ for valor in ['Base','Otra']:
+  origen.select_option(valor)
+  assert not modalidad.is_visible() and modalidad.input_value()==''
+ origen.select_option('Confianza B')
  f.locator('[name=sueldoOrigen]').fill('$10,500.5')
  f.locator('[name=numero]').fill('SCMCB-03/2027/002')
  f.locator('details').filter(has_text='Firmas').locator('summary').click()
  f.locator('[name=jefe]').fill('DR. ADRIAN BERNARDO RODRIGUEZ PACHECO')
  assert f.locator('[name=numero]').input_value()=='2027/002'
  f.locator('[name=tipo]').select_option('INTERINO')
+ f.get_by_role('button',name='Registrar movimiento nominal').click()
+ assert 'Modalidad de Confianza B' in f.locator('[data-feedback]').inner_text()
+ modalidad.select_option('Definitiva')
  f.get_by_role('button',name='Registrar movimiento nominal').click()
  f.locator('[data-feedback]').filter(has_text='registrado').wait_for()
  for t in ['CB14','CB15']:
@@ -56,6 +68,7 @@ with sync_playwright() as w:
   d.locator('[data-print]').click();p.wait_for_timeout(300);assert not d.locator('[data-status]').inner_text();d.locator('[data-close]').click()
  f.locator('[data-act=log]').click();f.locator('tbody tr').first.wait_for();print('Impresiones',f.locator('tbody tr').count());assert f.locator('tbody tr').count()>=2
  f.locator('[data-act=lista]').click();f.locator('[data-act=edit]').first.click()
+ assert origen.input_value()=='Confianza B' and modalidad.input_value()=='Definitiva'
  assert f.locator('[name=sueldo]').input_value()=='$12,578.88'
  assert f.locator('[name=sueldoOrigen]').input_value()=='$10,500.50'
  f.locator('[name=sueldo]').fill('13000')

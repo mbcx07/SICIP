@@ -122,6 +122,7 @@ export async function confianzaAPI(request,env,{session,account,cleanUser,body,c
  let change;
  if(path==='guardar'){
   const v=d.datos;
+  assert(!v?.procedencia||['Interina','Definitiva','Base','Otra'].includes(v.procedencia),400,'Revisa la contratación de origen. Para Confianza B selecciona Interina o Definitiva.');
   assert(v?.nombre&&v.categoria&&v.unidad&&v.inicio&&['INTERINO','DEFINITIVO'].includes(v.tipo),400,'Completa nombre, categoría, unidad, inicio y tipo.');
   if(!old){
    const c=await current(env);
