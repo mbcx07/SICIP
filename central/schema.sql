@@ -155,3 +155,8 @@ CREATE TABLE IF NOT EXISTS vacaciones_roles_madre (
  periodo TEXT NOT NULL, pago TEXT NOT NULL, rol INTEGER NOT NULL, pagina INTEGER NOT NULL,
  PRIMARY KEY(carga,matricula,inicio,fin), CHECK(fin>=inicio)
 );
+CREATE TABLE IF NOT EXISTS pd44_historico (
+ folio INTEGER PRIMARY KEY,
+ busca TEXT NOT NULL,
+ datos TEXT NOT NULL CHECK(json_valid(datos) AND json_extract(datos,'$.FOLIO') IS folio)
+);

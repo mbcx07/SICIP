@@ -11,8 +11,17 @@ export async function pd44API(request,env,h){
  const desk=DESK.has(u.rol),admin=['ADMIN','ADMINISTRADOR'].includes(u.rol),can=perm=>admin||u.permisos?.includes('pd44_'+perm),date=new Date().toISOString();
  const decode=r=>({...r,folio:folioPD44(r.id),payload:JSON.parse(r.payload),snapshot:JSON.parse(r.snapshot),analisis:JSON.parse(r.payload).calculos?.length?{estado:'PREPARADO_SIAP',mensaje:'Renglón SIAP preparado con tabulador y parámetros conservados. No representa autorización ni pago neto.',calculos:JSON.parse(r.payload).calculos}:{estado:'SIN_ANALISIS',mensaje:'Genera la propuesta con el tabulador de la quincena de incidencia. Se requieren parámetros según el concepto.'}});
  const get=async id=>{const r=await run(env,'SELECT * FROM pd44_solicitudes WHERE uuid=?',id).first();assert(r&&(desk||r.matricula===u.matricula),404,'Reclamación no encontrada.');return decode(r);};
+ if(path==='/api/pd44/historico'){
+  assert(admin&&method==='GET',403,'Histórico reservado a Administración.');
+  const q=searchKey(url.searchParams.get('q')||''),offset=Number(url.searchParams.get('offset')||0);
+  assert(q.length<=100&&Number.isSafeInteger(offset)&&offset>=0,400,'Consulta inválida.');
+  const where=q?' WHERE folio=? OR instr(busca,?)>0':'',params=q?[q,q]:[];
+  const {total}=await run(env,'SELECT count(*) total FROM pd44_historico'+where,...params).first();
+  const {results}=await run(env,'SELECT datos FROM pd44_historico'+where+' ORDER BY folio DESC LIMIT 25 OFFSET ?',...params,offset).all();
+  return json({total,registros:results.map(r=>JSON.parse(r.datos))});
+ }
  const rates=await tarifasPD44(request,env,h,{u,admin,desk,can,get});if(rates)return rates;
- if(path==='/api/pd44/config'&&method==='GET')return json({estados:ESTADOS,operaciones:OPERACIONES,conceptos:conceptosPD44,permisos:{capturar:desk,analista:can('analista'),autorizar:can('autorizar'),siap:can('siap')},tabulador_disponible:!!(await run(env,'SELECT id FROM pd44_tabuladores LIMIT 1').first())});
+ if(path==='/api/pd44/config'&&method==='GET')return json({estados:ESTADOS,operaciones:OPERACIONES,conceptos:conceptosPD44,permisos:{historico:admin,capturar:desk,analista:can('analista'),autorizar:can('autorizar'),siap:can('siap')},tabulador_disponible:!!(await run(env,'SELECT id FROM pd44_tabuladores LIMIT 1').first())});
  if(path==='/api/pd44/personas'&&method==='GET'){assert(desk,403,'Consulta reservada a Personal.');const c=await current(env,url.searchParams.get('corte')||undefined),q=searchKey(url.searchParams.get('q')||'');assert(q.length>=1&&q.length<=100,400,'Escribe nombre, matrícula o plaza.');return json((await buscarDirectorio(env,run,c,q)).map(p=>({matricula:p.matricula,nombre:p.nombre}))); }
  if(path==='/api/pd44/trabajador'&&method==='GET'){
   assert(desk,403,'Consulta reservada a Personal.');const mat=url.searchParams.get('matricula')||'',q=url.searchParams.get('quincena')||'',requested=url.searchParams.get('corte');
