@@ -40,6 +40,6 @@ export function validarCobertura(d,ctx,plan){
  }else if(te&&Math.round(((ctx.usadas||0)+plan.total_horas)*100)>Math.round((ctx.limite||19.5)*100))errors.push(avisoHoras)
  if(d.tipo==='CONTRATO'&&ctx.bloqueo)errors.push(ctx.bloqueo)
  if(ctx.fuera)errors.push('La persona no figura en la lista de Bolsa para esta plaza.')
- if(d.tipo==='CONTRATO'&&ctx.pendientes?.length&&(!d.reportado||ctx.pendientes.join(',')!==d.precedentes))errors.push('Reporta a Bolsa de Trabajo los suplentes anteriores sin contrato y confirma el aviso.')
+ if(d.tipo==='CONTRATO'&&ctx.pendientes?.length&&(!['REPORTADO','HORARIO'].includes(d.motivo_prioridad)||ctx.pendientes.join(',')!==d.precedentes))errors.push('Verifica a las personas con prioridad y selecciona el motivo por el que no se les contrata.')
  return errors
 }

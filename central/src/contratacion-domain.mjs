@@ -21,7 +21,8 @@ export function bloqueoInicio(d){
 }
 export function sanitize(input={}){
  const out={};for(const key of ['tipo','motivo','titular','suplente','plaza','inicio','fin','horario_codigo','horario','unidad','servicio','jefe','jefe_dependencia','firmante_jefe','firmante_dependencia','jornada_id','metodo_jornadas','observaciones','observaciones_extra'])out[key]=String(input[key]??'').trim().slice(0,['observaciones','observaciones_extra'].includes(key)?2000:250);
- out.excepcion=String(input.excepcion||'').trim();out.validado=input.validado===true;out.reportado=input.reportado===true;out.precedentes=String(input.precedentes||'').slice(0,5000);
+ out.excepcion=String(input.excepcion||'').trim();out.validado=input.validado===true;out.motivo_prioridad=out.tipo==='CONTRATO'&&['REPORTADO','HORARIO'].includes(input.motivo_prioridad)?input.motivo_prioridad:'';
+ out.reportado=out.motivo_prioridad==='REPORTADO';out.precedentes=String(input.precedentes||'').slice(0,5000);
  if(out.tipo==='NIVELACION'){
   out.nivelacion={}
   for(const k of ['antiguedad','turno','dias','titular_61','suplente_61','crm','titular_50','titular_20','suplente_50','suplente_20']){

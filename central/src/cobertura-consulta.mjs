@@ -32,13 +32,13 @@ async function ordenBolsa(db,d,z,config,p){
   if(cat!==base)return {circular:true,cat,base,bloqueo:'Sin listado de Bolsa del periodo no se puede validar una categoría distinta.'}
   return {grupo:anterior?.map(mat=>[mat,''])}
  }
- const {grupos,fecha}=JSON.parse(corte.value)
+ const {grupos,fecha,diasLaborados}=JSON.parse(corte.value)
  const clave=grupoPlaza(z)
  const seleccion=Object.keys(grupos).find(k=>grupos[k].some(([mat])=>mat===d.suplente))
  if(!seleccion)return {bloqueo:'La matrícula no figura en el listado de Bolsa de Trabajo.'}
  const [zona,cat]=seleccion.split(':')
  const circular=cat!==base
- const meta={circular,base,cat,fechaBolsa:fecha,zonaBolsa:zona}
+ const meta={circular,base,cat,fechaBolsa:fecha,zonaBolsa:zona,primerContrato:diasLaborados?.[d.suplente]===0}
  const grupo=grupos[seleccion]
  if(grupo.some(([mat,tc])=>mat===d.suplente&&tc==='02')&&clave!==seleccion)return {...meta,bloqueo:interina}
  if(!clave||zona!==clave[0]||(!circular&&clave!==seleccion))

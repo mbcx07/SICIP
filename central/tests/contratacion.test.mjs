@@ -118,8 +118,15 @@ test('prelación de Bolsa se valida en servidor incluso al modificar la confirma
  DB.db.prepare("INSERT INTO settings VALUES('cobertura_reglas',?)").run(JSON.stringify({bolsa:{DEP1:{21210080:['TESTBASE','ORDEN']}}}))
  const send=x=>call('/api/contratacion/'+b.uuid+'/accion','POST',{version:x.version,accion:'ENVIAR'})
  assert.equal((await send(b)).status,400)
- const edit=await call('/api/contratacion/'+b.uuid,'PUT',{version:b.version,payload:{...payload(),suplente:'ORDEN',reportado:true,precedentes:'TESTBASE'}})
- assert.equal((await send(await edit.json())).status,200)
+ const edit=await call('/api/contratacion/'+b.uuid,'PUT',{version:b.version,payload:{...payload(),suplente:'ORDEN',motivo_prioridad:'REPORTADO',precedentes:'TESTBASE'}})
+ const edited=await edit.json()
+ assert.equal(edited.payload.motivo_prioridad,'REPORTADO')
+ const horario=await call('/api/contratacion/'+b.uuid,'PUT',{version:edited.version,payload:{...edited.payload,motivo_prioridad:'HORARIO'}})
+ const updated=await horario.json()
+ assert.equal(updated.payload.reportado,false)
+ assert.equal((await send(updated)).status,200)
+ const detalle=DB.db.prepare("SELECT detalle FROM contratacion_events WHERE solicitud=? AND accion='ENVIAR'").get(b.uuid)
+ assert.deepEqual(JSON.parse(detalle.detalle).prioridad,{motivo:'HORARIO',matriculas:['TESTBASE']})
 })
 test('programa especial sin titular, límite autorizado de 40 h y saldo propio por unidad',async()=>{
  DB.db.prepare("UPDATE personas SET json=json_set(json,'$.puesto_padron','21210080') WHERE corte=? AND matricula='TESTUSER'").run(cut)
@@ -172,12 +179,15 @@ test('Bolsa por quincena, zona y especialidad: interinas y plazas vigentes no se
  const {criterios}=await import('../src/cobertura-consulta.mjs')
  const db=(sql,...params)=>DB.prepare(sql).bind(...params)
  const grupo=[['INTERINA','02'],['DISPONIBLE','08'],['OCUPADA','08'],['ELEGIDA','08']]
- DB.db.prepare('INSERT INTO settings VALUES(?,?)').run('bolsa08:2026024',JSON.stringify({fecha:'2026-12-16',grupos:{'3:203601:16':grupo}}))
+ DB.db.prepare('INSERT INTO settings VALUES(?,?)').run('bolsa08:2026024',JSON.stringify({fecha:'2026-12-16',diasLaborados:{ELEGIDA:0,DISPONIBLE:1},grupos:{'3:203601:16':grupo}}))
  DB.db.prepare('INSERT INTO plazas VALUES(?,?,?,?,?,?,?)').run(cut,'987','OCUPADA',null,'20360180','DEP',JSON.stringify({fecha_inicio:'2026-12-01',fecha_termino:'2026-12-18'}))
  const z={localidad:'LA PAZ',puesto:'20360180',area_responsabilidad:'216',tipo_contratacion_codigo:'2'}
- const d={...payload(),corte:cut,inicio:'2026-12-16',fin:'2026-12-20',reportado:true,precedentes:'DISPONIBLE'}
+ const d={...payload(),corte:cut,inicio:'2026-12-16',fin:'2026-12-20',motivo_prioridad:'REPORTADO',precedentes:'DISPONIBLE'}
  const info=(suplente,plaza=z,extra={})=>criterios(db,{...d,suplente,...extra},plaza,{matricula:suplente,puesto_padron:plaza.puesto})
  const r=await info('ELEGIDA')
+ assert.equal(r.primerContrato,true)
+ assert.equal((await info('DISPONIBLE')).primerContrato,false)
+ assert.equal((await info('OCUPADA')).primerContrato,false)
  assert.deepEqual(r.pendientes,['DISPONIBLE'])
  assert.equal(r.lista.length,4)
  assert.deepEqual(r.lista.map(x=>x.tc),['02','08','08','08'])
@@ -209,8 +219,8 @@ test('afinidad requiere reportar toda la lista original disponible y respeta el 
  assert.equal(info.circular,true)
  assert.deepEqual(info.pendientes,['ORIGINAL','ANTES'])
  assert.ok(info.original[2].contratos)
- assert.ok(check({...d,reportado:true,precedentes:'ANTES'},{plaza,...info}).errors.length)
- assert.deepEqual(check({...d,reportado:true,precedentes:'ORIGINAL,ANTES'},{plaza,...info}).errors,[])
+ assert.ok(check({...d,motivo_prioridad:'REPORTADO',precedentes:'ANTES'},{plaza,...info}).errors.length)
+ assert.deepEqual(check({...d,motivo_prioridad:'REPORTADO',precedentes:'ORIGINAL,ANTES'},{plaza,...info}).errors,[])
  assert.match((await criterios(db,{...d,suplente:'OTRO'},plaza,{})).bloqueo,/00459_GD/)
  assert.match((await criterios(db,{...d,suplente:'PRIMERO',inicio:d.fin},plaza,{})).bloqueo,/ya tiene contrato/)
 })
@@ -243,6 +253,10 @@ test('papeletas de sustitución y nivelación conservan observaciones y ordenan 
  assert.equal(textoDescansos([0,4,1]),'Lunes, Jueves y Domingo')
  for(const tipo of ['CONTRATO','NIVELACION']){
   const html=printCoverage({payload:{...payload(),tipo,observaciones:'Nota de prueba'},snapshot:{},plan:{}})
+  assert.ok(!html.includes('1er contrato'))
+  const first=printCoverage({payload:{...payload(),tipo,observaciones:'Nota de prueba'},snapshot:{primerContrato:true},plan:{}})
+  assert.equal(first.split('1er contrato').length-1,tipo==='CONTRATO'?2:0)
+  assert.equal(first.split('class="firmante"').length-1,4)
   for(const texto of ['1A74-009-100','Sábado y Domingo','Plaza del titular: 101 · Nota de prueba','class="subtitulo"'])assert.equal(html.split(texto).length-1,2)
  }
 })

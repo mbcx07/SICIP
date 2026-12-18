@@ -118,7 +118,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  const eventos=[add(base,''),add(sup,'')]
  const confirma=add(base,'<label class="cg-check"><input type="checkbox" name="validado">Valido que la información del titular, el motivo y el periodo son correctos.</label>')
  const bolsa=add(sup,'')
- const report=add(sup,'<label class="cg-check"><input type="checkbox" name="reportado">Confirmo que reporté a Bolsa de Trabajo las negativas o la falta de respuesta de las personas con prioridad sin contrato.</label><input type="hidden" name="precedentes">')
+ const report=add(sup,'<label>Motivo por el que no se contrata al personal con prioridad<select name="motivo_prioridad"><option value="">Selecciona el motivo…</option><option value="REPORTADO">Ya se reportó a Bolsa de Trabajo</option><option value="HORARIO">Incompatibilidad de horario que impide la contratación</option></select></label><input type="hidden" name="precedentes">')
  const resumen=add(form,'');firmas.before(resumen);resumen.className='cg-review'
  const acciones=q('[data-send]').parentElement
  const nav=add(form,'<p role="alert" class="coverage-error" data-error></p><div class="coverage-actions"><button type="button" data-back>Anterior</button><button type="button" data-next class="primary">Siguiente</button></div>')
@@ -249,7 +249,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  function refresh(i){
   const d=data(),mat=i?d.suplente:d.titular,node=eventos[i],token=++tokens[i]
   consultas[i]='';node.replaceChildren()
-  if(i){info={};report.hidden=true;bolsa.replaceChildren();f.reportado.checked=false;f.precedentes.value='';actualizarHoras()}
+  if(i){info={};report.hidden=true;bolsa.replaceChildren();f.motivo_prioridad.value='';f.precedentes.value='';actualizarHoras()}
   else {f.validado.checked=false;revisar()}
   if(!mat||!d.inicio||!ready()||!i&&especial())return
   const fin=d.fin>=d.inicio?d.fin:d.inicio
@@ -279,6 +279,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    if(d.tipo!=='CONTRATO')return
    const referencia=r.circular?'<p><b>Categoría de la plaza '+esc(r.base)+' · Suplente '+esc(r.cat)+'</b><br>Oficio 09 E1 61 1A75/00459_GD · Anexo 1 · Política 5.2.55 del procedimiento 1A75-003-010. <a href="/api/contratacion/circular.pdf" target="_blank" rel="noopener">Ver circular (PDF)</a></p>'+([r.base,r.cat].includes('215600')?'<p>Para Químico Clínico verifica las carreras previstas en el CCT.</p>':''):''
    bolsa.innerHTML=referencia
+   if(r.primerContrato&&!r.bloqueo)add(bolsa,'<p class="coverage-note">Observaciones de la papeleta · <b>1er contrato</b></p>')
    if(!r.lista){
     add(bolsa,'<p class="coverage-alert" role="alert">'+esc(r.bloqueo||(r.fuera?'La persona no figura en la lista de esta plaza.':'Bolsa de Trabajo pendiente de carga. El orden de prelación aún no se puede verificar.'))+'</p>')
     return
@@ -295,7 +296,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    add(bolsa,'<h3>Bolsa de Trabajo · Lugar '+r.lista.length+corte+'</h3>'+listado(r.lista))
    if(r.bloqueo)add(bolsa,'<p class="coverage-alert" role="alert">'+esc(r.bloqueo)+'</p>')
    if(r.pendientes.length){
-    add(bolsa,'<p class="coverage-alert">Hay '+r.pendientes.length+' suplente(s) con prioridad sin contrato. Consulta a Personal y reporta el resultado a Bolsa de Trabajo para continuar.</p>')
+    add(bolsa,'<p class="coverage-alert">Hay '+r.pendientes.length+' suplente(s) con prioridad sin contrato. Verifica si ya se reportaron a Bolsa de Trabajo o si su horario impide la contratación. Selecciona el motivo para continuar.</p>')
     report.hidden=false;f.precedentes.value=r.pendientes.join(',')
    }
   }).catch(e=>{if(token===tokens[i]){node.textContent=e.message;const b=document.createElement('button');b.type='button';b.textContent='Reintentar';b.onclick=()=>refresh(i);node.append(b)}})
