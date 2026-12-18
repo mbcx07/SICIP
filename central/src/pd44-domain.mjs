@@ -1,3 +1,4 @@
+import catalogo from './pd44-catalogo.json' with {type:'json'};
 // Adapted from PD44-codigo/lib/validation.mjs supplied by the user.
 export const OPERACIONES={PAGO:'Pago',DESCUENTO:'Descuento',REINTEGRO:'Reintegro',EXCLUSION:'Exclusión',AJUSTE:'Ajuste al histórico de acumulados'};
 export const ESTADOS={BORRADOR:'Borrador',ENVIADA:'En tránsito',RECIBIDA_PERSONAL:'Recibida en Personal',EN_REVISION:'En revisión',PROCEDENTE:'Procedente',IMPROCEDENTE:'Improcedente',ACTUALIZADA_SIAP:'Actualizada en SIAP',CONCLUIDA:'Concluida',DEVUELTA:'Devuelta',CANCELADA:'Cancelada'};
@@ -10,6 +11,15 @@ export function quincenaFecha(v){if(!fechaPD44(v))throw Error('Fecha de incidenc
 const text=(v,max=250)=>{if(v==null)return '';if(typeof v!=='string'||v.trim().length>max)throw Error('Revisa la longitud de los campos.');return v.trim();};
 export function validarPD44(b){
  const d={};for(const [k,max]of [['operacion',30],['concepto',60],['del',10],['al',10],['quincena_proceso',7],['motivo',4000],['fundamento',1500],['soporte',1000],['jefe',80],['ooad',160],['dependencia',200],['motivo_fuente',500],['pago',250],['descuento',250]])d[k]=text(b[k],max);
+ if(b.original===true){
+  d.levanta=text(b.levanta,80);
+  if(!d.levanta||!conceptosPD44.includes(d.concepto)||!catalogo.ANEXA.includes(d.soporte)||!d.dependencia||!d.motivo||!d.jefe||
+     !fechaPD44(d.del)||d.del<'2018-01-01'||!fechaPD44(d.al)||d.al<d.del||!/^20[0-9]{2}$/.test(b.anio))
+   throw Error('Revisa adscripción, periodo, concepto, año, anexos, motivo y jefe de la dependencia.');
+  return {...d,original:true,anio:String(b.anio),operacion:d.descuento&&!d.pago?'DESCUENTO':d.pago&&!d.descuento?'PAGO':'',
+   ooad:'03 Baja California Sur',quincena_incidencia:quincenaFecha(d.del),quincena_proceso:'',fundamento:'',anexos:d.soporte.split(/, | Y /).length,
+   motivo_fuente:'Datos del padrón de captura PD44, independientes del periodo reclamado.'};
+ }
  if(!OPERACIONES[d.operacion]||!d.concepto||!fechaPD44(d.del)||!fechaPD44(d.al)||d.al<d.del||!quincenaPD44(d.quincena_proceso)||!d.motivo||!d.fundamento||!d.jefe||!d.ooad||!d.dependencia)throw Error('Completa operación, concepto, fechas, quincena de proceso, motivo, fundamento y firmante.');
  d.quincena_incidencia=quincenaFecha(d.del);d.anexos=Number(b.anexos||0);if(!Number.isSafeInteger(d.anexos)||d.anexos<0||d.anexos>999)throw Error('Número de anexos inválido.');return d;
 }

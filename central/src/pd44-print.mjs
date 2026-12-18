@@ -2,7 +2,38 @@ import formats from './contratacion-formatos.json' with {type:'json'};
 import {OPERACIONES,REPORTES} from './pd44-domain.mjs';
 const e=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const date=v=>String(v||'').slice(0,10).split('-').reverse().join('/');
+import plantilla from './pd44-formato.mjs';
+function original(r,qr){
+ const d=r.payload,s=r.snapshot;
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('es-MX',{day:'2-digit',month:'2-digit',year:'2-digit',timeZone:'America/Mazatlan'}).formatToParts(new Date(r.created_at)).map(x=>[x.type,x.value]));
+ const values={ADSCRIP:d.dependencia,DIA:parts.day,MES:parts.month,ANO:parts.year,FOLIO:r.folio,
+  NOMBRE:(s.nombre_original||s.nombre).replaceAll('/',' '),MATRICULA:r.matricula,CATEGORIA:s.categoria,
+  INCID:d.concepto,ANEXA:d.soporte,DEL:d.del,AL:d.al,MOTIVO:d.motivo,JEFEDEP:s.jefe,
+  LEVANTA:d.levanta||r.creator,AUTORIZO:d.autorizo,ACTUALIZO:d.actualizo,OBS:d.observaciones};
+ const html=plantilla.replace(/@([A-Z0-9_]+)@/g,(_,key)=>{
+  if(key==='LOGO')return `<img src="${formats.CONTRATO.logo}" width="48" alt="IMSS">`;
+  if(key==='QR')return `<aside>${qr}</aside>`;
+  if(key.startsWith('R')){
+   const [group,index,col]=key.slice(1).split('_'),name=Object.keys(REPORTES)[group];
+   return e(d.reportes?.[name]?.[index]?.[REPORTES[name][col]]||(+col===0?r.matricula:+col===1&&+group!==1&&+index===0?d.concepto:''));
+  }
+  return e(values[key]);
+ });
+ return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>${e(r.folio)} · 1A74-009-141</title>
+ <style>@page{size:letter portrait;margin:8mm}body{margin:0;font:10pt Arial,sans-serif;text-align:center}
+ .page{position:relative;margin:auto;width:625px;break-after:page}.page:last-child{break-after:auto}
+ aside{position:absolute;top:0;right:-61px}aside img{width:58px;height:58px;image-rendering:pixelated}
+ table{border-collapse:collapse;table-layout:fixed;width:625px}td{padding:0;overflow-wrap:anywhere;vertical-align:middle}
+ .page .x75,.page .x83,.page .x88,.page .x66,.page .x65{font-size:8pt}
+ .page .x143{font-size:6.3pt;vertical-align:middle}
+ .page .x237{writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap}
+ .page .x170{font-size:9pt;white-space:pre-wrap}
+ .page .x73,.page .x145,.page .x162{vertical-align:middle}
+ .page tr:first-child td:first-child{border-left:1px solid black;border-top:1px solid black}
+ </style></head><body>${html}</body></html>`;
+}
 export function pd44HTML(r,{qr=''}={}){
+ if(r.payload.original)return original(r,qr);
  const d=r.payload,s=r.snapshot,names=String(s.nombre_original||'').split('/'),legalName=names.length>=3?names.join(' '):s.nombre;
  const cell=(label,value,cls='')=>`<td class="${cls}"><small>${e(label)}</small><div>${e(value)}</div></td>`;
  const signatures=()=>`<table class="signs"><tr>${[['ELABORÓ REPORTE(S)',d.elaboro],['AUTORIZÓ JEFA O JEFE DE LA OFICINA',d.autorizo],['ACTUALIZÓ EN SIAP',d.actualizo]].map(([l,v])=>`<td><small>${l}</small><div>${e(v)}</div><span>Nombre y firma</span></td>`).join('')}</tr></table>`;

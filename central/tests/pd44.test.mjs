@@ -31,3 +31,16 @@ test('Histórico PD44 preserva folio y restringe consultas a administración',as
  for(const q of ['12345','PRUEBA','123'])assert.deepEqual(await (await api('/api/pd44/historico?q='+q)).json(),{total:1,registros:[row]});
  assert.equal((await api('/api/pd44/historico?offset=-1')).status,400);
 });
+test('PD44 original registra el periodo reclamado con el padrón activo y conserva el operador',async()=>{
+ const b={...input(),original:true,levanta:'TESTUSER',anio:'2025',soporte:'TARJETON, SARB Y CONTRATO',fundamento:'',quincena_proceso:'',operacion:'',motivo_fuente:''};
+ assert.equal((await api('/api/pd44','POST',{...b,levanta:'DESCONOCIDA'})).status,400);
+ assert.throws(()=>validarPD44({...b,soporte:''}));
+ const row=await (await api('/api/pd44','POST',b)).json();
+ assert.equal(row.creator,'TESTADMIN');assert.equal(row.payload.levanta,'TESTUSER');
+ assert.equal(row.payload.quincena_incidencia,'2025001');
+ assert.equal((await (await api('/api/pd44','POST',b)).json()).uuid,row.uuid);
+ const html=pd44HTML(row,{qr:'<img alt="QR">'});assert.match(html,/TARJETON, SARB Y CONTRATO/);
+ assert.equal(html.match(/<section class="page">/g).length,2);
+ assert.equal(html.match(/alt="QR"/g).length,1);
+ assert.doesNotMatch(html,/<\?php|@[A-Z0-9_]+@/);
+});
