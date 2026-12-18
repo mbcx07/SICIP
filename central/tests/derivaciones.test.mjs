@@ -35,3 +35,31 @@ test('acuse por folio, envío inmediato y reporte del emisor por día local y de
  assert.equal((await ok(base.replace('11-11','11-12')+'&destino=TESTJEFE')).documentos.length,0);
  assert.equal((await call(base.replace('11-11','11-31'))).status,400);
 });
+test('recepción filtra por unidad del trabajador aunque reciba otra unidad',async()=>{
+ DB.db.exec(`INSERT INTO unidades_servicio VALUES('H9','Hospital 9',1,1,'TESTADMIN','2026-12-01');
+ INSERT OR REPLACE INTO personal_unidades VALUES('TESTUSER','H9',1,'TESTADMIN','2026-12-01');
+ INSERT OR REPLACE INTO personal_unidades VALUES('TESTJEFE','OOAD',1,'TESTADMIN','2026-12-01');`);
+ const a=await ok('/api/recepcion/documentos','TESTADMIN','POST',capture('Unidad A'));
+ const b=await ok('/api/recepcion/documentos','TESTADMIN','POST',{...capture('Unidad B'),trabajadorMatricula:'TESTJEFE'});
+ const pref='/api/unidades/preferencias',docs='/api/recepcion/documentos',carga='/api/recepcion/carga';
+ let version=(await ok(pref)).version;
+ async function elegir(claves){version=(await ok(pref,'TESTADMIN','PUT',{claves,version})).version;}
+ await elegir(['H9']);
+ for(const path of [docs,carga]){
+  const data=await ok(path);
+  assert.equal(data.documentos.find(x=>x.id===a.id).unidad_nombre,'Hospital 9');
+  assert.ok(data.documentos.every(x=>x.unidad_trabajador==='H9'));
+  assert.ok(!data.tipos.includes('Unidad B'));
+ }
+ const reporte='/api/recepcion/mis-derivaciones?fecha=2026-11-11';
+ assert.equal((await ok(reporte+'&destino=TESTJEFE')).documentos.length,2);
+ await elegir(['OOAD']);
+ assert.equal((await ok(reporte)).destinos.length,0);
+ assert.equal((await ok(reporte+'&destino=TESTJEFE')).documentos.length,0);
+ assert.ok((await ok(docs)).documentos.some(x=>x.id===b.id));
+ assert.ok(!(await ok(docs)).documentos.some(x=>x.id===a.id));
+ await elegir(['__SIN_UNIDAD__']);
+ assert.ok((await ok(docs)).documentos.every(x=>!x.unidad_trabajador));
+ await elegir(null);
+ assert.ok((await ok(docs)).documentos.some(x=>x.id===a.id));
+});
