@@ -69,10 +69,10 @@ export async function openPD44(button){
   <div class="pd-bar"><strong data-count></strong><button data-reset>Limpiar filtros</button>
   ${perms.analiza?'<button data-mine>Asignadas a mí</button>':''}
   <button data-export>Exportar página</button><button data-refresh>Actualizar</button></div>
-  <div class="pd-bar"><b data-n></b><button data-clear>Desmarcar</button><button data-send="OOAD">Enviar al OOAD</button>
+  <div class="pd-bar"><b data-n></b><button data-clear>Desmarcar</button><button data-send="OOAD">Enviar al OOAD e imprimir relación</button>
   ${perms.recibe?'<button data-send="ASIGNAR">Derivar a analista</button>':''}
   ${perms.analiza?'<button data-send="UNIDAD">Devolver a unidad</button>':''}
-  </div><div data-job></div>${perms.admin?`<form data-link class="pd-bar"><label>Unidad de origen<select required><option value="">Seleccionar…</option>${unitOptions()}</select></label><button>Vincular folios seleccionados</button></form>`:''}<div class="pd-scroll"></div>
+  </div><div data-job></div><div data-saved role="status"></div>${perms.admin?`<form data-link class="pd-bar"><label>Unidad de origen<select required><option value="">Seleccionar…</option>${unitOptions()}</select></label><button>Vincular folios seleccionados</button></form>`:''}<div class="pd-scroll"></div>
   <div class="pd-bar"><button data-prev>Anterior</button><span data-page></span><button data-next>Siguiente</button></div></section>`;
   const el=s=>body.querySelector(s),f=el('form');
   for(const [k,v] of filters)if(f.elements[k])f.elements[k].value=v;
@@ -83,7 +83,7 @@ export async function openPD44(button){
   const sync=()=>{
    el('[data-n]').textContent=selection.size+' seleccionados';
    el('[data-all]').checked=rows.length>0&&rows.every(r=>selection.has(r.id));
-   for(const b of body.querySelectorAll('[data-send]'))b.disabled=!selection.size||[...selection.values()].some(r=>r.estado!==({OOAD:'ENVIADA',ASIGNAR:'RECIBIDA_PERSONAL',UNIDAD:'ATENDIDA'})[b.dataset.send]);
+   for(const b of body.querySelectorAll('[data-send]'))b.disabled=!selection.size;
   };
   function draw(){
    if(el('[data-link]'))el('[data-link]').style.display=filters.get('unidad')==='pendiente'?'flex':'none';
@@ -97,13 +97,14 @@ export async function openPD44(button){
      <td><b>${r.folio}</b><small>${esc(r.created_at.length>10?new Date(r.created_at).toLocaleDateString('es-MX',{timeZone:'America/Mazatlan'}):r.created_at.split('-').reverse().join('/'))}</small></td>
      <td>${esc(s.nombre||'Sin identificar')}<small>${esc(r.matricula)}</small></td><td>${esc(s.unidad_nombre||s.adscripcion||'Por validar')}</td>
      <td title="${esc(d.motivo)}">${esc(d.concepto||'—')}</td><td>${esc(d.respondio?.nombre||d.asignacion?.nombre||d.operativo||d.analista_previo||'—')}</td>
-     <td>${esc(ESTADOS[r.estado])}${deadline(r)}<small>${esc(d.resolucion||'')}</small></td><td><button data-open="${i}">Ver</button></td></tr>`;
+     <td>${esc(ESTADOS[r.estado])}${deadline(r)}${['UNIDAD','ASIGNAR','OOAD'].map(k=>d[k]&&(k!=='ASIGNAR'||perms.central)?'<button type="button" data-reprint="'+esc(d[k])+'">Reimprimir · '+({OOAD:'OOAD',ASIGNAR:'Analista',UNIDAD:'Unidad'})[k]+'</button>':'').join('')}<small>${esc(d.resolucion||'')}</small></td><td><button data-open="${i}">Ver</button></td></tr>`;
    }).join('')}</tbody></table>${rows.length?'':'<p>Sin resultados para estos filtros.</p>'}`;
    el('.pd-scroll').scrollTop=0;
    const mark=(i,v)=>{const r=rows[i];if(v)selection.set(r.id,r);else selection.delete(r.id);sync();};
    el('[data-all]').onchange=e=>{const v=e.target.checked;body.querySelectorAll('[data-i]').forEach(x=>{x.checked=v;mark(x.dataset.i,v);});};
    body.querySelectorAll('[data-i]').forEach(x=>x.onchange=()=>mark(x.dataset.i,x.checked));
    body.querySelectorAll('[data-open]').forEach(x=>x.onclick=()=>work(()=>detail(rows[x.dataset.open].uuid),x));
+   body.querySelectorAll('[data-reprint]').forEach(b=>b.onclick=()=>work(async()=>imprimirRelacion(await flujo('relacion?codigo='+encodeURIComponent(b.dataset.reprint))),b));
    sync();
   }
   draw();
@@ -128,13 +129,40 @@ export async function openPD44(button){
   };
   body.querySelectorAll('[data-send]').forEach(b=>b.onclick=()=>{
    const action=b.dataset.send,job=el('[data-job]');
-   job.innerHTML=`<form class="coverage-card">${action==='ASIGNAR'?'<label>Derivar a · nombre o matrícula del analista<input name="analista" required list="pd-analistas"></label><datalist id="pd-analistas"></datalist>':''}
-   <button class="primary">Confirmar e imprimir relación</button> <button type="button">Cancelar</button></form>`;
-   const form=job.querySelector('form');form.querySelector('[type=button]').onclick=()=>job.replaceChildren();
+   const chosen=[...selection.values()],expected={OOAD:'ENVIADA',ASIGNAR:'RECIBIDA_PERSONAL',UNIDAD:'ATENDIDA'}[action];
+   const wrong=chosen.filter(r=>r.estado!==expected),missing=chosen.filter(r=>!r.snapshot.unidad_clave);
+   const folios=items=>items.slice(0,5).map(r=>r.folio).join(', ')+(items.length>5?'…':'');
+   let warning='';
+   if(!chosen.length)warning='Selecciona al menos un folio.';
+   else if(chosen.length>500)warning='Selecciona hasta 500 folios por relación.';
+   else if(wrong.length)warning='Selecciona únicamente folios en estado «'+ESTADOS[expected]+'». Revisa '+folios(wrong)+'.';
+   else if(action!=='ASIGNAR'&&missing.length)warning='Falta vincular la unidad de '+folios(missing)+'. '+(perms.admin?'Usa el filtro «Sin unidad vinculada» para asignarla.':'Solicita la vinculación a Administración.');
+   else if(action!=='ASIGNAR'&&new Set(chosen.map(r=>r.snapshot.unidad_clave)).size>1)warning='La relación requiere una sola unidad. Filtra por unidad y selecciona sus folios.';
+   job.innerHTML=`<dialog style="width:min(90vw,540px);border:1px solid #ccdcd5;border-radius:16px;color:#123d33" aria-labelledby="pd-job-title"><form>
+    <h3 id="pd-job-title">${esc(b.textContent)}</h3>
+    <p>${chosen.length} folio(s) · ${esc([...new Set(chosen.map(r=>r.snapshot.unidad_nombre||r.snapshot.unidad_clave||'Sin unidad'))].join(', '))}</p>
+    <div style="max-height:20vh;overflow:auto">${chosen.map(r=>esc(r.folio)).join(', ')}</div>
+    ${!warning&&action==='ASIGNAR'?'<label>Derivar a · nombre o matrícula del analista<input name="analista" required list="pd-analistas"></label><datalist id="pd-analistas"></datalist>':''}
+    <p role="alert" style="color:#932238">${esc(warning)}</p>
+    <div class="coverage-actions">${warning?'':'<button class="primary">Confirmar e imprimir relación</button>'}<button type="button">${warning?'Revisar selección':'Cancelar'}</button></div></form></dialog>`;
+   const dialog=job.querySelector('dialog'),form=dialog.querySelector('form'),cancel=form.querySelector('[type=button]');
+   cancel.onclick=()=>dialog.close();dialog.oncancel=e=>{if(cancel.disabled)e.preventDefault();};
+   dialog.onclose=()=>dialog.remove();dialog.showModal();
    if(form.elements.analista)wirePicker(form.elements.analista,form.querySelector('datalist'),()=>cfg.corte||S().current?.id);
-   form.onsubmit=e=>{e.preventDefault();work(async()=>{
-    const result=await flujo(action,{casos:[...selection.values()].map(({id,version})=>({id,version})),analista:form.elements.analista?.value});
-    selection.clear();job.replaceChildren();imprimirRelacion(result.relacion);msg('Relación registrada · '+result.cantidad+' folios.');await reload();
+   form.onsubmit=e=>{e.preventDefault();if(warning)return;work(async()=>{
+    cancel.disabled=true;
+    let result;
+    try{
+     if(typeof window.qrcode!=='function')throw Error('No se cargó el generador de QR. Recarga la página antes de enviar.');
+     result=await flujo(action,{casos:chosen.map(({id,version})=>({id,version})),analista:form.elements.analista?.value});
+    }catch(error){form.querySelector('[role=alert]').textContent=error.message;cancel.disabled=false;return;}
+    dialog.close();selection.clear();sync();
+    const saved=el('[data-saved]');
+    saved.innerHTML=`Relación registrada · ${result.cantidad} folio(s). <button type="button">Volver a imprimir relación</button>`;
+    const retry=saved.querySelector('button');
+    retry.onclick=()=>work(()=>imprimirRelacion(result.relacion),retry);
+    try{imprimirRelacion(result.relacion);}catch{msg('La relación quedó registrada. Usa «Volver a imprimir relación» sin repetir el envío.',true);}
+    await reload();
    },e.submitter);};
   });
  }
@@ -238,7 +266,7 @@ export async function openPD44(button){
    ${d.asignacion?`<p>Asignación · ${esc(d.asignacion.fecha)} · ${deadline(r)}</p>`:''}
    ${d.recepcion_previa>'0000-00-00'?'<p>Recepción original · '+esc(d.recepcion_previa)+'</p>':''}
    ${d.resolucion?`<h3>${esc(d.resolucion)}</h3><p>${esc(d.conclusion)}</p><p>${esc(d.causa)} · ${esc(d.atencion)} · Respondió ${esc(d.respondio?.nombre||d.operativo||d.analista_previo)}</p>`:''}
-   <div class="coverage-actions">${[['OOAD','Envío al OOAD'],['ASIGNAR','Derivación a analista'],['UNIDAD','Retorno a unidad']].map(([k,label])=>d[k]?`<button data-code="${esc(d[k])}">Imprimir · ${label}</button>`:'').join('')}</div>
+   <div class="coverage-actions">${[['OOAD','Envío al OOAD'],['ASIGNAR','Derivación a analista'],['UNIDAD','Retorno a unidad']].map(([k,label])=>d[k]&&(k!=='ASIGNAR'||cfg.permisos.central)?`<button data-code="${esc(d[k])}">Imprimir · ${label}</button>`:'').join('')}</div>
    ${assigned?`<form class="coverage-card"><div class="coverage-grid">
     <label>Resolución<select name="resultado"><option>Procedente</option><option>Improcedente</option><option>Previamente pagada</option></select></label>
     <label>Quincena de pago (AAAAQQQ)<input name="quincena" maxlength="7" required></label></div>
