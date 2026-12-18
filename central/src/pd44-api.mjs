@@ -31,7 +31,7 @@ export async function pd44API(request,env,h){
   if(r.payload.original)assert(ctx.analiza&&r.estado==='EN_REVISION'&&r.payload.asignacion?.matricula===u.matricula,403,'El análisis corresponde al analista asignado.');
   return r;
  }});if(rates)return rates;
- if(path==='/api/pd44/config'&&method==='GET')return json({estados:ESTADOS,operaciones:OPERACIONES,conceptos:conceptosPD44,permisos:{...ctx,capturar:desk&&(ctx.admin||!!ctx.unidad),analista:can('analista'),autorizar:can('autorizar'),siap:can('siap')},tabulador_disponible:!!(await run(env,'SELECT id FROM pd44_tabuladores LIMIT 1').first())});
+ if(path==='/api/pd44/config'&&method==='GET')return json({corte:(await run(env,"SELECT value FROM settings WHERE key='active'").first())?.value,estados:ESTADOS,operaciones:OPERACIONES,conceptos:conceptosPD44,permisos:{...ctx,capturar:desk&&(ctx.admin||!!ctx.unidad),analista:can('analista'),autorizar:can('autorizar'),siap:can('siap')},tabulador_disponible:!!(await run(env,'SELECT id FROM pd44_tabuladores LIMIT 1').first())});
  if(path==='/api/pd44/personas'&&method==='GET'){assert(desk,403,'Consulta reservada a Personal.');const c=await current(env,url.searchParams.get('corte')||undefined),q=searchKey(url.searchParams.get('q')||'');assert(q.length>=1&&q.length<=100,400,'Escribe nombre, matrícula o plaza.');return json((await buscarDirectorio(env,run,c,q)).map(p=>({matricula:p.matricula,nombre:p.nombre}))); }
  if(path==='/api/pd44/trabajador'&&method==='GET'){
   assert(desk,403,'Consulta reservada a Personal.');const mat=url.searchParams.get('matricula')||'',q=url.searchParams.get('quincena')||'',requested=url.searchParams.get('corte');

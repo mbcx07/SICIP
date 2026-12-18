@@ -4,8 +4,20 @@ from playwright.async_api import async_playwright
 async def main():
  async with async_playwright() as pw:
   b=await pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);ctx=await b.new_context(viewport={'width':1440,'height':1000});await ctx.route('https://**/*',lambda r:r.abort());p=await ctx.new_page();errors=[];p.on('pageerror',lambda e:errors.append(str(e)))
-  print('login',flush=True);await p.goto('http://127.0.0.1:8010/');await p.locator('input[type=text]').first.fill('TESTADMIN');await p.locator('input[type=password]').fill('PruebaSegura123!');await p.get_by_role('button',name='Iniciar Sesión',exact=True).click();print('esperando módulo',flush=True);await p.wait_for_function('!!window.SICIPPersonal?.pd44');await p.locator('[data-sicip-depto-btn]').click();await p.locator('[data-personal-pd44]').click();panel=p.locator('[data-sicip-module-panel="pd44"]');await panel.get_by_role('button',name='Nueva reclamación',exact=True).click()
-  print('captura',flush=True);f=panel.locator('[data-lookup]');await f.locator('[name=matricula]').fill('TESTUSER');await f.get_by_role('button',name='Buscar trabajador').click()
+  print('login',flush=True);await p.goto('http://127.0.0.1:8010/');await p.locator('input[type=text]').first.fill('TESTADMIN');await p.locator('input[type=password]').fill('PruebaSegura123!');await p.get_by_role('button',name='Iniciar Sesión',exact=True).click();print('esperando módulo',flush=True);await p.wait_for_function('!!window.SICIPPersonal?.pd44');await p.locator('[data-sicip-depto-btn]').click();
+  release=asyncio.Event()
+  async def slow(route):
+   await release.wait()
+   await route.continue_()
+  await p.route('**/api/pd44?*',slow)
+  await p.locator('[data-personal-pd44]').click();panel=p.locator('[data-sicip-module-panel="pd44"]');await panel.get_by_role('button',name='Nueva reclamación',exact=True).click()
+  print('captura',flush=True);f=panel.locator('[data-lookup]');await f.locator('[name=matricula]').fill('TESTUSER')
+  async with p.expect_response(lambda r:'/api/pd44?' in r.url) as pending:
+   release.set()
+  await (await pending.value).body()
+  await p.wait_for_timeout(150)
+  assert await f.locator('[name=matricula]').input_value()=='TESTUSER'
+  await f.get_by_role('button',name='Buscar trabajador').click()
   f=panel.locator('[data-capture] form');await f.locator('[name=del]').fill('2026-10-16');await f.locator('[name=al]').fill('2026-10-31')
   await f.locator('[name=concepto]').select_option('35');await f.locator('[name=soporte]').select_option(index=1)
   await f.locator('[name=motivo]').fill('Reintegro de descuento sintético para validación.');await f.locator('[name=jefe]').fill('TESTADMIN')

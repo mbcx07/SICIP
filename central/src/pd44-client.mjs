@@ -9,13 +9,14 @@ import {pd44HTML} from './pd44-print.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const S=()=>window.SICIPCentral,A=(p,opt)=>S().api(p,opt),post=(p,d)=>A(p,{method:'POST',body:JSON.stringify(d)}),options=(map,current='')=>Object.entries(map).map(([k,v])=>`<option value="${esc(k)}" ${k===current?'selected':''}>${esc(v)}</option>`).join('');
 export async function openPD44(button){
- const p=document.createElement('section');p.className='sicip-coberturas personal-module';p.dataset.sicipModulePanel='pd44';p.innerHTML='<header class="coverage-head"><div><p>Departamento de Personal</p><h1>Reclamaciones · Inclusión y exclusión</h1><p>PD44 · Formato 1A74-009-141</p></div><button type="button" data-new>Nueva reclamación</button></header><p data-message role="status" aria-live="polite"></p><div data-body></div>';window.SICIPModuleHost.mount(p,button);const body=p.querySelector('[data-body]'),status=p.querySelector('[data-message]');let rows=[],cfg,cuts,view='list',selected,page=0,more=false,busy=false,drawRows;
- const msg=(t,error=false)=>{status.textContent=t;status.className=error?'coverage-alert coverage-error':'coverage-note';};
- async function work(fn,b){if(busy)return;busy=true;if(b)b.disabled=true;try{await fn();}catch(e){msg(e.message,true);}finally{busy=false;if(b)b.disabled=false;}}
+ const p=document.createElement('section');p.className='sicip-coberturas personal-module';p.dataset.sicipModulePanel='pd44';p.innerHTML='<header class="coverage-head"><div><p>Departamento de Personal</p><h1>Reclamaciones · Inclusión y exclusión</h1><p>PD44 · Formato 1A74-009-141</p></div><button type="button" data-new disabled>Nueva reclamación</button></header><p data-message role="status" aria-live="polite"></p><div data-body></div>';window.SICIPModuleHost.mount(p,button);const body=p.querySelector('[data-body]'),status=p.querySelector('[data-message]');let rows=[],cfg,cuts,view='list',selected,page=0,more=false,busy=false,drawRows;
+ const msg=(t,error=false)=>{status.textContent=t;if(error)status.scrollIntoView({block:'nearest'});status.className=error?'coverage-alert coverage-error':'coverage-note';};
+ const create=p.querySelector('[data-new]');
+ async function work(fn,b){if(busy)return;busy=true;create.disabled=true;msg('');if(b)b.disabled=true;try{await fn();}catch(e){msg(e.message,true);}finally{busy=false;if(b)b.disabled=false;create.disabled=!cfg?.permisos.capturar;}}
  const field=(name,label,value='',type='text',required=true)=>`<label>${esc(label)}<input name="${name}" type="${type}" value="${esc(value)}" ${required?'required':''} ${type==='text'?'maxlength="250"':''}></label>`;
  const area=(name,label,value='',required=false,max=4000)=>`<label>${esc(label)}<textarea name="${name}" maxlength="${max}" ${required?'required':''}>${esc(value)}</textarea></label>`;
  const getData=f=>Object.fromEntries(new FormData(f));
- window.addEventListener('sicip:unidades-cambiadas',()=>{if(p.isConnected&&view==='list')work(async()=>{selection.clear();page=0;await refresh();list();});});
+ window.addEventListener('sicip:unidades-cambiadas',()=>{if(p.isConnected&&view==='list'&&cfg){selection.clear();page=0;loadList();}});
  const filters=new URLSearchParams(),selection=new Map();
  let total=0,sequence=0,units=[];
  const unitOptions=()=>units.map(u=>`<option value="${esc(u.clave)}">${esc(u.nombre)}</option>`).join('');
@@ -30,6 +31,17 @@ export async function openPD44(button){
   const today=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Mazatlan'}).format(new Date());
   const days=45-Math.floor((Date.parse(today)-Date.parse(r.payload.asignacion.fecha))/86400000);
   return `<b style="color:${days<=0?'#ad1837':days<=10?'#905400':'#00654c'}">${days<0?'Vencida · '+(-days)+' días':days===0?'Vence hoy':days+' días restantes'}</b>`;
+ }
+ async function loadList(){
+  view='list';
+  body.innerHTML='<p role="status">Consultando reclamaciones…</p>';
+  try{if(await refresh()&&p.isConnected&&view==='list')list();}
+  catch(error){
+   if(view!=='list'||!p.isConnected)return;
+   msg(error.message,true);
+   body.innerHTML='<button type="button">Reintentar consulta</button>';
+   body.querySelector('button').onclick=loadList;
+  }
  }
  function list(){
   msg('');view='list';const perms=cfg.permisos;
@@ -119,7 +131,7 @@ export async function openPD44(button){
    job.innerHTML=`<form class="coverage-card">${action==='ASIGNAR'?'<label>Derivar a · nombre o matrícula del analista<input name="analista" required list="pd-analistas"></label><datalist id="pd-analistas"></datalist>':''}
    <button class="primary">Confirmar e imprimir relación</button> <button type="button">Cancelar</button></form>`;
    const form=job.querySelector('form');form.querySelector('[type=button]').onclick=()=>job.replaceChildren();
-   if(form.elements.analista)wirePicker(form.elements.analista,form.querySelector('datalist'),()=>S().current.id);
+   if(form.elements.analista)wirePicker(form.elements.analista,form.querySelector('datalist'),()=>cfg.corte||S().current?.id);
    form.onsubmit=e=>{e.preventDefault();work(async()=>{
     const result=await flujo(action,{casos:[...selection.values()].map(({id,version})=>({id,version})),analista:form.elements.analista?.value});
     selection.clear();job.replaceChildren();imprimirRelacion(result.relacion);msg('Relación registrada · '+result.cantidad+' folios.');await reload();
@@ -128,20 +140,21 @@ export async function openPD44(button){
  }
  async function wirePicker(input,list,corte){let seq=0,timer;input.oninput=()=>{const ticket=++seq;clearTimeout(timer);timer=setTimeout(async()=>{if(input.value.length<2)return;try{const found=await A('/api/pd44/personas?corte='+encodeURIComponent(corte())+'&q='+encodeURIComponent(input.value));if(ticket===seq)list.innerHTML=found.map(x=>`<option value="${esc(x.matricula)}">${esc(x.nombre)}</option>`).join('');}catch(e){msg(e.message,true);}},200);};}
  function original(existing){
-  view='form';
-  const d=existing?.payload||{},key=crypto.randomUUID(),corte=existing?.corte||S().current.id;
+  sequence++;view='form';
+  const d=existing?.payload||{},key=crypto.randomUUID(),corte=existing?.corte||cfg.corte||S().current?.id;
   body.innerHTML=`<form data-lookup class="coverage-card"><h2>Nueva reclamación PD44</h2>
-    ${field('matricula','Matrícula del trabajador',existing?.matricula||'')}<datalist id="pd44-people"></datalist>
+    ${field('matricula','Matrícula del trabajador',existing?.matricula||'')}
     <div class="coverage-actions"><button class="primary">Buscar trabajador</button><button type="button" data-cancel>Volver</button></div>
     </form><div data-capture></div>`;
   const lookup=body.querySelector('form'),mat=lookup.elements.matricula,target=body.querySelector('[data-capture]');
-  lookup.querySelector('[data-cancel]').onclick=list;
-  mat.setAttribute('list','pd44-people');
-  wirePicker(mat,body.querySelector('datalist'),()=>corte);
+  lookup.querySelector('[data-cancel]').onclick=loadList;
+  vincularBusquedaTrabajador(mat,{corte:()=>corte,notify:false});
+  mat.focus();
   lookup.onsubmit=e=>{e.preventDefault();work(async()=>{
    const id=mat.value.trim();
    const {persona,corte:base}=await A('/api/pd44/trabajador?'+new URLSearchParams({matricula:id,corte}));
-   if(id!==mat.value.trim())return;
+   if(id!==mat.value.trim()||!lookup.isConnected)return;
+   if(!persona)throw Error('No se pudo consultar el padrón. Vuelve a abrir Reclamaciones.');
    render(persona,base);
   },e.submitter);};
   if(existing)render(existing.snapshot,{id:corte,quincena:existing.quincena});
@@ -162,16 +175,20 @@ export async function openPD44(button){
     ${choose('soporte','Documentos que anexa',catalogo.ANEXA,d.soporte)}
     </div>${area('motivo','Motivo de la reclamación',d.motivo,true)}
     <div class="coverage-grid">${field('jefe','Jefe de la dependencia · nombre o matrícula',d.jefe)}
-    <datalist id="pd44-boss"></datalist><label>Elabora<input value="${esc(S().user.nombre)} · ${esc(S().user.matricula)}" readonly></label></div>
+    <label>Elabora<input value="${esc(S().user.nombre)} · ${esc(S().user.matricula)}" readonly></label></div>
     <div class="coverage-actions"><button class="primary">Registrar documento</button>
     <button type="button" data-back>${existing?'Cancelar':'Cambiar trabajador'}</button></div></form>`;
    const f=target.querySelector('form'),x=f.elements;
    if(x.unidad)x.unidad.value=existing?.snapshot.unidad_clave||cfg.permisos.unidad||'';
-   x.jefe.setAttribute('list','pd44-boss');x.jefe.readOnly=!!existing;
-   wirePicker(x.jefe,target.querySelector('datalist'),()=>corte);
+   x.jefe.readOnly=!!existing;
+   if(!existing)vincularBusquedaTrabajador(x.jefe,{corte:()=>corte,notify:false});
    x.del.min='2018-01-01';x.al.min=d.del||x.del.min;
    x.del.onchange=()=>{x.al.min=x.del.value||x.del.min;x.anio.value=x.del.value.slice(0,4);};
    f.querySelector('[data-back]').onclick=()=>{if(existing)return list();target.replaceChildren();lookup.hidden=false;mat.focus();};
+   f.addEventListener('invalid',e=>{
+    const label=e.target.closest('label')?.firstChild?.textContent;
+    msg('Revisa '+(label||'el campo indicado')+'. '+e.target.validationMessage,true);
+   },true);
    f.onsubmit=e=>{e.preventDefault();work(async()=>{
     const input={...getData(f),levanta:S().user.matricula,original:true,matricula:persona.matricula,corte,request_key:key};
     let r=existing?await post('/api/pd44/'+existing.uuid+'/accion',{version:existing.version,accion:'EDITAR',payload:input}):await post('/api/pd44',input);
@@ -186,7 +203,7 @@ export async function openPD44(button){
  }
  function capture(existing=null){if(!existing||existing.payload.original)return original(existing);view='form';const d=existing?.payload||{};let source=null,step=1,key=crypto.randomUUID();
  body.innerHTML=`<nav class="pm-tabs" aria-label="Pasos"><span data-step>1. Trabajador y base de datos</span></nav><form data-lookup class="coverage-card"><h2>1. Identifica al trabajador y la incidencia</h2><div class="coverage-grid">${field('matricula','Trabajador · nombre o matrícula',existing?.matricula||'')}${field('del','Inicio de incidencia',d.del||'','date')}${field('al','Fin de incidencia',d.al||'','date')}<label>Base histórica<select name="corte"><option value="">Automática según inicio de incidencia</option>${cuts.map(c=>`<option value="${c.id}" ${c.id===existing?.corte?'selected':''}>${esc(c.quincena)} · ${esc(c.source_name)}</option>`).join('')}</select></label></div>${area('motivo_fuente','Justificación si eliges una base de otra quincena',d.motivo_fuente,false,500)}<datalist id="pd44-people"></datalist><p data-source></p><button type="submit" class="primary">Buscar y continuar</button><button type="button" data-cancel>Volver</button></form><div data-capture></div>`;
- const lookup=body.querySelector('form'),result=body.querySelector('[data-capture]');if(existing){lookup.matricula.readOnly=true;lookup.corte.disabled=true;}lookup.matricula.setAttribute('list','pd44-people');wirePicker(lookup.matricula,body.querySelector('datalist'),()=>lookup.corte.value||S().current.id);lookup.querySelector('[data-cancel]').onclick=list;
+ const lookup=body.querySelector('form'),result=body.querySelector('[data-capture]');if(existing){lookup.matricula.readOnly=true;lookup.corte.disabled=true;}lookup.matricula.setAttribute('list','pd44-people');wirePicker(lookup.matricula,body.querySelector('datalist'),()=>lookup.corte.value||cfg.corte||S().current?.id);lookup.querySelector('[data-cancel]').onclick=loadList;
  lookup.onsubmit=e=>{e.preventDefault();work(async()=>{const q=quincenaFecha(lookup.del.value);source=await A('/api/pd44/trabajador?matricula='+encodeURIComponent(lookup.matricula.value)+'&quincena='+q+(lookup.corte.value?'&corte='+encodeURIComponent(lookup.corte.value):''));if(source.sin_corte){source=null;throw Error('No existe una base para '+q+'. Carga esa quincena o selecciona otro corte y justifica su uso.');}if(source.fuente_distinta&&!lookup.motivo_fuente.value.trim())throw Error('Justifica el uso de la base de otra quincena.');lookup.querySelector('[data-source]').textContent=source.persona.nombre+' · '+source.persona.categoria+' · '+source.persona.adscripcion+' · Base '+source.corte.quincena;for(const i of lookup.querySelectorAll('input,select,textarea'))i.disabled=true;lookup.querySelector('[type=submit]').hidden=true;drawForm();},lookup.querySelector('[type=submit]'));};
  function drawForm(){step=2;body.querySelector('[data-step]').textContent='2. Solicitud y responsables';result.innerHTML=`<form class="coverage-card"><h2>2. Datos de la solicitud</h2><div class="coverage-grid"><label>Solicitud de<select name="operacion" required><option value="">Seleccionar…</option>${options(OPERACIONES,d.operacion)}</select></label>${field('concepto','Concepto o contador',d.concepto||'')}${field('quincena_proceso','Quincena de proceso · AAAAQQQ',d.quincena_proceso||'')}${field('anexos','Número de anexos documentales',d.anexos||0,'number',false)}${field('ooad','OOAD · número y descripción',d.ooad||'03 Baja California Sur')}${field('dependencia','Nombre de la dependencia',d.dependencia||source.persona.adscripcion)}</div><datalist id="pd44-conceptos">${conceptosPD44.map(c=>`<option value="${c}">`).join('')}</datalist><p>Quincena de incidencia: <b>${quincenaFecha(lookup.del.value)}</b>. Los conceptos heredados de PD44 son referencias; no implican una regla de cálculo validada.</p>${area('motivo','Motivo de la reclamación',d.motivo,true)}${area('fundamento','Fundamento normativo o contractual',d.fundamento,true,1500)}${area('soporte','Documentos de soporte que acompañan',d.soporte,false,1000)}<div class="coverage-grid">${field('pago','Falta de pago · descripción',d.pago||'','text',false)}${field('descuento','Descuento indebido · descripción',d.descuento||'','text',false)}${field('jefe','Jefe de dependencia · buscar nombre o matrícula',d.jefe||'')}</div><datalist id="pd44-boss"></datalist><p>El trabajador y su categoría se recuperan del padrón. Las firmas se recaban en el documento impreso.</p><p class="coverage-note">Después de guardar puedes preparar los campos SIAP con el tabulador diario de la quincena de incidencia. No equivale a un pago autorizado.</p><div class="coverage-actions"><button type="submit" class="primary">Revisar solicitud</button><button type="button" data-edit-source>Cambiar trabajador o fechas</button></div></form>`;
  const form=result.querySelector('form');form.concepto.setAttribute('list','pd44-conceptos');form.jefe.setAttribute('list','pd44-boss');wirePicker(form.jefe,result.querySelector('#pd44-boss'),()=>source.corte.id);if(existing)form.jefe.readOnly=true;
@@ -246,7 +263,7 @@ export async function openPD44(button){
    const input=form.querySelector('input')
    let mat=''
    input.addEventListener('input',()=>{mat=''})
-   vincularBusquedaTrabajador(input,{list:form.querySelector('.coverage-results'),corte:()=>S().current.id,notify:false,onSelect:p=>{mat=p.matricula;input.value=displayName(p.nombre)+' · '+mat}})
+   vincularBusquedaTrabajador(input,{list:form.querySelector('.coverage-results'),corte:()=>cfg.corte||S().current?.id,notify:false,onSelect:p=>{mat=p.matricula;input.value=displayName(p.nombre)+' · '+mat}})
    form.onsubmit=e=>{e.preventDefault();work(async()=>{
     if(!mat)throw Error('Selecciona una coincidencia del padrón.')
     await post('/api/pd44/'+id+'/accion',{accion:'ASIGNAR',version:r.version,analista:mat,derivacion:form.elements.derivacion.value})
@@ -257,6 +274,28 @@ export async function openPD44(button){
  if(body.querySelector("[data-reports]")){reportForm(r);if(['BORRADOR','DEVUELTA','ENVIADA','RECIBIDA_PERSONAL','EN_REVISION'].includes(r.estado))await mountCalculoPD44(body.querySelector('[data-reports]'),r,{api:A,onSaved:detail});}
  }
  function reportForm(r){const target=body.querySelector('[data-reports]');target.innerHTML=`<h2>Uso exclusivo de Personal del OOAD</h2><p>Captura del analista. Las cifras de control e importes no se calculan sin reglas y tabulador validados.</p><form>${Object.entries(REPORTES).map(([g,fields])=>`<details><summary>${{fijos:'Conceptos fijos',historicos:'Histórico de acumulados',una_vez:'Conceptos por una vez'}[g]}</summary>${Array.from({length:5},(_,i)=>`<fieldset><legend>Reporte ${i+1}</legend><div class="coverage-grid">${fields.map((f,j)=>field(g+'_'+i+'_'+j,f,r.payload.reportes?.[g]?.[i]?.[f]||'','text',false).replace('maxlength="250"','maxlength="120"')).join('')}</div></fieldset>`).join('')}</details>`).join('')}${area('observaciones','Observaciones',r.payload.observaciones,false,2000)}<button type="submit">Guardar reportes</button></form>`;const f=target.querySelector('form');f.querySelector('button').disabled=!['BORRADOR','DEVUELTA','ENVIADA','RECIBIDA_PERSONAL','EN_REVISION'].includes(r.estado);f.onsubmit=e=>{e.preventDefault();work(async()=>{const values=getData(f),reportes={};for(const [g,fields]of Object.entries(REPORTES))reportes[g]=Array.from({length:5},(_,i)=>Object.fromEntries(fields.map((field,j)=>[field,values[g+'_'+i+'_'+j]])));await post('/api/pd44/'+r.uuid+'/accion',{accion:'REPORTES',version:r.version,reportes,observaciones:values.observaciones});await detail(r.uuid);msg('Reportes guardados.');},f.querySelector('button'));};}
- p.querySelector('[data-new]').onclick=()=>capture();try{cfg=await A('/api/pd44/config');cuts=[];units=(await A('/api/unidades/catalogo')).filter(x=>x.activo&&(cfg.permisos.central||x.clave===cfg.permisos.unidad));if(!cfg.permisos.capturar)msg('Tu cuenta necesita una unidad de servicio asignada para registrar reclamaciones.',true);p.querySelector('[data-new]').hidden=!cfg.permisos.capturar;await refresh();list();}catch(e){msg(e.message,true);}
+ create.onclick=()=>{
+  if(!cfg?.permisos.capturar||busy)return;
+  msg('');
+  try{capture();}catch(error){msg(error.message,true);}
+ };
+ async function init(){
+  create.disabled=true;
+  body.innerHTML='<p role="status">Preparando Reclamaciones…</p>';
+  try{
+   const [config,catalog]=await Promise.all([A('/api/pd44/config'),A('/api/unidades/catalogo')]);
+   cfg=config;cuts=[];
+   units=catalog.filter(x=>x.activo&&(cfg.permisos.central||x.clave===cfg.permisos.unidad));
+   create.disabled=!cfg.permisos.capturar;
+   create.hidden=create.disabled;
+   msg('');
+   await loadList();
+  }catch(error){
+   msg(error.message,true);
+   body.innerHTML='<button type="button">Reintentar carga</button>';
+   body.querySelector('button').onclick=init;
+  }
+ }
+ await init();
  const timer=setInterval(async()=>{if(!p.isConnected){clearInterval(timer);return;}if(document.hidden||busy)return;try{if(view==='detail'){const r=await A('/api/pd44/'+selected.uuid);if(r.version!==selected.version){const n=body.querySelector('[data-version]');if(n)n.textContent='Hay una versión nueva ('+r.version+'). Vuelve a abrir el folio antes de guardar.';}}}catch(e){msg('No se pudo actualizar la consulta: '+e.message,true);}},5000);
 }
