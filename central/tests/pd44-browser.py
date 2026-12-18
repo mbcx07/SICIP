@@ -17,7 +17,9 @@ async def main():
   await (await pending.value).body()
   await p.wait_for_timeout(150)
   assert await f.locator('[name=matricula]').input_value()=='TESTUSER'
-  await f.get_by_role('button',name='Buscar trabajador').click()
+  assert await f.get_by_role('button',name='Buscar trabajador').count()==0
+  assert await f.get_by_label('Matrícula, nombre o plaza').is_visible()
+  await f.get_by_role('option').filter(has_text='TESTUSER').first.click()
   f=panel.locator('[data-capture] form');await f.locator('[name=del]').fill('2026-10-16');await f.locator('[name=al]').fill('2026-10-31')
   await f.locator('[name=concepto]').select_option('35');await f.locator('[name=soporte]').select_option(index=1)
   await f.locator('[name=motivo]').fill('Reintegro de descuento sintético para validación.');await f.locator('[name=jefe]').fill('TESTADMIN')

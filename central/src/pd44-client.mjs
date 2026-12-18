@@ -33,7 +33,7 @@ export async function openPD44(button){
   return `<b style="color:${days<=0?'#ad1837':days<=10?'#905400':'#00654c'}">${days<0?'Vencida · '+(-days)+' días':days===0?'Vence hoy':days+' días restantes'}</b>`;
  }
  async function loadList(){
-  view='list';
+  view='list';create.hidden=!cfg.permisos.capturar;
   body.innerHTML='<p role="status">Consultando reclamaciones…</p>';
   try{if(await refresh()&&p.isConnected&&view==='list')list();}
   catch(error){
@@ -44,7 +44,7 @@ export async function openPD44(button){
   }
  }
  function list(){
-  msg('');view='list';const perms=cfg.permisos;
+  msg('');view='list';create.hidden=!cfg.permisos.capturar;const perms=cfg.permisos;
   body.innerHTML=`<style>
   .pd-list{background:white;border:1px solid #dae5df;border-radius:16px;padding:16px;min-width:0}
   .pd-list .pd-filters{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:12px}
@@ -142,21 +142,26 @@ export async function openPD44(button){
  function original(existing){
   sequence++;view='form';
   const d=existing?.payload||{},key=crypto.randomUUID(),corte=existing?.corte||cfg.corte||S().current?.id;
-  body.innerHTML=`<form data-lookup class="coverage-card"><h2>Nueva reclamación PD44</h2>
-    ${field('matricula','Matrícula del trabajador',existing?.matricula||'')}
-    <div class="coverage-actions"><button class="primary">Buscar trabajador</button><button type="button" data-cancel>Volver</button></div>
-    </form><div data-capture></div>`;
-  const lookup=body.querySelector('form'),mat=lookup.elements.matricula,target=body.querySelector('[data-capture]');
+  create.hidden=true;
+  body.innerHTML=`<section data-lookup class="coverage-card"><h2>Nueva reclamación PD44</h2>
+    <div class="coverage-picker">${field('matricula','Matrícula, nombre o plaza')}</div>
+    <div class="coverage-actions"><button type="button" data-cancel>Volver</button></div>
+    </section><div data-capture></div>`;
+  const lookup=body.querySelector('[data-lookup]'),mat=lookup.querySelector('input'),target=body.querySelector('[data-capture]');
   lookup.querySelector('[data-cancel]').onclick=loadList;
-  vincularBusquedaTrabajador(mat,{corte:()=>corte,notify:false});
+  vincularBusquedaTrabajador(mat,{corte:()=>corte,notify:false,onSelect:person=>work(async()=>{
+   mat.disabled=true;
+   msg('Cargando datos del trabajador…');
+   try{
+    const {persona,corte:base}=await A('/api/pd44/trabajador?'+new URLSearchParams({matricula:person.matricula,corte}));
+    if(!lookup.isConnected)return;
+    if(!persona)throw Error('No se pudo consultar el padrón. Vuelve a seleccionar al trabajador.');
+    msg('');
+    render(persona,base);
+   }finally{mat.disabled=false;}
+  })});
+  mat.placeholder='Matrícula, nombre o plaza';
   mat.focus();
-  lookup.onsubmit=e=>{e.preventDefault();work(async()=>{
-   const id=mat.value.trim();
-   const {persona,corte:base}=await A('/api/pd44/trabajador?'+new URLSearchParams({matricula:id,corte}));
-   if(id!==mat.value.trim()||!lookup.isConnected)return;
-   if(!persona)throw Error('No se pudo consultar el padrón. Vuelve a abrir Reclamaciones.');
-   render(persona,base);
-  },e.submitter);};
   if(existing)render(existing.snapshot,{id:corte,quincena:existing.quincena});
   function render(persona,base){
    lookup.hidden=true;
@@ -184,7 +189,7 @@ export async function openPD44(button){
    if(!existing)vincularBusquedaTrabajador(x.jefe,{corte:()=>corte,notify:false});
    x.del.min='2018-01-01';x.al.min=d.del||x.del.min;
    x.del.onchange=()=>{x.al.min=x.del.value||x.del.min;x.anio.value=x.del.value.slice(0,4);};
-   f.querySelector('[data-back]').onclick=()=>{if(existing)return list();target.replaceChildren();lookup.hidden=false;mat.focus();};
+   f.querySelector('[data-back]').onclick=()=>{if(existing)return list();target.replaceChildren();lookup.hidden=false;mat.value='';mat.dispatchEvent(new Event('input'));mat.focus();};
    f.addEventListener('invalid',e=>{
     const label=e.target.closest('label')?.firstChild?.textContent;
     msg('Revisa '+(label||'el campo indicado')+'. '+e.target.validationMessage,true);
@@ -211,7 +216,7 @@ export async function openPD44(button){
  form.onsubmit=e=>{e.preventDefault();const input={...getData(form),matricula:lookup.matricula.value,corte:source.corte.id,del:lookup.del.value,al:lookup.al.value,motivo_fuente:lookup.motivo_fuente.value,request_key:key};const summary=document.createElement('section');summary.className='coverage-card';summary.innerHTML=`<h2>3. Revisa antes de guardar</h2><p>${esc(source.persona.nombre)} · ${esc(input.matricula)}</p><p>${esc(OPERACIONES[input.operacion])} · ${esc(input.concepto)} · ${esc(input.del)} al ${esc(input.al)}</p><p>Base ${esc(source.corte.quincena)} · Proceso ${esc(input.quincena_proceso)}</p><p>${esc(input.motivo)}</p><button type="button" data-save class="primary">Guardar borrador en SICIP</button><button type="button" data-back>Corregir</button>`;form.hidden=true;result.appendChild(summary);summary.querySelector('[data-back]').onclick=()=>{summary.remove();form.hidden=false;};summary.querySelector('[data-save]').onclick=e=>work(async()=>{const r=existing?await post('/api/pd44/'+existing.uuid+'/accion',{version:existing.version,accion:'EDITAR',payload:input}):await post('/api/pd44',input);await detail(r.uuid);msg('Borrador '+r.folio+' guardado en línea.');},e.currentTarget);};
  }
  }
- async function detail(id){const r=await A('/api/pd44/'+id);selected=r;view='detail';const d=r.payload;body.innerHTML=`<section class="coverage-card"><div class="coverage-head"><h2>${esc(r.folio)} · ${esc(ESTADOS[r.estado])}</h2><button type="button" data-back>Volver</button></div><h3>${esc(r.snapshot.nombre)}</h3><p>Matrícula ${esc(r.matricula)} · ${esc(r.snapshot.categoria)} · ${esc(r.snapshot.adscripcion)}</p><p>${esc(OPERACIONES[d.operacion]||'Reclamación')} · concepto ${esc(d.concepto)} · ${esc(d.del)} al ${esc(d.al)}</p><p>Base ${esc(r.quincena)} · Incidencia ${esc(d.quincena_incidencia)}${d.quincena_proceso?" · Proceso "+esc(d.quincena_proceso):""}</p><p>${esc(d.motivo)}</p><p>${esc(d.fundamento)}</p>${d.original?`<p>Adscripción: ${esc(d.dependencia)} · Año de incidencia: ${esc(d.anio)} · Anexos: ${esc(d.soporte)}</p><p>Falta de pago: ${esc(d.pago||'—')} · Descuento indebido: ${esc(d.descuento||'—')}</p><p>Levantó: ${esc(d.levanta)} · Registró en SICIP: ${esc(r.creator)}</p>`:''}<p>${esc(r.analisis.mensaje)}</p>${(r.payload.calculos||[]).map(x=>`<details><summary>Análisis guardado · reporte ${x.indice+1}</summary><p>${esc(x.categoria)} · ${esc(x.base)} · tarifa de quincena ${esc(x.tabulador.quincena)}</p><p>${esc(x.tabulador.nombre)} · preparado ${esc(x.fecha)}</p><p>Cifra de control ${esc(x.campos['CIFRA CONTROL'])} · suma sin redondear ${esc(x.control_exacto)}</p><p>${esc(x.formula_control)}. Los valores son campos de captura SIAP; no representan pago neto.</p></details>`).join('')}<div class="coverage-actions"><button type="button" data-print>Imprimir 1A74-009-141</button>${['BORRADOR','DEVUELTA'].includes(r.estado)?'<button type="button" data-edit>Editar</button><button type="button" data-action="ENVIAR">Enviar a Personal</button>':''}${r.estado==='ENVIADA'?'<button type="button" data-receive>Registrar entrega física</button>':''}${cfg.permisos.analista&&r.estado==='RECIBIDA_PERSONAL'?'<button type="button" data-action="REVISAR">Iniciar revisión</button>':''}${cfg.permisos.autorizar&&r.estado==='EN_REVISION'?'<button type="button" data-action="PROCEDENTE">Procedente</button><button type="button" data-action="IMPROCEDENTE">Improcedente</button>':''}${cfg.permisos.siap&&r.estado==='PROCEDENTE'?'<button type="button" data-action="ACTUALIZAR_SIAP">Registrar actualización SIAP</button>':''}${cfg.permisos.autorizar&&['IMPROCEDENTE','ACTUALIZADA_SIAP'].includes(r.estado)?'<button type="button" data-action="CONCLUIR">Concluir</button>':''}${cfg.permisos.analista&&['ENVIADA','RECIBIDA_PERSONAL','EN_REVISION'].includes(r.estado)?'<button type="button" data-action="DEVOLVER">Devolver</button>':''}${['BORRADOR','DEVUELTA','ENVIADA'].includes(r.estado)?'<button type="button" data-action="CANCELAR">Cancelar</button>':''}</div><div data-action-form></div><small data-version>Versión ${r.version}. Consulta compartida en línea.</small></section><section class="coverage-card"><h2>Documentos de soporte</h2><form data-attach><label>PDF · hasta 5 MB<input type="file" accept="application/pdf,.pdf" required></label><button type="submit">Adjuntar al expediente</button></form><div data-files></div></section>${cfg.permisos.analista||cfg.permisos.analiza?'<section class="coverage-card" data-reports></section>':''}<section class="coverage-card"><h2>Bitácora</h2><div data-history></div></section>`;
+ async function detail(id){const r=await A('/api/pd44/'+id);selected=r;view='detail';create.hidden=!cfg.permisos.capturar;const d=r.payload;body.innerHTML=`<section class="coverage-card"><div class="coverage-head"><h2>${esc(r.folio)} · ${esc(ESTADOS[r.estado])}</h2><button type="button" data-back>Volver</button></div><h3>${esc(r.snapshot.nombre)}</h3><p>Matrícula ${esc(r.matricula)} · ${esc(r.snapshot.categoria)} · ${esc(r.snapshot.adscripcion)}</p><p>${esc(OPERACIONES[d.operacion]||'Reclamación')} · concepto ${esc(d.concepto)} · ${esc(d.del)} al ${esc(d.al)}</p><p>Base ${esc(r.quincena)} · Incidencia ${esc(d.quincena_incidencia)}${d.quincena_proceso?" · Proceso "+esc(d.quincena_proceso):""}</p><p>${esc(d.motivo)}</p><p>${esc(d.fundamento)}</p>${d.original?`<p>Adscripción: ${esc(d.dependencia)} · Año de incidencia: ${esc(d.anio)} · Anexos: ${esc(d.soporte)}</p><p>Falta de pago: ${esc(d.pago||'—')} · Descuento indebido: ${esc(d.descuento||'—')}</p><p>Levantó: ${esc(d.levanta)} · Registró en SICIP: ${esc(r.creator)}</p>`:''}<p>${esc(r.analisis.mensaje)}</p>${(r.payload.calculos||[]).map(x=>`<details><summary>Análisis guardado · reporte ${x.indice+1}</summary><p>${esc(x.categoria)} · ${esc(x.base)} · tarifa de quincena ${esc(x.tabulador.quincena)}</p><p>${esc(x.tabulador.nombre)} · preparado ${esc(x.fecha)}</p><p>Cifra de control ${esc(x.campos['CIFRA CONTROL'])} · suma sin redondear ${esc(x.control_exacto)}</p><p>${esc(x.formula_control)}. Los valores son campos de captura SIAP; no representan pago neto.</p></details>`).join('')}<div class="coverage-actions"><button type="button" data-print>Imprimir 1A74-009-141</button>${['BORRADOR','DEVUELTA'].includes(r.estado)?'<button type="button" data-edit>Editar</button><button type="button" data-action="ENVIAR">Enviar a Personal</button>':''}${r.estado==='ENVIADA'?'<button type="button" data-receive>Registrar entrega física</button>':''}${cfg.permisos.analista&&r.estado==='RECIBIDA_PERSONAL'?'<button type="button" data-action="REVISAR">Iniciar revisión</button>':''}${cfg.permisos.autorizar&&r.estado==='EN_REVISION'?'<button type="button" data-action="PROCEDENTE">Procedente</button><button type="button" data-action="IMPROCEDENTE">Improcedente</button>':''}${cfg.permisos.siap&&r.estado==='PROCEDENTE'?'<button type="button" data-action="ACTUALIZAR_SIAP">Registrar actualización SIAP</button>':''}${cfg.permisos.autorizar&&['IMPROCEDENTE','ACTUALIZADA_SIAP'].includes(r.estado)?'<button type="button" data-action="CONCLUIR">Concluir</button>':''}${cfg.permisos.analista&&['ENVIADA','RECIBIDA_PERSONAL','EN_REVISION'].includes(r.estado)?'<button type="button" data-action="DEVOLVER">Devolver</button>':''}${['BORRADOR','DEVUELTA','ENVIADA'].includes(r.estado)?'<button type="button" data-action="CANCELAR">Cancelar</button>':''}</div><div data-action-form></div><small data-version>Versión ${r.version}. Consulta compartida en línea.</small></section><section class="coverage-card"><h2>Documentos de soporte</h2><form data-attach><label>PDF · hasta 5 MB<input type="file" accept="application/pdf,.pdf" required></label><button type="submit">Adjuntar al expediente</button></form><div data-files></div></section>${cfg.permisos.analista||cfg.permisos.analiza?'<section class="coverage-card" data-reports></section>':''}<section class="coverage-card"><h2>Bitácora</h2><div data-history></div></section>`;
  body.querySelector('[data-back]').onclick=()=>work(async()=>{selection.clear();page=0;await refresh();list();});body.querySelector('[data-edit]')?.addEventListener('click',()=>capture(r));body.querySelector('[data-receive]')?.addEventListener('click',e=>work(async()=>{await post('/api/seguimiento/recepcion',{folio:r.folio,matricula:r.matricula});await detail(id);msg('Entrega registrada; se generó el aviso al trabajador.');},e.currentTarget));
  body.querySelector('[data-print]').onclick=()=>{const q=window.qrcode(0,'M');q.addData(r.folio);q.make();mostrarDocumento(pd44HTML(r,{qr:`<img alt="QR del folio" src="${q.createDataURL(6,24)}">`}),{titulo:'Solicitud 1A74-009-141'});};
  body.querySelectorAll('[data-action]').forEach(b=>b.onclick=()=>{const action=b.dataset.action,target=body.querySelector('[data-action-form]');target.innerHTML=`<form class="coverage-card"><h3>${esc(b.textContent)}</h3>${['DEVOLVER','CANCELAR'].includes(action)?area('motivo','Motivo', '',true,1000):''}${['PROCEDENTE','IMPROCEDENTE'].includes(action)?area('resolucion','Resolución',d.resolucion,true,2000)+field('atencion','Fecha de atención',d.atencion||'','date'):''}${action==='ACTUALIZAR_SIAP'?field('referencia_siap','Referencia de captura efectiva en SIAP')+'<label><input type="checkbox" name="confirmado" required> Confirmo que la actualización ya se realizó en SIAP</label>':''}${action==='CONCLUIR'?area('conclusion','Conclusión',d.conclusion,true):''}<button type="submit">Confirmar</button><button type="button" data-dismiss>Cerrar</button></form>`;const f=target.querySelector('form');f.querySelector('[data-dismiss]').onclick=()=>target.replaceChildren();f.onsubmit=e=>{e.preventDefault();work(async()=>{await post('/api/pd44/'+r.uuid+'/accion',{...getData(f),confirmado:f.elements.namedItem('confirmado')?.checked===true,accion:action,version:r.version});await detail(id);msg('Movimiento guardado.');},f.querySelector('[type=submit]'));};});
