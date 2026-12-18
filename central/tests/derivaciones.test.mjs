@@ -82,3 +82,15 @@ test('QR de CB-14 solo recibe la versión vigente, sin duplicar acuses ni devolv
  DB.db.prepare('UPDATE confianza_b SET eliminado=1 WHERE uuid=?').run(uuid);
  assert.equal((await call(path)).status,404);
 });
+test('solo registro del OOAD se aplica por cuenta y no silencia las derivaciones personales',async()=>{
+ DB.db.exec(`INSERT INTO settings VALUES('recepcion:ooad:solo_registro:TESTOOAD','1');
+ INSERT OR REPLACE INTO personal_unidades VALUES('TESTADMIN','OOAD',1,'TESTADMIN','2026-12-01');`);
+ async function enviar(destino){
+  const doc=await ok('/api/recepcion/documentos','TESTADMIN','POST',capture());
+  const envio=await ok('/api/recepcion/envios','TESTADMIN','POST',{request_key:crypto.randomUUID(),destino,documentos:[{id:doc.id,version:doc.version}]});
+  assert.equal(envio.documentos.length,1);
+  return DB.db.prepare('SELECT matricula,expandida FROM notificaciones WHERE event_key LIKE ? ORDER BY matricula').all('DERIVAR:'+envio.uuid+':%').map(x=>[x.matricula,x.expandida]);
+ }
+ assert.deepEqual(await enviar('OOAD'),[['TESTADMIN',0],['TESTOOAD',1]]);
+ assert.deepEqual(await enviar('TESTOOAD'),[['TESTOOAD',0]]);
+});
