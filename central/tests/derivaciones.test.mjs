@@ -63,3 +63,22 @@ test('recepción filtra por unidad del trabajador aunque reciba otra unidad',asy
  await elegir(null);
  assert.ok((await ok(docs)).documentos.some(x=>x.id===a.id));
 });
+test('QR de CB-14 solo recibe la versión vigente, sin duplicar acuses ni devolver el sueldo',async()=>{
+ const uuid=crypto.randomUUID(),folio='CB-'+uuid.replaceAll('-','').toUpperCase()+'-1';
+ assert.equal(folioDeQR(folio),folio);
+ DB.db.prepare("INSERT INTO confianza_b(uuid,datos,version,operador,actualizado) VALUES(?,?,1,'TESTADMIN','2026-12-01')").run(uuid,JSON.stringify({nombre:'PRUEBA',matricula:'TESTUSER',inicio:'2027-01-01',sueldo:1}));
+ const path='/api/seguimiento/documento?folio='+folio;
+ assert.equal((await call(path,'TESTUSER')).status,403);
+ const r=await ok(path);
+ assert.equal(r.matricula,'TESTUSER');
+ assert.equal(r.sueldo,undefined);
+ const recibir=()=>ok('/api/seguimiento/recepcion','TESTADMIN','POST',{folio,matricula:'TESTUSER'});
+ const first=await recibir();
+ assert.equal(first.recibido,true);
+ assert.deepEqual((await recibir()).acuse,first.acuse);
+ assert.ok((await ok('/api/recepcion/acuse-derivable','TESTADMIN','POST',{folio})).id);
+ DB.db.prepare('UPDATE confianza_b SET version=2 WHERE uuid=?').run(uuid);
+ assert.equal((await call(path)).status,409);
+ DB.db.prepare('UPDATE confianza_b SET eliminado=1 WHERE uuid=?').run(uuid);
+ assert.equal((await call(path)).status,404);
+});

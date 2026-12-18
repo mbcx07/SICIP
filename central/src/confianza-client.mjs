@@ -217,7 +217,7 @@ export function abrir(button,uuid){
   };
   for(const b of prints)b.onclick=()=>run(async()=>{
    if(!r?.version||dirty||!f.isConnected)return;
-   const t=b.dataset.act,dialog=mostrarDocumento(formato(r.datos,t),{titulo:t==='CB14'?'Propuesta CB-14':'Nombramiento CB-15'});
+   const t=b.dataset.act,dialog=mostrarDocumento(formato(r.datos,t,r),{titulo:t==='CB14'?'Propuesta CB-14':'Nombramiento CB-15'});
    const print=dialog.querySelector('[data-print]'),frame=dialog.querySelector('iframe'),status=dialog.querySelector('[data-status]');
    const original=print.onclick;
    frame.addEventListener('load',()=>{try{ajustar(frame.contentDocument);}catch(e){print.disabled=true;status.textContent=e.message;}});

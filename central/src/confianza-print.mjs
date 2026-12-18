@@ -19,7 +19,19 @@ export function pesosMensuales(value){
  const [whole,cents]=amount.split('.');
  return '$'+whole.replace(/\B(?=(\d{3})+(?!\d))/g,',')+'.'+cents;
 }
-export function formato(d,t){
+// Espacio libre debajo del logotipo, en las coordenadas originales del CB-14.
+function qrPropuesta({uuid,version}){
+ const codigo='CB-'+uuid.replaceAll('-','').toUpperCase()+'-'+version;
+ if(typeof globalThis.qrcode!=='function')throw Error('No se cargó el generador de QR. Recarga la página antes de imprimir.');
+ const qr=globalThis.qrcode(0,'M');
+ qr.addData(codigo,'Alphanumeric');
+ qr.make();
+ const n=qr.getModuleCount();
+ let path='';
+ for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(qr.isDark(y,x))path+='M'+x+' '+y+'h1v1h-1z';
+ return `<svg aria-label="QR de propuesta CB-14" data-qr-propuesta style="position:absolute;left:${100*24/657}%;top:${100*88/850}%;width:${100*53/657}%;height:${100*53/850}%" viewBox="-4 -4 ${n+8} ${n+8}" shape-rendering="crispEdges"><path fill="black" d="${path}"/></svg>`;
+}
+export function formato(d,t,registro){
  const propuesta=t==='CB14',w=propuesta?657:612,h=propuesta?850:792;
  const cells=[];
  function put(value,x,y,width,size=8,height=12,cover=false,regular=false){
@@ -33,6 +45,7 @@ export function formato(d,t){
   for(const [k,x,y] of [['nombre',110,166],['matricula',130,193],['puesto',158,282],['categoria',135,309],['plaza',255,336],['unidad',142,364]])put(d[k],x,y,558-x,11,22);
   put(d.firma,48,627,220,10,14);put(d.nombre,341,658,224,10,16);put(d.matricula,354,670,206,9);
  }else{
+  if(registro)cells.push(qrPropuesta(registro));
   const [a,m,b]=d.inicio.split('-');
   // Reconstruir los trazos de la CB-14 antes de superponer los datos variables.
   cells.push(`<svg aria-hidden="true" style="position:absolute;inset:0;width:100%;height:100%" viewBox="0 0 657 850" preserveAspectRatio="none">

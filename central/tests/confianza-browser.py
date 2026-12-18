@@ -42,6 +42,7 @@ with sync_playwright() as w:
   f.locator('[data-act='+t+']').click();p.wait_for_timeout(500);
   d=p.locator('dialog[open]').last;assert d.locator('[data-print]').is_enabled()
   frame=d.locator('iframe').element_handle().content_frame();frame.evaluate('window.print=()=>{}')
+  assert frame.locator('[data-qr-propuesta]').count()==int(t=='CB14')
   if t=='CB14':
    assert frame.get_by_text('SCMCB-03/2027/002',exact=True).count()==1
    for amount in ['$12,578.88','$10,500.50']:
