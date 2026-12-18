@@ -9,16 +9,14 @@ export function ofrecerDerivacion(button){
  if(!button||button._derivar)return;
  const panel=document.createElement('section');
  panel.className='sicip-coberturas coverage-card';
- panel.innerHTML=`<label class="pass-confirm"><input type="checkbox" data-derivar-ahora> Derivar al recibir</label>
- <div data-elegir hidden><div data-picker></div><p>Se enviará al confirmar la recepción. Podrás imprimir la relación al final de la jornada.</p></div>
+ panel.innerHTML=`<div data-elegir><div data-picker></div><small>Opcional · Busca por nombre, matrícula o escribe OOAD. El envío se realiza al guardar.</small></div>
  <p role="status" data-resultado-derive aria-live="polite"></p>`;
  if(button.id==='sicip-recep-guardar-btn')button.parentElement.before(panel);
  else button.before(panel);
- const check=panel.querySelector('input'),wrap=panel.querySelector('[data-elegir]'),status=panel.querySelector('[role=status]');
- const picker=buscarPersona(wrap.querySelector('[data-picker]'),{label:'Destinatario por nombre o matrícula, o escribe OOAD',ooad:true});
- check.onchange=()=>{wrap.hidden=!check.checked;if(check.checked)picker.input.focus();};
+ const wrap=panel.querySelector('[data-elegir]'),status=panel.querySelector('[role=status]');
+ const picker=buscarPersona(wrap.querySelector('[data-picker]'),{label:'Derivar a',ooad:true});
  button._derivar=()=>{
-  if(!check.checked)return null;
+  if(!picker.input.value.trim())return null;
   const dest=picker.selected;
   if(!dest||dest.matricula===window.SICIPCentral.user.matricula){
    status.textContent='Selecciona a otra persona de la lista o escribe OOAD.';
@@ -38,8 +36,8 @@ export function ofrecerDerivacion(button){
     }catch(error){
      status.textContent='Recepción guardada · '+folio+'. Derivación sin confirmar. '+error.message+' Revisa Documentos recibidos y Mis derivaciones antes de volver a derivar. No repitas la recepción.';
     }finally{
-     check.checked=false;wrap.hidden=true;panel.inert=false;picker.input.value='';picker.input.dispatchEvent(new Event('input'));
-     if(!button.isConnected&&panel.isConnected){check.closest('label').remove();wrap.remove();}
+     panel.inert=false;picker.input.value='';picker.input.dispatchEvent(new Event('input'));
+     if(!button.isConnected&&panel.isConnected){wrap.remove();}
     }
    }
   };

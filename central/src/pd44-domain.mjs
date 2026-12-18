@@ -1,7 +1,7 @@
 import catalogo from './pd44-catalogo.json' with {type:'json'};
 // Adapted from PD44-codigo/lib/validation.mjs supplied by the user.
 export const OPERACIONES={PAGO:'Pago',DESCUENTO:'Descuento',REINTEGRO:'Reintegro',EXCLUSION:'Exclusión',AJUSTE:'Ajuste al histórico de acumulados'};
-export const ESTADOS={BORRADOR:'Borrador',ENVIADA:'En tránsito',RECIBIDA_PERSONAL:'Recibida en Personal',EN_REVISION:'En revisión',PROCEDENTE:'Procedente',IMPROCEDENTE:'Improcedente',ACTUALIZADA_SIAP:'Actualizada en SIAP',CONCLUIDA:'Concluida',DEVUELTA:'Devuelta',CANCELADA:'Cancelada'};
+export const ESTADOS={BORRADOR:'Borrador',ENVIADA:'Registrada en unidad',EN_OOAD:'En tránsito al OOAD',RECIBIDA_PERSONAL:'Recibida en OOAD · pendiente',EN_REVISION:'Con analista',ATENDIDA:'Atendida',EN_UNIDAD:'Respuesta en tránsito',VALIDAR:'Identidad por validar',PROCEDENTE:'Procedente',IMPROCEDENTE:'Improcedente',ACTUALIZADA_SIAP:'Actualizada en SIAP',CONCLUIDA:'Concluida',DEVUELTA:'Devuelta',CANCELADA:'Cancelada'};
 export const conceptosPD44=['08','10','14','172','173','174','177','29','30','32','33','35','37','48','54','63','972'];
 export const REPORTES={fijos:['MATRÍCULA','CONCEPTO','UNIDADES','IMPORTE','QNA. INICIAL','QNA. FINAL','No. CONTROL','DESCRIPCIÓN','CIFRA CONTROL'],historicos:['MATRÍCULA','CONTADOR','MES','UNID. SUMA','UNID. RESTA','IMP. SUMA','IMP. RESTA','DESCRIPCIÓN','DICE','DEBE DECIR'],una_vez:['MATRÍCULA','CONCEPTO','IMPORTE','UNIDADES','DÍA / GRUPO','JOR. / COMP.','FACTOR 6.º Y 7.º','DESCRIPCIÓN','BASE 22','MARCA','FECHA INICIAL','FECHA FINAL','CIFRA CONTROL']};
 export const folioPD44=id=>'R-'+String(id).padStart(6,'0');

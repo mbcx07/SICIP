@@ -5,7 +5,7 @@ const date=v=>String(v||'').slice(0,10).split('-').reverse().join('/');
 import plantilla from './pd44-formato.mjs';
 function original(r,qr){
  const d=r.payload,s=r.snapshot;
- const parts=Object.fromEntries(new Intl.DateTimeFormat('es-MX',{day:'2-digit',month:'2-digit',year:'2-digit',timeZone:'America/Mazatlan'}).formatToParts(new Date(r.created_at)).map(x=>[x.type,x.value]));
+ const parts=Object.fromEntries(new Intl.DateTimeFormat('es-MX',{day:'2-digit',month:'2-digit',year:'2-digit',timeZone:'America/Mazatlan'}).formatToParts(new Date(r.created_at.length===10?r.created_at+'T12:00:00Z':r.created_at)).map(x=>[x.type,x.value]));
  const values={ADSCRIP:d.dependencia,DIA:parts.day,MES:parts.month,ANO:parts.year,FOLIO:r.folio,
   NOMBRE:(s.nombre_original||s.nombre).replaceAll('/',' '),MATRICULA:r.matricula,CATEGORIA:s.categoria,
   INCID:d.concepto,ANEXA:d.soporte,DEL:d.del,AL:d.al,MOTIVO:d.motivo,JEFEDEP:s.jefe,

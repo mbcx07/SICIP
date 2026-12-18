@@ -32,15 +32,56 @@ test('Histórico PD44 preserva folio y restringe consultas a administración',as
  assert.equal((await api('/api/pd44/historico?offset=-1')).status,400);
 });
 test('PD44 original registra el periodo reclamado con el padrón activo y conserva el operador',async()=>{
- const b={...input(),original:true,levanta:'TESTUSER',anio:'2025',soporte:'TARJETON, SARB Y CONTRATO',fundamento:'',quincena_proceso:'',operacion:'',motivo_fuente:''};
+ const b={...input(),original:true,levanta:'TESTADMIN',anio:'2025',soporte:'TARJETON, SARB Y CONTRATO',fundamento:'',quincena_proceso:'',operacion:'',motivo_fuente:''};
  assert.equal((await api('/api/pd44','POST',{...b,levanta:'DESCONOCIDA'})).status,400);
  assert.throws(()=>validarPD44({...b,soporte:''}));
  const row=await (await api('/api/pd44','POST',b)).json();
- assert.equal(row.creator,'TESTADMIN');assert.equal(row.payload.levanta,'TESTUSER');
+ assert.equal(row.creator,'TESTADMIN');assert.equal(row.payload.levanta,'TESTADMIN');
  assert.equal(row.payload.quincena_incidencia,'2025001');
  assert.equal((await (await api('/api/pd44','POST',b)).json()).uuid,row.uuid);
  const html=pd44HTML(row,{qr:'<img alt="QR">'});assert.match(html,/TARJETON, SARB Y CONTRATO/);
  assert.equal(html.match(/<section class="page">/g).length,2);
  assert.equal(html.match(/alt="QR"/g).length,1);
  assert.doesNotMatch(html,/<\?php|@[A-Z0-9_]+@/);
+});
+test('Relación PD44 de cien casos, recepción única, asignación, resolución y cierre',async()=>{
+ DB.db.exec("INSERT INTO unidades_servicio VALUES('H1','Hospital 1',1,1,'TESTADMIN','2026-12-01')");
+ const b={...input(),original:true,levanta:'TESTADMIN',anio:'2025',soporte:'TARJETON, SARB Y CONTRATO',unidad:'H1'};
+ const first=await(await api('/api/pd44','POST',b)).json();
+ const batch=async (action,data)=>{
+  const res=await api('/api/pd44/flujo/'+action,'POST',data);
+  const obj=await res.json();assert.equal(res.status,200,JSON.stringify(obj).slice(0,180));return obj;
+ };
+ const items=[];
+ for(let i=0;i<100;i++){
+  const id=1000+i;items.push({id,version:1});
+  DB.db.prepare("INSERT INTO pd44_solicitudes SELECT ?,?, ?,matricula,corte,quincena,payload,snapshot,'ENVIADA',1,creator,created_at,updated_at FROM pd44_solicitudes WHERE uuid=?").run(id,crypto.randomUUID(),crypto.randomUUID(),first.uuid);
+ }
+ const envio=await batch('OOAD',{casos:items});
+ const codigo=envio.relacion.codigo;
+ assert.equal((await api('/api/pd44/flujo/recibir','POST',{codigo},user)).status,403);
+ assert.equal((await batch('recibir',{codigo})).cantidad,100);
+ assert.ok((await batch('recibir',{codigo})).repetida);
+ assert.equal(DB.db.prepare("SELECT count(*) n FROM documentos_recibidos WHERE folio LIKE 'R-001%'").get().n,100);
+ const a=await batch('ASIGNAR',{casos:items.map(x=>({...x,version:3})),analista:'TESTADMIN'});
+ assert.equal(a.relacion.casos.length,100);
+ await batch('resolver',{casos:[{id:1001,version:4}],resultado:'Procedente',respuesta:'Se autoriza',quincena:'2027001'});
+ const retorno=await batch('UNIDAD',{casos:[{id:1001,version:5}]});
+ await batch('recibir',{codigo:retorno.relacion.codigo});
+ assert.equal(DB.db.prepare('SELECT estado FROM pd44_solicitudes WHERE id=1001').get().estado,'CONCLUIDA');
+ assert.equal((await (await api('/api/pd44?q=R-001001&unidad=H1&analista=testadmin')).json()).total,1);
+});
+test('El OOAD se identifica por adscripción 03DL y la unidad por quien elaboró',async()=>{
+ const {contextoPD44,alcancePD44}=await import('../src/pd44-flujo.mjs');
+ const u={matricula:'OPERADOR',rol:'AREA_PERSONAL',accesosDefinidos:true,accesos:['personal.reclamaciones','personal.recepcion']};
+ const ctx=dep=>contextoPD44({},()=>({first:async()=>({dep,unidad:'H1',nombre:'Hospital 1'})}),u);
+ const central=await ctx('03dl030001');
+ assert.ok(central.recibe&&central.analiza);
+ const unit=await ctx('03HF010000');
+ assert.equal(unit.recibe,false);
+ const [sql,args]=alcancePD44(unit,u);
+ const matches=clave=>DB.db.prepare('SELECT 1 FROM (SELECT ? snapshot) WHERE '+sql).get(JSON.stringify({unidad_clave:clave}),...args);
+ assert.ok(matches('H1'));assert.ok(!matches('H2'));
+ const worker=await contextoPD44({},null,{rol:'TRABAJADOR',departamento:'03DL'});
+ assert.equal(worker.central,false);
 });
