@@ -12,7 +12,7 @@ async def main():
   await page.goto('http://127.0.0.1:8010/');await page.locator('input[type=text]').first.fill('TESTADMIN');await page.locator('input[type=password]').fill('PruebaSegura123!');await page.get_by_role('button',name='Iniciar Sesión',exact=True).click();await page.wait_for_function('window.SICIPCentral?.user')
   page.set_default_timeout(9000)
   await page.evaluate("history.pushState({},'', '/recepciones');dispatchEvent(new PopStateEvent('popstate'))")
-  usb=page.get_by_role('button',name='Lector QR USB Pistola en modo teclado')
+  usb=page.get_by_role('button',name='Lector QR USB')
   d=page.locator('.sicip-recep-qr-overlay')
   await usb.wait_for()
   await page.evaluate("""() => {

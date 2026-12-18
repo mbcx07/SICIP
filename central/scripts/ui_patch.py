@@ -17,7 +17,7 @@ p.write_text(s[:start]+(Path(__file__).resolve().parents[1]/'src/recepcion-qr.js
 change(p.name,'.sicip-recep-methods { display:grid;grid-template-columns:1fr 1fr 1fr;', '.sicip-recep-methods { display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));')
 change(p.name,'Escanea el código QR del documento','Cámara web o del celular')
 anchor="""            '<div class="sicip-recep-method-card" onclick="window.__SICIP_RECEP_SHOW_FOLIO__()">' +"""
-change(p.name,anchor,"""            '<button type="button" class="sicip-recep-method-card" onclick="window.__SICIP_RECEP_QR_SCAN__(&quot;usb&quot;)"><span class="sicip-recep-method-label">Lector QR USB</span><br>Pistola en modo teclado</button>' +
+change(p.name,anchor,"""            '<button type="button" class="sicip-recep-method-card" onclick="window.__SICIP_RECEP_QR_SCAN__(&quot;usb&quot;)"><span style="font-size:24px;color:#00543e;display:flex;margin:4px auto">' + scannerIcon + '</span><span class="sicip-recep-method-label">Lector QR USB</span></button>' +
 """+anchor)
 # Same-origin iframe grows with its document instead of imposing a second, clipped scroll area.
 change('sicip-pases-module.js',"if(host())host().mount(v,btn);else main().appendChild(v)","if(host())host().mount(v,btn);else main().appendChild(v);var frame=v.querySelector('iframe');frame.onload=function(){try{var doc=frame.contentDocument;doc.documentElement.style.overflowY='hidden';var resize=function(){frame.style.height=Math.max(600,doc.body.scrollHeight,doc.documentElement.scrollHeight)+'px';};new ResizeObserver(resize).observe(doc.body);resize();}catch(e){frame.style.height='1200px';}}")
