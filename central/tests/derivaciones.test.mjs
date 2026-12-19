@@ -115,6 +115,13 @@ test('dotación valida catálogos, fecha, acceso y relaciones por destinatario',
  assert.equal((await call(url,'TESTADMIN','POST',{...data,subcomision:'Becas'})).status,400);
  const a=await post(data),b=await post({...data,request_key:crypto.randomUUID(),destino:'TESTUSER'});
  assert.notEqual(a.fecha,data.fecha);assert.equal((await post(data)).id,a.id);
+ const avisos=await DB.prepare('SELECT * FROM notificaciones WHERE event_key=?').bind('DOTACION_RECIBIDA:'+data.request_key).all();
+ assert.equal(avisos.results.length,1);
+ const aviso=avisos.results[0];
+ assert.equal(aviso.matricula,'TESTUSER');assert.equal(aviso.fecha,a.fecha);
+ assert.match(aviso.mensaje,/Oficina de Dotación de Recursos Humanos recibió tu trámite de Bolsa de Trabajo · Cambio de Turno/);
+ assert.ok(aviso.mensaje.includes('MD-'+String(a.id).padStart(6,'0')));
+ assert.match(aviso.mensaje,/a las \d\d:\d\d/);
  const rel={ids:[a.id,b.id],request_key:crypto.randomUUID()};
  assert.equal((await call(url,'TESTADMIN','POST',rel)).status,409);
  const c=await post({...data,request_key:crypto.randomUUID()});rel.ids=[a.id,c.id];

@@ -41,8 +41,16 @@ export async function dotacion(request,env,{run,json,assert,body,account,persona
  assert(typeof matricula==='string'&&typeof destino==='string'&&matricula&&destino,400,'Selecciona trabajador y destinatario.');
  const worker=await persona(matricula),receiver=await persona(destino);
  assert(worker&&receiver&&destino!==mat&&(await account(destino))?.activo===true,400,'Elige al trabajador y a otra persona con cuenta activa para recibir la derivación.');
- await sql(`INSERT INTO dotacion_recepciones(solicitud,subcomision,movimiento,tipo,observaciones,matricula,nombre,fecha,emisor,emisor_nombre,destino,destino_nombre)
- VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(solicitud) DO NOTHING`,key,subcomision,movimiento,tipo,obs,matricula,displayName(worker.nombre),now,mat,actorNombre,destino,displayName(receiver.nombre)).run();
+ const registro=sql(`INSERT INTO dotacion_recepciones(solicitud,subcomision,movimiento,tipo,observaciones,matricula,nombre,fecha,emisor,emisor_nombre,destino,destino_nombre)
+ VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(solicitud) DO NOTHING`,key,subcomision,movimiento,tipo,obs,matricula,displayName(worker.nombre),now,mat,actorNombre,destino,displayName(receiver.nombre));
+ const aviso=sql(`INSERT INTO notificaciones(id,event_key,matricula,titulo,mensaje,url,fecha)
+  SELECT ?, 'DOTACION_RECIBIDA:' || solicitud, matricula, 'Trámite recibido en Dotación de Recursos Humanos',
+   'La Oficina de Dotación de Recursos Humanos recibió tu trámite de ' || subcomision || ' · ' || movimiento ||
+   '. Folio MD-' || printf('%06d',id) || '. Recepción: ' || strftime('%d/%m/%Y a las %H:%M',fecha,'-7 hours') || ' (hora de La Paz).',
+   '/mis-tramites',fecha
+  FROM dotacion_recepciones WHERE solicitud=? AND changes()=1
+  ON CONFLICT(event_key) DO NOTHING`,crypto.randomUUID(),key);
+ await env.DB.batch([registro,aviso]);
  const row=await sql('SELECT * FROM dotacion_recepciones WHERE solicitud=?',key).first();
  assert(row.emisor===mat&&row.matricula===matricula&&row.destino===destino&&row.movimiento===movimiento&&row.tipo===tipo&&row.observaciones===obs,409,'Captura ya utilizada con otros datos. Actualiza el historial.');
  return json(row);
