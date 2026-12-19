@@ -6,6 +6,19 @@ import {leerHistorial,clasificarHecho} from './historial-domain.mjs'
 import {dateValue} from './contratacion-domain.mjs'
 import {quincenaDe} from './contratacion-config.mjs'
 
+// La persona que deja su plaza para nivelarse figura como suplente en la papeleta de pago.
+export const pagoNivelacionSQL=`SELECT 1 FROM contrataciones
+ WHERE estado IN ('ENVIADA','AUTORIZADA','RECIBIDA','PAGADA')
+ AND json_extract(payload,'$.tipo')='NIVELACION'
+ AND json_extract(payload,'$.suplente')=?
+ AND json_extract(payload,'$.inicio')<=? AND json_extract(payload,'$.fin')>=? LIMIT 1`
+export const requierePago=d=>d.tipo==='CONTRATO'&&d.motivo==='NIVELACION'
+export const avisoPago='No se puede generar el contrato porque el titular no tiene una solicitud vigente de pago de nivelación que cubra todo el periodo solicitado. Registra primero la nivelación o corrige las fechas.'
+export async function bloqueoPago(db,d){
+ if(!requierePago(d))return ''
+ if(!d.titular||!d.inicio||!d.fin)return 'Selecciona al titular y completa las fechas para validar su nivelación.'
+ return await db(pagoNivelacionSQL,d.titular,d.inicio,d.fin).first()?'':avisoPago
+}
 export const horasSQL=`SELECT COALESCE(sum(round(100*json_extract(plan,'$.total_horas'))),0) total
  FROM contrataciones WHERE estado IN ('ENVIADA','AUTORIZADA','RECIBIDA','PAGADA')
  AND quincena=? AND json_extract(payload,'$.tipo')='TIEMPO_EXTRA' AND json_extract(payload,'$.suplente')=?
@@ -115,6 +128,7 @@ export async function consulta(url,db,assert,admin=false){
    if(r.contratos)r.contratos='Con contrato en el periodo'
   }
  }
+ if(!suplente&&requierePago(d))info.bloqueoPago=await bloqueoPago(db,{...d,titular:mat})
  if(suplente&&d.tipo==='NIVELACION'){
   info.anios=(await db("SELECT json_extract(json,'$.anios') anios FROM antiguedad WHERE corte=? AND matricula=?",d.corte,mat).first())?.anios
  }

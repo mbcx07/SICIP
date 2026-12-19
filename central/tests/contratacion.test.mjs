@@ -548,3 +548,29 @@ test('calendario especial por estrategia, reserva mensual y liberación',async()
  assert.equal(await saldo(),0)
  assert.equal((await tablero()).find(x=>x.adscripcion===j.adscripcion&&x.estrategia==='37PMejoradel').reservas[0],0)
 })
+
+test('contrato por nivelación exige pago vigente al titular durante todo el intervalo y revalida al enviar',async()=>{
+ const path='/api/contratacion',d={...payload(),motivo:'NIVELACION',inicio:'2026-07-02',fin:'2026-07-10'}
+ const crear=()=>call(path,'POST',{corte:cut,request_key:crypto.randomUUID(),payload:d},jefe)
+ const consulta=async()=> (await call(path+'/consulta?'+new URLSearchParams({matricula:d.titular,rol:'titular',tipo:d.tipo,motivo:d.motivo,plaza:d.plaza,corte:cut,inicio:d.inicio,fin:d.fin}),'GET',null,jefe)).json()
+ const id=crypto.randomUUID(),now=new Date().toISOString()
+ const pago={tipo:'NIVELACION',titular:'TESTBASE',suplente:d.titular,inicio:d.inicio,fin:d.fin}
+ assert.equal((await crear()).status,409)
+ assert.match((await consulta()).bloqueoPago,/pago de nivelación/)
+ DB.db.prepare('INSERT INTO contrataciones(uuid,request_key,creator,corte,quincena,created_at,updated_at,payload,snapshot,plan,estado) VALUES(?,?,?,?,?,?,?,?,?,?,?)').run(id,crypto.randomUUID(),'TESTADMIN',cut,'2026013',now,now,JSON.stringify(pago),'{}','{}','BORRADOR')
+ const cambiar=(estado,extra={})=>DB.db.prepare('UPDATE contrataciones SET estado=?,payload=? WHERE uuid=?').run(estado,JSON.stringify({...pago,...extra}),id)
+ for(const estado of ['BORRADOR','CANCELADA','DEVUELTA']){
+  cambiar(estado);assert.equal((await crear()).status,409)
+ }
+ for(const obj of [{inicio:'2026-07-03'},{fin:'2026-07-09'},{suplente:'TESTBASE',titular:d.titular},{tipo:'CONTRATO'}]){
+  cambiar('ENVIADA',obj);assert.equal((await crear()).status,409)
+ }
+ cambiar('AUTORIZADA',{inicio:'2026-07-01',fin:'2026-07-15'})
+ assert.equal((await consulta()).bloqueoPago,'')
+ cambiar('ENVIADA')
+ const r=await crear();assert.equal(r.status,201,await r.clone().text())
+ const draft=await r.json()
+ cambiar('CANCELADA')
+ const envio=await call(path+'/'+draft.uuid+'/accion','POST',{accion:'ENVIAR',version:draft.version},jefe)
+ assert.equal(envio.status,409);assert.match(await envio.text(),/pago de nivelación/)
+})

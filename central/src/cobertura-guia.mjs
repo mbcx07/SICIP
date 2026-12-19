@@ -180,10 +180,10 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   siguiente.disabled=!!(error||pendiente||info.bloqueoNivel||info.bloqueoHorario)
  }
  f.horas_dia.addEventListener('input',actualizarHoras)
- const fail=msg=>{q('[data-error]').textContent=msg;return false}
+ const fail=msg=>{q('[data-error][role=alert]').textContent=msg;return false}
  function motivos(){
   const actual=f.motivo.value,guard=f.tipo.value==='GUARDIA_FESTIVA'
-  const opciones=[...catalog.motivos,{id:'GUARDIA_NO_FESTIVA'}].filter(m=>motivoValido(f.tipo.value,m.id)&&!['JORNADA_AUTORIZADA','NIVELACION'].includes(m.id))
+  const opciones=[...catalog.motivos,{id:'GUARDIA_NO_FESTIVA'}].filter(m=>motivoValido(f.tipo.value,m.id)&&m.id!=='JORNADA_AUTORIZADA')
   f.motivo.innerHTML='<option value="">Selecciona el motivo</option>'+opciones.map(m=>`<option value="${m.id}">${esc(motivosExtra[m.id]||m.nombre)}</option>`).join('')+'<option hidden value="JORNADA_AUTORIZADA">PROGRAMA ESPECIAL</option>'
   f.motivo.value=especial()?'JORNADA_AUTORIZADA':opciones.some(m=>m.id===actual)?actual:guard?'GUARDIA_FESTIVA':''
  }
@@ -249,11 +249,12 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
   const servicio=[z?.area_responsabilidad_nombre,z?.servicio,z?.departamento_nombre].join(' ')
   q('[data-advice]').textContent=/urgen|atenci[oó]n m[eé]dica continua/i.test(servicio)?'Servicio de urgencias o atención médica continua. Precisa si corresponde el artículo 24 o 25 del Reglamento Interior de Trabajo.':''
  }
+ let bloqueoPago=''
  function refresh(i){
   const d=data(),mat=i?d.suplente:d.titular,node=eventos[i],token=++tokens[i]
   consultas[i]='';node.replaceChildren()
   if(i){info={};report.hidden=true;bolsa.replaceChildren();f.motivo_prioridad.value='';f.precedentes.value='';actualizarHoras()}
-  else {f.validado.checked=false;revisar()}
+  else {bloqueoPago='';f.validado.checked=false;revisar()}
   if(!mat||!d.inicio||!ready()||!i&&especial())return
   const fin=d.fin>=d.inicio?d.fin:d.inicio
   node.textContent='Consultando ausencias…'
@@ -262,7 +263,16 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    consultas[i]=mat
    node.innerHTML=`<h3>${i?'Ausencias del periodo':'Ausencias y documentos del mes'}</h3>`+(r.ausencias.length?`<ul class="cg-events">${r.ausencias.map(a=>`<li><b>${esc(a.tipo)}</b> · ${esc(a.estado)} <small>${esc(fecha(a.inicio))} al ${esc(fecha(a.fin))} · ${esc(a.folio)}</small></li>`).join('')}</ul>${i?'<p class="coverage-alert">Hay registros en el periodo. Verifica la disponibilidad antes de continuar.</p>':''}`:'<p>Sin registros en las fuentes consultadas.</p>')
    if(r.incompleto)add(node,'<p class="coverage-alert">Consulta parcial. Verifica con Personal los trámites del sistema anterior.</p>')
-   if(!i)return
+   if(!i){
+    bloqueoPago=r.bloqueoPago||''
+    if(bloqueoPago){
+     add(node,'<p class="coverage-error" role="alert">'+esc(bloqueoPago)+'</p>')
+     const retry=document.createElement('button')
+     retry.type='button';retry.textContent='Volver a verificar nivelación';retry.onclick=()=>refresh(0)
+     node.append(retry)
+    }
+    return
+   }
    info=r
    actualizarHoras()
    if(d.tipo==='NIVELACION'){
@@ -319,6 +329,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    if(cubreDescansos(d)&&!buildPlan(d).jornadas)return fail('El periodo debe incluir un descanso del titular.')
    if(!ready())return fail('Verifica que esté disponible el padrón de la quincena.')
    if(d.titular&&consultas[0]!==d.titular)return fail('Espera la consulta de ausencias o reintenta.')
+   if(bloqueoPago)return fail(bloqueoPago)
    if(especial()&&!d.jornada_id)return fail('Selecciona un programa autorizado.')
    if(!justificar.hidden&&!d.observaciones_extra)return fail('Especifica la justificación en observaciones.')
    if(!d.validado)return fail('Marca la casilla de validación para continuar.')

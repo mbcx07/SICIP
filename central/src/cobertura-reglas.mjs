@@ -1,4 +1,4 @@
-export const motivosExtra={GUARDIA_NO_FESTIVA:'GUARDIA NO FESTIVA',JORNADA_AUTORIZADA:'PROGRAMA ESPECIAL',TRASLADO:'TRASLADO DE PACIENTES · CLÁUSULA 100'}
+export const motivosExtra={NIVELACION:'NIVELACIÓN',GUARDIA_NO_FESTIVA:'GUARDIA NO FESTIVA',JORNADA_AUTORIZADA:'PROGRAMA ESPECIAL',TRASLADO:'TRASLADO DE PACIENTES · CLÁUSULA 100'}
 export const fundamentos={
  ART24:'Art. 24 RIT · Labores continuadas sin relevo oportuno',
  ART25:'Art. 25 RIT · Continuación por peligro para personas, equipo o instalaciones',
@@ -11,6 +11,7 @@ export const avisoHoras='Se excede el límite quincenal. Ofrece la cobertura a o
 export function motivoValido(tipo,id){
  if(tipo==='GUARDIA_FESTIVA')return ['GUARDIA_FESTIVA','GUARDIA_NO_FESTIVA'].includes(id)
  if(id.startsWith('GUARDIA_'))return false
+ if(id==='NIVELACION')return tipo==='CONTRATO'
  if(id==='TRASLADO')return tipo==='TIEMPO_EXTRA'
  return true
 }
