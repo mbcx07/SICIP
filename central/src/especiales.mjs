@@ -5,7 +5,7 @@ export async function especiales(env,run){
  const row=await run(env,"SELECT value FROM settings WHERE key='especiales:calendario:2027'").first()
  if(!row)return []
  const nombre=await nombresPrograma(env,run)
- const gasto=(await run(env,`SELECT json_extract(payload,'$.jornada_id') id,substr(json_extract(payload,'$.inicio'),6,2) mes,sum(json_extract(snapshot,'$.costo.importe_centavos')) costo FROM contrataciones WHERE ${vigenteEspecial} AND quincena LIKE '2027%' GROUP BY 1,2`).all()).results
+ const gasto=(await run(env,`SELECT json_extract(payload,'$.jornada_id') id,substr(json_extract(payload,'$.inicio'),6,2) mes,sum(json_extract(snapshot,'$.costo.importe_centavos')) costo FROM contrataciones WHERE ${vigenteEspecial} AND substr(json_extract(payload,'$.inicio'),1,4)='2027' GROUP BY 1,2`).all()).results
  const {filas,categorias}=JSON.parse(row.value)
  return filas.map(f=>{
   const id='CAL27-'+f.adscripcion+'-'+f.id

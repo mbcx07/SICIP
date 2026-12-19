@@ -10,7 +10,7 @@ export async function graficaGasto(pick,api,esc,corte){
  card.innerHTML='<h2>Gasto estimado de coberturas</h2><p role="status">Consultando solicitudes…</p>'
  const estado=card.querySelector('p')
  try{
-  const {filas,unidades,global,presupuesto}=await api('/api/contratacion/gastos-unidad')
+  const {filas,unidades,global,presupuesto,programas=[]}=await api('/api/contratacion/gastos-unidad')
   if(!unidades.length&&!global){estado.textContent='Sin unidad de servicio asignada. Consulta a Personal para vincular tu unidad.';return}
   const opciones=new Map(unidades.map(u=>[u.clave,u.nombre]))
   for(const r of filas)opciones.set(r.clave,r.unidad)
@@ -59,6 +59,12 @@ export async function graficaGasto(pick,api,esc,corte){
   if(unidad)unidad.onchange=draw
   draw()
   panelPresupuesto(card,presupuesto,global,esc)
+  panelEspeciales(card,programas)
+  const jump=document.createElement('button')
+  jump.type='button'
+  jump.textContent='Ver presupuesto de programas especiales 2027'
+  jump.onclick=()=>{const panel=card.querySelector('[data-especiales]');panel.focus({preventScroll:true});panel.scrollIntoView({block:'start'})}
+  pick.firstElementChild.querySelector('.coverage-actions').prepend(jump)
  }catch(error){estado.textContent=error.message;const btn=document.createElement('button');btn.type='button';btn.textContent='Reintentar';btn.onclick=()=>{card.remove();graficaGasto(pick,api,esc,corte)};card.append(btn)}
 }
 
@@ -102,4 +108,79 @@ function panelPresupuesto(card,datos,global,esc){
  }
  unidad.onchange=tipo.onchange=render
  render()
+}
+
+function panelEspeciales(card,programas){
+ const panel=document.createElement('section')
+ panel.dataset.especiales=''
+ panel.tabIndex=-1
+ panel.style.scrollMarginTop='100px'
+ card.append(panel)
+ panel.innerHTML='<hr><h2>Programas especiales · Presupuesto 2027</h2>'
+ if(!programas.length){
+  panel.insertAdjacentHTML('beforeend','<p>No hay asignaciones de programas especiales vinculadas a esta adscripción para 2027.</p>')
+  return
+ }
+ panel.insertAdjacentHTML('beforeend',`<style>
+ [data-especiales] .gu-filtros label{flex:1 1 270px;min-width:0}
+ [data-especiales] select{width:100%;text-overflow:ellipsis}
+ [data-especiales] .gu-meses span{display:flex;width:88%;gap:2px;height:100%;align-items:end;justify-content:center}
+ [data-especiales] .gu-meses i{width:40%;max-width:26px}
+ [data-especiales] .gu-meses button i:first-child{background:#08765a}
+ [data-especiales] .gu-meses button i:last-child{background:#ba862e}
+ [data-especiales] .gu-meses button[aria-pressed=true]{background:#fff3d8;border:1px solid #ba862e}
+ [data-especiales] .gu-meses button{height:100%}
+ [data-especiales] th,[data-especiales] td{white-space:nowrap;text-align:right}
+ </style><div class="gu-filtros"><label>Unidad del programa<select data-pe-unidad></select></label>
+ <label>Programa o estrategia<select data-pe-programa></select></label></div>
+ <p data-pe-nombre></p><div data-pe-resumen></div>
+ <p><b style="color:#08765a">■ Autorizado</b>　<b style="color:#925f04">■ Solicitado</b> · Selecciona un mes</p>
+ <div class="gu-meses" data-pe-barras></div>
+ <div aria-live="polite" data-pe-mes></div>
+ <details><summary style="cursor:pointer;padding:12px">Ver los 12 meses y saldos acumulados</summary>
+ <div class="coverage-table" style="overflow-x:auto"><table style="min-width:680px"><thead><tr><th>Mes</th><th>Autorizado</th><th>Solicitado</th><th>Saldo del mes</th><th>Saldo acumulado</th></tr></thead><tbody></tbody></table></div></details>
+ <p class="coverage-note">El saldo mensual descuenta solicitudes vigentes del programa. El acumulado es informativo. Cada solicitud se valida contra la asignación de su unidad, estrategia y mes.</p>`)
+ const q=s=>panel.querySelector(s),unidad=q('[data-pe-unidad]'),programa=q('[data-pe-programa]')
+ const unidades=new Map(programas.map(j=>[j.adscripcion,j.unidad]))
+ if(unidades.size>1)unidad.add(new Option('Todas las unidades disponibles',''))
+ for(const [k,n] of [...unidades].sort((a,b)=>a[1].localeCompare(b[1],'es')))unidad.add(new Option(k===n?k:k+' · '+n,k))
+ unidad.disabled=unidades.size===1
+ const hoy=new Date()
+ let mes=hoy.getFullYear()===2027?hoy.getMonth():0,filas=[]
+ const sumar=(a,k,i)=>a.reduce((v,j)=>v+j[k][i],0)
+ const saldo=n=>`<b style="color:${n<0?'#a52039':'#00543c'}">${dinero(n)}</b>`
+ function detalle(){
+  const r=filas[mes]
+  q('[data-pe-mes]').innerHTML=`<h3>${meses[mes]} 2027</h3><div class="gu-montos"><div>Autorizado<b>${dinero(r.pres)}</b></div><div>Solicitado<b>${dinero(r.usado)}</b></div><div>Saldo mensual${saldo(r.saldo)}</div><div>Saldo acumulado${saldo(r.acum)}</div></div>`
+  q('[data-pe-barras]').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',String(i===mes)))
+ }
+ function render(){
+  const rows=programas.filter(j=>(!unidad.value||j.adscripcion===unidad.value)&&(!programa.value||j.estrategia===programa.value))
+  q('[data-pe-nombre]').textContent=programa.value?programa.selectedOptions[0].textContent:new Set(rows.map(j=>j.estrategia)).size+' estrategias · '+rows.length+' asignaciones'
+  let anual=0,solicitado=0
+  filas=meses.map((m,i)=>{
+   const pres=sumar(rows,'meses',i),usado=sumar(rows,'reservas',i)
+   anual+=pres;solicitado+=usado
+   return {m,pres,usado,saldo:pres-usado,acum:anual-solicitado}
+  })
+  q('[data-pe-resumen]').innerHTML=`<div class="gu-total">${dinero(anual)}</div>Autorizado anual<div class="gu-montos"><div>Solicitado en 2027<b>${dinero(solicitado)}</b></div><div>Saldo anual${saldo(anual-solicitado)}</div></div>`
+  const top=Math.max(1,...filas.flatMap(r=>[r.pres,r.usado]))
+  const barra=n=>`<i style="height:${n?Math.max(2,n/top*100):0}%"></i>`
+  q('[data-pe-barras]').innerHTML=filas.map((r,i)=>{
+   const title=r.m+' · Autorizado '+dinero(r.pres)+' · Solicitado '+dinero(r.usado)
+   return `<button type="button" data-pe-idx="${i}" title="${title}" aria-label="${title}"><span>${barra(r.pres)}${barra(r.usado)}</span>${r.m}</button>`
+  }).join('')
+  q('tbody').innerHTML=filas.map(r=>`<tr><th>${r.m}</th><td>${dinero(r.pres)}</td><td>${dinero(r.usado)}</td><td>${saldo(r.saldo)}</td><td>${saldo(r.acum)}</td></tr>`).join('')
+  detalle()
+ }
+ function cambiarUnidad(){
+  const items=new Map(programas.filter(j=>!unidad.value||j.adscripcion===unidad.value).map(j=>[j.estrategia,j.clave+' · '+j.nombre]))
+  programa.replaceChildren(new Option('Todos los programas',''))
+  for(const [id,n] of [...items].sort((a,b)=>a[1].localeCompare(b[1],'es')))programa.add(new Option(n,id))
+  render()
+ }
+ q('[data-pe-barras]').onclick=e=>{const b=e.target.closest('button');if(b){mes=Number(b.dataset.peIdx);detalle()}}
+ unidad.onchange=cambiarUnidad
+ programa.onchange=render
+ cambiarUnidad()
 }

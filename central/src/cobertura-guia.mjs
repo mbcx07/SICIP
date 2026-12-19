@@ -10,6 +10,9 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
  const label=k=>f[k].closest('label'),rest=horario.querySelectorAll('.coverage-rest')
  const add=(parent,html)=>{const el=document.createElement('div');el.innerHTML=html;parent.append(el);return el}
  const pick=add(form,`<section class="coverage-card"><h2>¿Qué solicitud necesitas?</h2><div class="cg-options">${Object.entries(tipos).map(([k,t])=>`<button type="button" data-type="${k}">${t}</button>`).join('')}</div></section>`)
+ pick.firstElementChild.insertAdjacentHTML('beforeend',`<div class="coverage-actions" style="margin-top:14px">
+  <a href="/sicip-central/curso-solicitudes.pdf" target="_blank" rel="noopener" style="color:#00543c;font-weight:700;text-decoration:underline">Curso práctico de solicitudes · PDF</a>
+ </div>`)
  form.prepend(pick)
  graficaGasto(pick,api,esc,corteActivo)
  const bar=add(form,'<strong></strong><progress max="4"></progress>')

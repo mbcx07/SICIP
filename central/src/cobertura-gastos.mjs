@@ -1,3 +1,4 @@
+import {especiales} from './especiales.mjs'
 import {esAdmin,puede} from './accesos.mjs'
 import {unidadTrabajador} from './unidades.mjs'
 
@@ -21,7 +22,16 @@ export async function gastosUnidad(env,run,user,assert){
  ${global?'':'WHERE g.clave_gasto=?'}
  GROUP BY g.quincena,g.clave_gasto,g.tipo ORDER BY g.quincena DESC,unidad,g.tipo`
  const filas=(await run(env,sql,...(global?[]:[propia.clave])).all()).results
- return {global,unidades,filas,presupuesto:await presupuesto(env,run,global,user.matricula,propia)}
+ const codigo=global?null:await clavePresupuestal(env,run,user.matricula,propia)
+ // Las asignaciones departamentales del OOAD no se comparten por raíz.
+ const adscripcion=global?null:(await run(env,`SELECT json_extract(json,'$.departamento_padron') clave FROM personas
+  WHERE corte=(SELECT value FROM settings WHERE key='active') AND matricula=?`,user.matricula).first())?.clave
+ const programas=(await especiales(env,run))
+  .filter(j=>global||j.adscripcion===adscripcion||j.adscripcion===codigo+'0000')
+  .map(({id,adscripcion,unidad,clave,nombre,meses,reservas})=>({
+   estrategia:id.slice(('CAL27-'+adscripcion+'-').length),adscripcion,unidad,clave,nombre,meses,reservas
+  }))
+ return {global,unidades,filas,programas,presupuesto:await presupuesto(env,run,global,codigo)}
 }
 
 export async function clavePresupuestal(env,run,matricula,unidad){
@@ -31,11 +41,10 @@ export async function clavePresupuestal(env,run,matricula,unidad){
  return /^03[A-Z]{2}\d{2}$/.test(p?.clave)?p.clave:null
 }
 
-async function presupuesto(env,run,global,matricula,propia){
+async function presupuesto(env,run,global,codigo){
  const raw=await run(env,"SELECT value FROM settings WHERE key='cobertura:presupuesto:2027'").first()
  if(!raw)return null
  const {series}=JSON.parse(raw.value)
- const codigo=global?null:await clavePresupuestal(env,run,matricula,propia)
  if(!global&&!series[codigo])return null
  const claves=global?Object.keys(series):[codigo]
  const nombres=(await run(env,`SELECT substr(departamento,1,6) clave,max(json_extract(json,'$.departamento_nombre')) nombre
