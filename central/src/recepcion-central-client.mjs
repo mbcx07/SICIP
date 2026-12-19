@@ -1,3 +1,4 @@
+import './dotacion-client.mjs';
 import {recibirIndividual,recibirRelacion,recepcionManual} from './pd44-relaciones.mjs';
 document.addEventListener('change',event=>{if(event.target.id==='sicip-recep-tipo')recepcionManual(event.target);});
 import {ofrecerDerivacion} from './recepcion-derivar-client.mjs';

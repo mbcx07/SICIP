@@ -94,3 +94,31 @@ test('solo registro del OOAD se aplica por cuenta y no silencia las derivaciones
  assert.deepEqual(await enviar('OOAD'),[['TESTADMIN',0],['TESTOOAD',1]]);
  assert.deepEqual(await enviar('TESTOOAD'),[['TESTOOAD',0]]);
 });
+test('cancelar conserva el oficio, revierte custodia y excluye el envío de la relación diaria',async()=>{
+ const root='/api/recepcion/',r=await ok(root+'documentos','TESTADMIN','POST',capture('Prueba cancelación'));
+ const send=version=>ok(root+'envios','TESTADMIN','POST',{request_key:crypto.randomUUID(),destino:'TESTUSER',documentos:[{id:r.id,version}]});
+ const e=await send(r.version),url=root+'envios/'+e.folio, cancel={accion:'CANCELAR',motivo:'Destinatario incorrecto'};
+ assert.equal((await call(url,'TESTUSER','POST',cancel)).status,403);
+ for(let i=0;i<2;i++)assert.equal((await ok(url,'TESTADMIN','POST',cancel)).cancelado,true);
+ const row=await DB.prepare('SELECT * FROM recepcion_documentos WHERE id=?').bind(r.id).first();
+ assert.equal(row.estado,'RECIBIDO');assert.equal(row.envio,null);assert.equal(row.custodio,'TESTADMIN');
+ const fecha=new Date(Date.parse(e.fecha)-7*3600000).toISOString().slice(0,10);
+ assert(!(await ok(root+'mis-derivaciones?fecha='+fecha+'&destino=TESTUSER')).documentos.some(x=>x.remesa===e.folio));
+ const next=await send(row.version),newUrl=root+'envios/'+next.folio;
+ await ok(newUrl+'/documentos/'+r.id,'TESTUSER','POST',{version:1,accion:'RECIBIR'});
+ assert.equal((await call(newUrl,'TESTADMIN','POST',cancel)).status,409);
+});
+test('dotación valida catálogos, fecha, acceso y relaciones por destinatario',async()=>{
+ const url='/api/recepcion/dotacion',data={matricula:'TESTUSER',destino:'TESTJEFE',tipo:'Solicitud',subcomision:'Bolsa de Trabajo',movimiento:'Cambio de Turno',fecha:'1990-01-01',request_key:crypto.randomUUID()};
+ const post=d=>ok(url,'TESTADMIN','POST',d);
+ assert.equal((await call(url,'TESTUSER')).status,403);
+ assert.equal((await call(url,'TESTADMIN','POST',{...data,subcomision:'Becas'})).status,400);
+ const a=await post(data),b=await post({...data,request_key:crypto.randomUUID(),destino:'TESTUSER'});
+ assert.notEqual(a.fecha,data.fecha);assert.equal((await post(data)).id,a.id);
+ const rel={ids:[a.id,b.id],request_key:crypto.randomUUID()};
+ assert.equal((await call(url,'TESTADMIN','POST',rel)).status,409);
+ const c=await post({...data,request_key:crypto.randomUUID()});rel.ids=[a.id,c.id];
+ for(let i=0;i<2;i++)assert.equal((await post(rel))[0].relacion,rel.request_key);
+ assert.equal((await ok(url+'?relacion='+rel.request_key)).length,2);
+ assert.equal((await ok(url+"?recibidas=1","TESTJEFE")).length,1);assert.equal((await ok(url+"?recibidas=1&relacion="+rel.request_key,"TESTUSER")).length,0);
+});

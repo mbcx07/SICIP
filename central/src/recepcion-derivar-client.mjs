@@ -61,18 +61,19 @@ export function informeDiario(fecha,rows){
  <footer><div>Entrega · Firma<br>${esc(e.emisor_nombre)} · ${esc(e.emisor)}<br>${esc(e.emisor_cargo)}</div><div>Recibe · Firma<br>${ooad?'OOAD · Nombre y matrícula':esc(e.destino_nombre)+' · '+esc(e.destino)}<br>${esc(e.destino_cargo)}</div></footer></body></html>`;
 }
 
-export function montarReporte(target){
+export function montarReporte(target,verEnvio){
  const section=document.createElement('section');
  section.className='coverage-card';
  section.innerHTML=`<h2>Mis derivaciones</h2><p>Elige la fecha de envío y el destinatario para reunir las remesas del día. Los QR individuales siguen disponibles en Remesas y carga de trabajo.</p>
  <div class="coverage-grid"><label>Fecha de derivación<input type="date" data-dia-envio></label><label>Destinatario<select data-destino-envio></select></label>
- <button type="button" data-imprimir-dia class="primary" disabled>Imprimir relación</button></div><p role="status"></p>`;
+ <button type="button" data-imprimir-dia class="primary" disabled>Imprimir relación</button><button type="button" data-review disabled>Consultar o cancelar oficios</button></div><div data-oficios></div><p role="status"></p>`;
  const date=section.querySelector('input'),select=section.querySelector('select'),print=section.querySelector('button'),status=section.querySelector('[role=status]');
  target.querySelector('[data-shipments]').closest('section').before(section);
  date.value=new Date().toLocaleDateString('en-CA',{timeZone:zona});
+ const review=section.querySelector('[data-review]'),list=section.querySelector('[data-oficios]');
  let seq=0;
  async function actualizar(){
-  const n=++seq,old=select.value;
+  const n=++seq,old=select.value;review.disabled=true;list.replaceChildren();
   print.disabled=true;select.disabled=true;
   try{
    status.textContent='Consultando envíos…';
@@ -80,15 +81,17 @@ export function montarReporte(target){
    if(n!==seq)return;
    select.replaceChildren(new Option('Seleccionar destinatario',''),...destinos.map(d=>new Option(d.nombre+' · '+d.destino+' ('+d.cantidad+')',d.destino)));
    select.value=destinos.some(x=>x.destino===old)?old:'';
-   select.disabled=!destinos.length;print.disabled=!select.value;
+   select.disabled=!destinos.length;review.disabled=print.disabled=!select.value;list.replaceChildren();
    status.textContent=destinos.length?'':'No realizaste derivaciones en esta fecha.';
   }catch(e){if(n===seq)status.textContent=e.message;}
  }
  date.onchange=()=>{select.value='';actualizar();};
- select.onchange=()=>{print.disabled=!select.value;};
- print.onclick=async()=>{
+ select.onchange=()=>{review.disabled=print.disabled=!select.value;list.replaceChildren();};
+ review.onclick=()=>consultar(true);
+ print.onclick=()=>consultar(false);
+ async function consultar(revisar){
   const fecha=date.value,destino=select.value,rows=[];
-  date.disabled=select.disabled=print.disabled=true;status.textContent='Preparando relación…';
+  date.disabled=select.disabled=review.disabled=print.disabled=true;status.textContent='Consultando derivaciones…';
   try{
    let desdeId=0;
    do{
@@ -96,9 +99,19 @@ export function montarReporte(target){
     rows.push(...page.documentos);desdeId=page.siguiente;
    }while(desdeId);
    if(!rows.length)throw Error('No hay documentos para estos filtros.');
+   if(revisar){
+    list.replaceChildren();
+    for(const folio of new Set(rows.map(x=>x.remesa))){
+     const b=document.createElement('button');b.type='button';b.textContent='Abrir oficio '+folio;
+     b.onclick=()=>verEnvio(folio,()=>target._refresh()).catch(e=>status.textContent=e.message);
+     list.append(b);
+    }
+    status.textContent='Abre un oficio para revisar sus acuses. Solo se pueden cancelar oficios sin acuses ni devoluciones.';
+    return;
+   }
    status.textContent=rows.length+' documento(s) en la relación.';
    mostrarDocumento(informeDiario(fecha,rows),{titulo:'Relación diaria de derivaciones'});
-  }catch(e){status.textContent=e.message;}finally{date.disabled=select.disabled=print.disabled=false;}
+  }catch(e){status.textContent=e.message;}finally{date.disabled=select.disabled=review.disabled=print.disabled=false;}
  };
  return actualizar;
 }

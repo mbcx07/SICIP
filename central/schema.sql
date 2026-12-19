@@ -166,3 +166,14 @@ CREATE TABLE IF NOT EXISTS pd44_envios(
  recibido TEXT, receptor TEXT
 );
 CREATE INDEX IF NOT EXISTS pd44_unidad ON pd44_solicitudes(json_extract(snapshot,'$.unidad_clave'),estado,id);
+
+CREATE TABLE IF NOT EXISTS dotacion_recepciones(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, solicitud TEXT UNIQUE NOT NULL,
+ subcomision TEXT NOT NULL, movimiento TEXT NOT NULL, tipo TEXT NOT NULL, observaciones TEXT NOT NULL,
+ matricula TEXT NOT NULL, nombre TEXT NOT NULL, fecha TEXT NOT NULL,
+ emisor TEXT NOT NULL, emisor_nombre TEXT NOT NULL, destino TEXT NOT NULL, destino_nombre TEXT NOT NULL,
+ relacion TEXT, derivado TEXT
+);
+CREATE INDEX IF NOT EXISTS dotacion_emisor ON dotacion_recepciones(emisor,id);
+CREATE INDEX IF NOT EXISTS dotacion_relacion ON dotacion_recepciones(relacion);
+CREATE INDEX IF NOT EXISTS dotacion_destino ON dotacion_recepciones(destino,derivado);
