@@ -1,0 +1,52 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync}from'node:fs';import worker from'../src/worker.mjs';import{database,seed,fixture,firestoreMock}from'./d1-adapter.mjs';import{adminFirestoreMock}from'./admin-firestore-mock.mjs';import{finInclusivo}from'../src/recepcion-domain.mjs';import{folioDeQR}from'../src/qr-folio.mjs';
+const DB=database();DB.db.exec(readFileSync(new URL('../schema.sql',import.meta.url),'utf8'));const snapshot=fixture();snapshot.personas.push({matricula:'TESTJEFE',nombre:'ALICIA/PRUEBA/LAURA',categoria_padron:'Analista',tipo_contratacion_clave:'01'},{matricula:'TESTOOAD',nombre:'PEREZ/PRUEBA/OFELIA',categoria_padron:'Personal OOAD',tipo_contratacion_clave:'01'});snapshot.counts.personas+=2;await seed(DB,snapshot,'11111111-1111-4111-8111-111111111111',true);const mock=adminFirestoreMock(firestoreMock(globalThis.fetch));mock.accounts.set('TESTOOAD',{nombre:'Ofelia de prueba',rol:'AREA_PERSONAL',activo:true,primerAcceso:false,password:'PruebaSegura123!',accesosDefinidos:true,accesos:['inicio','personal.recepcion']});let legacy=[];globalThis.fetch=async(url,options)=>String(url).includes('/documents/recepcionesDocumentos?')?Response.json({documents:legacy}):String(url).endsWith('/documents:runQuery')?Response.json([]):mock.send(url,options);const env={DB},cookies={};let doc,packet,returned,forward;
+async function call(path,who='TESTADMIN',method='GET',data){return worker.fetch(new Request('https://sicip.test'+path,{method,headers:{Origin:'https://sicip.test',Cookie:cookies[who]||'','Content-Type':'application/json'},...(data?{body:JSON.stringify(data)}:{})}),env,{});}
+async function ok(path,who='TESTADMIN',method='GET',data){const r=await call(path,who,method,data);assert.equal(r.status,200,await r.clone().text());return r.json();}
+import {topes,previo} from '../src/txt-reglas.mjs'
+const desk='TESTADMIN',workerId='TESTUSER',root='/api/recepcion/txt'
+const nacional=(numero,fecha='2026-12-21')=>({numero,fecha,titular:desk,sustituto:workerId,ciclo:'F',cicloS:'F'})
+const recibir=(folio,matricula=desk)=>ok('/api/seguimiento/recepcion',desk,'POST',{folio,matricula})
+test('licencias personales y TXT de ambos orígenes',async()=>{
+ for(const mat of [desk,workerId]){
+  const r=await call('/api/login',mat,'POST',{matricula:mat,password:'PruebaSegura123!'})
+  cookies[mat]=r.headers.get('set-cookie').split(';')[0]
+ }
+ assert.equal((await call(root,workerId)).status,403)
+ assert.equal((await call('/api/txt',workerId)).status,403)
+ const l={clave:crypto.randomUUID(),tipo:'Licencia con goce de sueldo',inicio:'2026-12-21',fin:'2026-12-22',motivo:'Prueba',previas:'Ninguna',matricula:desk}
+ const lic=await ok('/api/licencias',workerId,'POST',l)
+ assert.equal(lic.matricula,workerId)
+ assert.equal(lic.dias,2)
+ assert.equal((await ok('/api/licencias',desk)).registros.length,0)
+ assert.equal(folioDeQR(lic.folio),lic.folio)
+ await recibir(lic.folio,workerId)
+ assert.ok((await ok('/api/licencias',workerId)).registros[0].recibido)
+ const adm={MATTITULAR:workerId,MATSUST:desk,NOMTITULAR:'Prueba',DIATXT:'2026-12-20',CICLOTITULAR:'F',CICLOSUST:'F'}
+ DB.db.prepare("INSERT INTO txt_administrativo(id,solicitud,emisor,fecha,datos,registrado,evidencia) VALUES(162749,'a','TESTADMIN','2026-12-18',?,'now','jpg')").run(JSON.stringify(adm))
+ const saldo=async()=>ok(root+'?fecha=2026-12-22&ciclo=F&titular='+desk)
+ assert.equal((await saldo()).total,0)
+ await recibir('TXT-162749',workerId)
+ for(const n of [21,22,23])await ok(root,desk,'POST',nacional('BCS'+n,'2026-12-'+n))
+ await recibir('TXN-BCS21');await recibir('TXN-BCS21');await recibir('TXN-BCS22')
+ assert.equal((await saldo()).total,3)
+ assert.equal((await call('/api/seguimiento/recepcion',desk,'POST',{folio:'TXN-BCS23',matricula:desk})).status,409)
+ await ok(root,desk,'POST',{cancelar:'TXN-BCS21',motivo:'No se realizó'})
+ assert.equal((await saldo()).total,2)
+ await recibir('TXN-BCS23')
+ assert.equal((await saldo()).total,3)
+ assert.equal((await ok(root+'?fecha=2027-01-01&ciclo=F&titular='+desk)).total,0)
+ assert.equal(topes('2026-12-15').O,6)
+ assert.equal(topes('2026-12-16').O,10)
+ assert.equal(topes('2027-01-31').D,6)
+ assert.equal(topes('2027-02-01').F,2)
+ assert.equal(previo('2026-12-21'),'2026-12-18')
+})
+test('licencia extracontractual exige base activa y veinte días previos',async()=>{
+ const fecha=n=>new Date(Date.now()-7*3600000+86400000*n).toISOString().slice(0,10)
+ const solicitud=n=>call('/api/licencias',workerId,'POST',{clave:crypto.randomUUID(),tipo:'Licencia sin goce extracontractual',inicio:fecha(n),fin:fecha(n+10),motivo:'Prueba',previas:'Ninguna'})
+ assert.equal((await solicitud(20)).status,400)
+ DB.db.prepare("UPDATE personas SET json=json_set(json,'$.status_codigo','1','$.tipo_contratacion_codigo','2') WHERE matricula=?").run(workerId)
+ assert.equal((await solicitud(19)).status,400)
+ assert.equal((await solicitud(20)).status,200)
+ assert.equal((await call('/api/txt',desk,'POST',{key:crypto.randomUUID(),MATTITULAR:desk,MATSUST:workerId})).status,400)
+})

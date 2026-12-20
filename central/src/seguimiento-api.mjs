@@ -1,3 +1,4 @@
+import {fichaTxt,reservarTxt} from './txt-control.mjs'
 import {contextoPD44} from './pd44-flujo.mjs';
 import {leerHistorial} from './historial-domain.mjs';
 import {revisionPase,unidadPase,personalPases} from './pases-cambios.mjs';
@@ -28,6 +29,13 @@ export async function seguimientoAPI(request,env,h){
  }
  async function documento(folio){
   if(/^P-\d{1,12}$/i.test(folio))folio='P-'+folio.slice(2).padStart(6,'0');
+  if(/^(TXT-\d+|TXN-[A-Z0-9]+)$/i.test(folio))return fichaTxt((s,...a)=>run(env,s,...a),folio.toUpperCase(),assert)
+  if(/^LIC-\d+$/i.test(folio)){
+   const r=await run(env,'SELECT * FROM licencias_sicip WHERE id=?',Number(folio.slice(4))).first()
+   if(!r)return null
+   const t=JSON.parse(r.datos)
+   return {folio:'LIC-'+r.id,tipo:t.tipo,registro:'LIC-'+r.id,matricula:r.matricula,nombre:t.nombre,inicio:t.inicio,fin:t.fin,estado:'SOLICITADA'}
+  }
   const cb=folio.match(/^CB-([A-F0-9]{8})([A-F0-9]{4})([A-F0-9]{4})([A-F0-9]{4})([A-F0-9]{12})-([1-9]\d{0,8})$/i);
   if(cb){
    const uuid=cb.slice(1,6).join('-').toLowerCase();
@@ -67,9 +75,14 @@ export async function seguimientoAPI(request,env,h){
    for(const r of members){const code='V-'+String(r.id).padStart(6,'0'),guard=crypto.randomUUID();changes.push(run(env,"UPDATE vacaciones_registros SET estado='RECIBIDO_PERSONAL',version=version+1,updated_at=? WHERE uuid=? AND estado='PENDIENTE_AUTORIZACION'",date,r.uuid),run(env,"INSERT INTO vacaciones_assert VALUES(?,CASE WHEN EXISTS(SELECT 1 FROM vacaciones_registros WHERE uuid=? AND estado='RECIBIDO_PERSONAL') THEN 1 ELSE 0 END)",guard,r.uuid),run(env,"INSERT INTO vacaciones_eventos SELECT ?,?,'RECIBIR',?,?,? WHERE NOT EXISTS(SELECT 1 FROM vacaciones_eventos WHERE registro=? AND accion='RECIBIR') AND EXISTS(SELECT 1 FROM vacaciones_registros WHERE uuid=? AND estado='RECIBIDO_PERSONAL')",crypto.randomUUID(),r.uuid,user.matricula,date,JSON.stringify({folio:d.folio}),r.uuid,r.uuid),run(env,"INSERT INTO documentos_recibidos SELECT ?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM vacaciones_registros WHERE uuid=? AND estado='RECIBIDO_PERSONAL') ON CONFLICT(folio) DO NOTHING",code,d.tipo,r.uuid,r.matricula,user.matricula,date,r.uuid),run(env,'DELETE FROM vacaciones_assert WHERE id=?',guard));}
    changes.push(avisoSQL(env,{key:'RECIBIR:'+d.folio,matricula:d.matricula,...estadoSolicitud({folio:d.folio,tipo:'Solicitud de vacaciones',estado:'RECIBIDO_PERSONAL'}),gate:'EXISTS(SELECT 1 FROM documentos_recibidos WHERE folio=?)',params:[d.folio]}));await env.DB.batch(changes).catch(e=>assert(false,409,'La solicitud cambió durante la recepción. Actualiza antes de recibir.'));const acuse=await run(env,'SELECT actor,fecha FROM documentos_recibidos WHERE folio=?',d.folio).first();assert(acuse,409,'No se confirmó la recepción. Actualiza el documento.');return json({recibido:true,folio:d.folio,acuse});}}
   const receiptKey=d.folio.startsWith('R-')?'RECIBIR:'+d.folio+':'+((await run(env,"SELECT id FROM pd44_eventos WHERE solicitud=? AND accion='ENVIAR' ORDER BY rowid DESC LIMIT 1",d.registro).first())?.id||'inicial'):'RECIBIR:'+d.folio;
+  if(d.control){
+   const old=await run(env,'SELECT actor,fecha FROM documentos_recibidos WHERE folio=?',d.folio).first()
+   if(old)return json({recibido:true,folio:d.folio,acuse:old})
+   rows.push(reservarTxt((s,...a)=>run(env,s,...a),d,user.matricula,date,assert))
+  }
   const propuesta=d.folio.startsWith('CB-');
-  const source=propuesta?"EXISTS(SELECT 1 FROM confianza_b WHERE uuid=? AND version=? AND eliminado=0)":d.folio.startsWith('R-')?"EXISTS(SELECT 1 FROM pd44_eventos WHERE solicitud=? AND accion='RECIBIR')":d.tipo==='PASE'?"EXISTS(SELECT 1 FROM pases_registros WHERE folio=? AND estado='RECIBIDO_PERSONAL')":d.folio.startsWith('C-')?"EXISTS(SELECT 1 FROM contratacion_events WHERE solicitud=? AND accion='RECIBIR')":"EXISTS(SELECT 1 FROM vacaciones_eventos WHERE registro=? AND accion='RECIBIR')";
-  rows.push(run(env,`INSERT INTO documentos_recibidos SELECT ?,?,?,?,?,? WHERE ${source} ON CONFLICT(folio) DO NOTHING`,d.folio,d.tipo,d.registro,d.matricula,user.matricula,date,d.registro,...(propuesta?[d.version]:[])),avisoSQL(env,{key:receiptKey,matricula:d.matricula,...(d.folio.startsWith('R-')?{titulo:'Reclamación '+d.folio,mensaje:'El OOAD recibió tu reclamación. Está pendiente de respuesta.'}:estadoSolicitud({folio:d.folio,tipo:d.tipo,estado:'RECIBIDO_PERSONAL'})),gate:'EXISTS(SELECT 1 FROM documentos_recibidos WHERE folio=?)',params:[d.folio]}));await env.DB.batch(rows);const acuse=await run(env,'SELECT actor,fecha FROM documentos_recibidos WHERE folio=?',d.folio).first();assert(acuse,409,'El documento cambió. Actualiza antes de recibir.');return json({recibido:true,folio:d.folio,acuse});
+  const source=d.control?"EXISTS(SELECT 1 FROM txt_control WHERE folio=? AND cancelado IS NULL)":d.folio.startsWith('LIC-')?"EXISTS(SELECT 1 FROM licencias_sicip WHERE id=CAST(substr(?,5) AS INTEGER))":propuesta?"EXISTS(SELECT 1 FROM confianza_b WHERE uuid=? AND version=? AND eliminado=0)":d.folio.startsWith('R-')?"EXISTS(SELECT 1 FROM pd44_eventos WHERE solicitud=? AND accion='RECIBIR')":d.tipo==='PASE'?"EXISTS(SELECT 1 FROM pases_registros WHERE folio=? AND estado='RECIBIDO_PERSONAL')":d.folio.startsWith('C-')?"EXISTS(SELECT 1 FROM contratacion_events WHERE solicitud=? AND accion='RECIBIR')":"EXISTS(SELECT 1 FROM vacaciones_eventos WHERE registro=? AND accion='RECIBIR')";
+  rows.push(run(env,`INSERT INTO documentos_recibidos SELECT ?,?,?,?,?,? WHERE ${source} ON CONFLICT(folio) DO NOTHING`,d.folio,d.tipo,d.registro,d.matricula,user.matricula,date,d.registro,...(propuesta?[d.version]:[])),avisoSQL(env,{key:receiptKey,matricula:d.matricula,...(d.folio.startsWith('R-')?{titulo:'Reclamación '+d.folio,mensaje:'El OOAD recibió tu reclamación. Está pendiente de respuesta.'}:estadoSolicitud({folio:d.folio,tipo:d.tipo,estado:'RECIBIDO_PERSONAL'})),gate:'EXISTS(SELECT 1 FROM documentos_recibidos WHERE folio=?)',params:[d.folio]}));await env.DB.batch(rows);const acuse=await run(env,'SELECT actor,fecha FROM documentos_recibidos WHERE folio=?',d.folio).first();assert(acuse,409,d.control?'No se puede recibir. Hay un TXT para esa fecha, cambió el saldo mensual o se canceló el trámite.':'El documento cambió. Actualiza antes de recibir.');return json({recibido:true,folio:d.folio,acuse});
  }
  if(path==='/api/mis-tramites'&&method==='GET')return json(await recogerTramites(env,user,run));
 

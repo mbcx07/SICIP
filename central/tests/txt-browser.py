@@ -1,0 +1,37 @@
+"""Prueba local con personas sintéticas."""
+import asyncio
+from playwright.async_api import async_playwright
+H='http://127.0.0.1:8010'
+async def main():
+ async with async_playwright() as pw:
+  b=await pw.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox']);errors=[]
+  async def login(mat,width=1280):
+   c=await b.new_context(viewport={'width':width,'height':1000});await c.route('https://**/*',lambda r:r.abort());p=await c.new_page();p.set_default_timeout(7000);p.on('pageerror',lambda e:errors.append(str(e)));await p.goto(H+'/login');await p.locator('input[type=text]').first.fill(mat);await p.locator('input[type=password]').fill('PruebaSegura123!');await p.get_by_role('button',name='Iniciar Sesión',exact=True).click();await p.wait_for_function('window.SICIPCentral?.user&&window.SICIPDocumentos');return c,p
+  async def api(p,path,method='GET',data=None):return await p.evaluate('(v)=>SICIPCentral.api(v.path,{method:v.method,...(v.data?{body:JSON.stringify(v.data)}:{})})',dict(path=path,method=method,data=data))
+  c,p=await login('TESTADMIN')
+  await p.locator('[data-sicip-depto-btn]').click()
+  await p.locator('[data-sicip-depto-sub=txt]').click()
+  d=p.locator('dialog.receipt-editor')
+  for role,mat in [('TITULAR','TESTADMIN'),('SUST','TESTUSER')]:
+   w=d.locator('[data-persona='+role+']')
+   await w.locator('input').fill(mat)
+   await w.locator('[role=option]').first.click()
+  await p.wait_for_timeout(500)
+  for s in await d.locator('[data-txt] select').all():await s.select_option(index=1)
+  for s in await d.locator('[data-txt] input[required]:not([type=file]):not([type=number]):not([readonly])').all():
+   if not await s.input_value():await s.fill('2026-12-21' if await s.get_attribute('type')=='date' else 'PERSONAL DE PRUEBA')
+  for name in ['faltas','traslape','jornadas']:await d.locator('[name='+name+']').fill('0')
+  for name in ['verificado','asistencia','sancion','nacional','descansa']:await d.locator('[name='+name+']').check()
+  await d.locator('[name=JUSTIFICA]').fill('No es posible continuar, prueba de error')
+  await d.locator('[type=file]').set_input_files(dict(name='prueba.png',mimeType='image/png',buffer=await p.screenshot()))
+  await d.locator('[data-txt] button.primary').click()
+  await p.wait_for_timeout(1700)
+  print(errors,await d.locator('[role=status]').first.inner_text())
+  src=await p.locator('.sicip-document-viewer iframe').get_attribute('srcdoc')
+  tab=await c.new_page()
+  await tab.goto(H+"/login")
+  await tab.set_content(src)
+  await tab.pdf(path='/tmp/txt-prueba.pdf',prefer_css_page_size=True,print_background=True)
+  assert not errors,errors
+  await b.close()
+asyncio.run(main())

@@ -177,3 +177,16 @@ CREATE TABLE IF NOT EXISTS dotacion_recepciones(
 CREATE INDEX IF NOT EXISTS dotacion_emisor ON dotacion_recepciones(emisor,id);
 CREATE INDEX IF NOT EXISTS dotacion_relacion ON dotacion_recepciones(relacion);
 CREATE INDEX IF NOT EXISTS dotacion_destino ON dotacion_recepciones(destino,derivado);
+
+CREATE TABLE IF NOT EXISTS txt_administrativo(
+ id INTEGER PRIMARY KEY AUTOINCREMENT, solicitud TEXT UNIQUE NOT NULL, emisor TEXT NOT NULL,
+ evidencia TEXT NOT NULL, registrado TEXT NOT NULL, fecha TEXT NOT NULL, datos TEXT NOT NULL CHECK(json_valid(datos)), cancelacion TEXT, cancelado_por TEXT, cancelado_en TEXT
+);
+CREATE INDEX IF NOT EXISTS txt_emisor ON txt_administrativo(emisor,id);
+CREATE TABLE IF NOT EXISTS txt_historico(bloque INTEGER PRIMARY KEY, cantidad INTEGER NOT NULL, contenido TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS txt_nacional(folio TEXT PRIMARY KEY, datos TEXT NOT NULL, actor TEXT NOT NULL, fecha TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS txt_control(folio TEXT PRIMARY KEY, fecha TEXT NOT NULL, titular TEXT NOT NULL, sustituto TEXT NOT NULL, ciclo_t TEXT NOT NULL, ciclo_s TEXT NOT NULL, actor TEXT NOT NULL, registrado TEXT NOT NULL, cancelado TEXT, motivo TEXT, cancela TEXT);
+CREATE INDEX IF NOT EXISTS txt_control_t ON txt_control(titular,fecha);
+CREATE INDEX IF NOT EXISTS txt_control_s ON txt_control(sustituto,fecha);
+CREATE TABLE IF NOT EXISTS licencias_sicip(id INTEGER PRIMARY KEY AUTOINCREMENT, clave TEXT UNIQUE NOT NULL, matricula TEXT NOT NULL, datos TEXT NOT NULL, fecha TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS licencia_matricula ON licencias_sicip(matricula,id);
