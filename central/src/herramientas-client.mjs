@@ -38,7 +38,7 @@ export async function openHerramientas(button,initial='NIVELACION'){
  const p=document.createElement('section');p.className='sicip-coberturas personal-module';p.dataset.sicipModulePanel='herramientas-personal';p.innerHTML='<header class="coverage-head"><div><p class="pm-eyebrow">Departamento de Personal · Herramientas</p><h1>Herramientas de cálculo</h1></div><span class="pm-online">En línea</span></header><p data-msg role="status" aria-live="polite"></p><div data-tools-body>Cargando tabuladores…</div>';window.SICIPModuleHost.mount(p,button);const msg=t=>{const n=p.querySelector('[data-msg]');if(n)n.textContent=t;};let config,base,cuts,tipo=initial;
  try{[config,base,cuts]=await Promise.all([api('/config'),S().load(),api('/cortes')]);}catch(e){msg(e.message);return;}if(!p.isConnected)return;
  const permitted=t=>S().hasAccess('personal.herramientas.'+(t==='NIVELACION'?'nivelacion':t==='REINTEGRO'?'reintegro':'conceptos'),...(t==='NIVELACION'?['herramientas.nivelacion']:[]));if(!permitted(tipo))tipo=Object.keys(titles).find(permitted);
- p.querySelector('h1').textContent=titles[tipo];const body=p.querySelector('[data-tools-body]');body.innerHTML=`<div class="coverage-actions"><button type="button" data-new>＋ Nuevo cálculo</button><button type="button" data-list>☷ Historial y relaciones</button>${tipo==='NIVELACION'?'<a href="/sicip-central/manual-nivelacion.pdf" download="Manual-Calculadora-de-Nivelacion-SICIP.pdf" style="display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 14px;border:1px solid #87b5a6;border-radius:9px;background:white;color:#00543c;font-weight:700;text-decoration:underline"><span aria-hidden="true">↓</span> Descargar manual (PDF)</a>':''}</div><p>Tabulador ${esc(config.version)} · trabajadores del padrón central vigente. Cada caso conserva la base y las tarifas con las que se calculó.</p><div data-view></div>`;const view=body.querySelector('[data-view]');let active='list';body.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tipo=b.dataset.tool;drawList();});body.querySelector('[data-new]').onclick=()=>drawForm();body.querySelector('[data-list]').onclick=()=>drawList();
+ p.querySelector('h1').textContent=titles[tipo];const body=p.querySelector('[data-tools-body]');body.innerHTML=`<div class="coverage-actions"><button type="button" data-new>＋ Nuevo cálculo</button><button type="button" data-list>☷ Historial y relaciones</button>${tipo==='NIVELACION'?'<button type="button" data-manual>Ver manual</button>':''}</div><p>Tabulador ${esc(config.version)} · trabajadores del padrón central vigente. Cada caso conserva la base y las tarifas con las que se calculó.</p><div data-view></div>`;const view=body.querySelector('[data-view]');let active='list';body.querySelectorAll('[data-tool]').forEach(b=>b.onclick=()=>{tipo=b.dataset.tool;drawList();});if(tipo==='NIVELACION')body.querySelector('[data-manual]').onclick=verManualNivelacion;body.querySelector('[data-new]').onclick=()=>drawForm();body.querySelector('[data-list]').onclick=()=>drawList();
  const datalist=base.personas.map(r=>`<option value="${esc(r.matricula)}">${esc(displayName(r.nombre))}</option>`).join('');
  function drawForm(existing=null){active='form';msg('');let person=null,prepared=null,entry=null,uuid=crypto.randomUUID(),busy=false;const d=existing?{...existing.entrada}:{};delete d.uuid;const today=new Date().toLocaleDateString('en-CA');
  view.innerHTML=`<form data-calc class="coverage-card"><h2>${titles[tipo]}</h2><div class="coverage-grid">${select('corte','Base de trabajadores',cuts.map(c=>[existing&&existing.snapshot.quincena===c.quincena?d.corte:c.id,c.quincena+(existing&&existing.snapshot.quincena===c.quincena&&d.corte!==c.id?' · base del cálculo original':c.id===S().current.id?' · vigente':'')]),d.corte||S().current.id)}${input('matricula','Matrícula','text',d.matricula||'','required list="ht-workers" autocomplete="off"')}<datalist id="ht-workers">${datalist}</datalist><button type="button" data-worker>Buscar trabajador</button></div><div data-person></div><div class="coverage-grid">${tipo==='NIVELACION'?'':`${input('del','Fecha inicial','date',d.del||today,'required')}${input('al','Fecha final','date',d.al||today,'required')}`}${input('quincena','Quincena de proceso','text',d.quincena||S().current.quincena,'required pattern="20[0-9]{2}0(0[1-9]|1[0-9]|2[0-4])" placeholder="2026021"')}${input('relacion','Relación o lote de casos','text',d.relacion||'','maxlength="150" placeholder="Ej. Nivelación noviembre"')}</div><div data-calc-fields></div><label>Observaciones / folio relacionado<textarea name="observaciones" maxlength="1500">${esc(d.observaciones||'')}</textarea></label><button type="submit" class="primary">Calcular y revisar</button><div data-result></div></form>`;
@@ -71,4 +71,52 @@ export async function openHerramientas(button,initial='NIVELACION'){
  load();const interval=setInterval(()=>{if(!form.isConnected){clearInterval(interval);return;}if(!document.hidden&&!form.contains(document.activeElement)&&!before)load();},10000);
  }
  drawList();
+}
+
+function verManualNivelacion(){
+ const temas=["Calculadora de nivelación", "Identifica a la persona y el proceso", "Compara las dos categorías", "Cuando se bloquea el cálculo", "Verifica el requisito R51 / CRM", "Cómo leer un resultado sin tope", "Qué significa el excedente en rojo", "Revisa el desglose y guarda el caso", "Consulta un caso guardado", "Localiza los cálculos guardados", "Prepara una relación en PDF o Excel", "Qué hacer si no puedes avanzar"];
+ const d=document.createElement('dialog');
+ d.className='coverage-print-dialog sicip-document-viewer';
+ d.setAttribute('aria-label','Manual de nivelación');
+ d.innerHTML=`<header><h2>Manual de nivelación</h2><div class="coverage-actions"><a href="/sicip-central/manual-nivelacion.pdf" download="Manual-Calculadora-de-Nivelacion-SICIP.pdf" style="display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:10px 14px;border:1px solid #87b5a6;border-radius:9px;background:white;color:#00543c;font-weight:700;text-decoration:underline"><span aria-hidden="true">↓</span> Descargar manual (PDF)</a><button type="button" data-close>Cerrar</button></div></header>
+ <div class="coverage-actions" style="display:flex;flex-wrap:wrap;justify-content:center;padding:6px;gap:6px">
+ <button type="button" aria-label="Página anterior">‹</button>
+ <select aria-label="Página del manual" style="min-width:0;flex:1;max-width:450px;font-size:16px">${temas.map((t,i)=>'<option value="'+i+'">'+(i+1)+' / '+temas.length+' · '+esc(t)+'</option>').join('')}</select>
+ <button type="button" aria-label="Página siguiente">›</button>
+ <button type="button" data-zoom>Ampliar</button></div>
+ <div data-pages style="overflow:auto;min-height:0;flex:1;background:#edf2ef"><div data-sheet style="position:relative;margin:auto;width:100%;max-width:950px"><img style="display:block;width:100%;aspect-ratio:5/7"></div></div>`;
+ const select=d.querySelector('select'),img=d.querySelector('img'),zoom=d.querySelector('[data-zoom]');
+ const [prev,next]=d.querySelectorAll('button[aria-label]');
+ function show(i){
+  select.selectedIndex=i;
+  prev.disabled=i===0;next.disabled=i===temas.length-1;
+  img.alt='Página '+(i+1)+' · '+temas[i];
+  img.src='/sicip-central/manual-nivelacion/'+(i+1)+'.webp';
+  const sheet=img.parentElement;
+  sheet.querySelectorAll('a').forEach(a=>a.remove());
+  // Posiciones de los enlaces del PDF original, en páginas de 600 × 840.
+  function enlace(destino,x,y,w,h){
+   const a=document.createElement('a');
+   a.href='#pagina-'+(destino+1);
+   a.setAttribute('aria-label',destino?temas[destino]:'Índice');
+   a.style.cssText=`position:absolute;min-height:0!important;min-width:0!important;padding:0!important;left:${x/6}%;top:${y/8.4}%;width:${w/6}%;height:${h/8.4}%`;
+   a.onclick=e=>{e.preventDefault();show(destino);select.focus();};
+   sheet.append(a);
+  }
+  if(i)enlace(0,450,790,90,50);
+  else temas.slice(1).forEach((_,j)=>enlace(j+1,34,374.74+j*31,532,29));
+  sheet.parentElement.scrollTo(0,0);
+ }
+ prev.onclick=()=>show(select.selectedIndex-1);
+ next.onclick=()=>show(select.selectedIndex+1);
+ select.onchange=()=>show(select.selectedIndex);
+ zoom.onclick=()=>{
+  const ampliar=zoom.textContent==='Ampliar';
+  img.parentElement.style.width=ampliar?'180%':'100%';
+  img.parentElement.style.maxWidth=ampliar?'none':'950px';
+  zoom.textContent=ampliar?'Ajustar':'Ampliar';
+ };
+ d.querySelector('[data-close]').onclick=()=>d.close();
+ d.onclose=()=>d.remove();
+ document.body.append(d);d.showModal();show(0);
 }
