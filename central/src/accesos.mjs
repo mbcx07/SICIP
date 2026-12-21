@@ -1,3 +1,4 @@
+export const MANUAL_NIVELACION='/api/normativas/1a74-003-037-a91f568b7bb6/archivo';
 export const MODULOS=[
  ['inicio','Inicio',[['inicio','Inicio','inicio']]],
  ['cuadros','Cuadros de Reemplazo',[['cuadros.mi','Mi Cuadro de Reemplazo','cuadros'],['cuadros.postular','Solicitar Puesto de Confianza','cuadros'],['cuadros.recibidas','Solicitudes de currículum recibidas','cuadros']]],
@@ -36,6 +37,7 @@ export function validarRuta(u,path){u={...u,...accesosCuenta(u)};if(esAdmin(u)||
  if(path==='/api/vacaciones/foto')return puede(u,'jefe.historial','personal.vacaciones','solicitudes.pecv','tramites.seguimiento','personal.recepcion');
  if(path.startsWith('/api/vacaciones/'))return puede(u,'personal.vacaciones','solicitudes.pecv','tramites.seguimiento','personal.recepcion');
  if(path.startsWith('/api/pd44'))return puede(u,'personal.reclamaciones','tramites.seguimiento','personal.recepcion');
+ if(path===MANUAL_NIVELACION)return puede(u,'personal.normativas','personal.herramientas.nivelacion','herramientas.nivelacion');
  if(path.startsWith('/api/normativas'))return puede(u,'personal.normativas');
  if(path.startsWith('/api/contratacion'))return puede(u,'jefe.cobertura.nueva','jefe.cobertura.historial','personal.bandeja','tramites.seguimiento','personal.recepcion');
  if(path.startsWith('/api/pases'))return puede(u,'solicitudes.pases','personal.pases','personal.recepcion','tramites.seguimiento');

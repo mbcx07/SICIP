@@ -10,3 +10,25 @@ test('consulta FTS ignora operadores inyectados y acota longitud',async()=>{asse
 test('PDF original y rangos mantienen bytes exactos y sesión',async()=>{const full=await call('/api/normativas/circular273-test/archivo');assert.equal(await full.text(),pdf);const partial=await call('/api/normativas/circular273-test/archivo',own,{Range:'bytes=0-7'});assert.equal(partial.status,206);assert.equal(await partial.text(),pdf.slice(0,8));assert.match(partial.headers.get('content-range'),/^bytes 0-7/);assert.equal((await call('/api/normativas/circular273-test/archivo',own,{Range:'bytes=9999-'})).status,416);});
 
 test('Normativas excluye Excel y texto del catálogo, búsqueda y descarga incluso para administración',async()=>{for(const [id,mime]of [['spreadsheet-test','application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],['text-only-test','text/plain']]){await DB.prepare('INSERT INTO normativa_documentos VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,?)').bind(id,'REF','Archivo no PDF','archivo.xlsx',mime,1,id,1,'Referencia','2026',0,0,'2026-11-13').run();await DB.prepare('INSERT INTO normativa_indice(documento,pagina,texto) VALUES(?,?,?)').bind(id,1,'vacaciones sexto año marca').run();}const list=await(await call('/api/normativas')).json();assert.ok(list.documentos.every(d=>d.mime==='application/pdf'));const found=await(await call('/api/normativas/buscar?q=vacaciones')).json();assert.ok(found.resultados.every(r=>!['spreadsheet-test','text-only-test'].includes(r.documento)));assert.equal((await call('/api/normativas/spreadsheet-test/archivo')).status,404);});
+test('Nivelación permite únicamente el PDF de referencia y admite lectura parcial',async()=>{
+ const {MANUAL_NIVELACION}=await import('../src/accesos.mjs')
+ const id=MANUAL_NIVELACION.split('/')[3]
+ await DB.prepare('INSERT INTO normativa_documentos VALUES(?,?,?,?,?,?,?,?,?,?,?,?,1,?)').bind(id,'1A74-003-037','Nivelación','manual.pdf','application/pdf',pdf.length,id,18,'IMSS','2026',0,0,'2026-10-23').run()
+ await DB.prepare('INSERT INTO normativa_archivos VALUES(?,0,?,?)').bind(id,btoa(pdf),pdf.length).run()
+ const old=globalThis.fetch
+ try{
+  for(const permiso of ['personal.herramientas.nivelacion','herramientas.nivelacion','solicitudes.pases']){
+   globalThis.fetch=firestoreMock(rawFetch,['inicio',permiso])
+   const cookie=await login('TESTUSER')
+   const r=await call(MANUAL_NIVELACION,cookie,{Range:'bytes=0-4'})
+   if(permiso==='solicitudes.pases')assert.equal(r.status,403)
+   else{
+    assert.equal(r.status,206)
+    assert.equal(await r.text(),'%PDF-')
+    assert.equal(await (await call(MANUAL_NIVELACION,cookie)).text(),pdf)
+   }
+   assert.equal((await call('/api/normativas',cookie)).status,403)
+   assert.equal((await call('/api/normativas/circular273-test/archivo',cookie)).status,403)
+  }
+ }finally{globalThis.fetch=old}
+})
