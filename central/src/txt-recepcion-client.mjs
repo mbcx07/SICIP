@@ -2,43 +2,70 @@ import {buscarPersona} from './persona-picker.mjs'
 const ciclos='<option value="">Selecciona</option><option value="O">O · 5 días</option><option value="D">D · 3 veladas</option><option value="F">F · 2 jornadas</option>'
 const api=(s,d)=>window.SICIPCentral.api('/api/recepcion/txt'+s,d?{method:'POST',body:JSON.stringify(d)}:{})
 export function controlTxt(panel){
- const box=document.createElement('details')
- box.className='coverage-card'
- box.innerHTML=`<summary style="cursor:pointer;font-weight:bold">Recepción de TXT nacional y contador mensual</summary>
- <p>Escanea el QR administrativo o registra el folio nacional. El contador suma ambos orígenes y ambos roles en el mes de sustitución. Del 16/12/2026 al 31/01/2027 se permiten 10 días, 6 veladas o 3 jornadas según el horario. Los topes ordinarios son 6, 4 y 2.</p>
- <div data-a></div><div class="coverage-grid"><label>Fecha de sustitución<input type="date"></label><label>Horario<select>${ciclos}</select></label></div>
- <button type="button" data-count>Consultar mes</button><div data-results></div>
- <h3>Cédula nacional</h3><label>Número de folio nacional<input data-num maxlength="40"></label><div data-b></div>
- <label>Horario del sustituto<select data-other>${ciclos}</select></label>
- <button type="button" data-check>Verificar antes de recibir</button><p role="status"></p><div data-doc></div>`
- panel.prepend(box)
- const q=s=>box.querySelector(s),a=buscarPersona(q('[data-a]'),{label:'Titular o matrícula a consultar'}),b=buscarPersona(q('[data-b]'),{label:'Sustituto · matrícula, nombre o plaza'})
- const datos=()=>({fecha:q('[type=date]').value,ciclo:q('select').value,titular:a.selected?.matricula||''})
- const status=q('[role=status]'),list=q('[data-results]')
- box.oninput=e=>{if(e.target.closest("[data-doc]"))return;list.replaceChildren();q('[data-doc]').replaceChildren();status.textContent=''}
- q('[data-count]').onclick=async()=>{
+ const tipo=panel.querySelector('#sicip-recep-tipo')
+ if(!tipo||tipo._txt)return tipo?._txt
+ const fecha=panel.querySelector('#sicip-recep-fecha-inicio'),dias=panel.querySelector('#sicip-recep-dias')
+ const box=document.createElement('section')
+ box.className='sicip-coberturas'
+ box.dataset.txtMes=''
+ panel.querySelector('#sicip-recep-trab-selected').parentElement.after(box)
+ const visible=()=>/^TXT\b/i.test(tipo.value)
+ let titular='',picker
+ function reset(){
+  box.hidden=!visible()
+  box.replaceChildren()
+  if(box.hidden)return
+  if(!dias.value) {dias.value='1';dias.dispatchEvent(new Event('input',{bubbles:true}))}
+  box.innerHTML=`<div class="coverage-card"><strong>TXT · Control mensual</strong>
+  <p>El trabajador seleccionado arriba es el titular. Para una cédula nacional indica el folio del documento y el sustituto. Si es administrativa, usa el QR o el folio SICIP.</p>
+  <label>Horario del titular<select>${ciclos}</select></label><div role="status"></div>
+  <div data-suplente></div><label>Horario del sustituto<select>${ciclos}</select></label><div role="status"></div>
+  <p>Se cuentan los días de sustitución de ambos orígenes en cada mes calendario. Del 16/12/2026 al 31/01/2027 aplican 10 días, 6 veladas o 3 jornadas. Tope ordinario de 6, 4 o 2.</p></div>`
+  picker=buscarPersona(box.querySelector('[data-suplente]'),{label:'Sustituto · matrícula, nombre o plaza',onSelect:()=>refresh(1,true)})
+  picker.input.addEventListener('input',()=>refresh(1,true))
+  box.querySelectorAll('select').forEach((s,i)=>s.onchange=()=>refresh(i))
+  refresh(0,true)
+ }
+ async function refresh(i,auto=false){
+  if(box.hidden)return
+  const select=box.querySelectorAll('select')[i],out=box.querySelectorAll('[role=status]')[i]
+  const id=i?picker.selected?.matricula:titular
+  const ticket=++serial[i]
+  if(auto)select.value=''
+  out.replaceChildren()
+  if(!fecha.value||!id)return
   try{
-   list.replaceChildren()
-   const r=await api('?'+new URLSearchParams(datos()))
-   list.textContent=r.id+' · '+r.total+' de '+r.tope+' en el mes'
+   const r=await api('?'+new URLSearchParams({fecha:fecha.value,titular:id,ciclo:select.value}))
+   if(ticket!==serial[i]||r.elegir)return
+   select.value=r.ciclo
+   const doble=r.folios.some(x=>x.fecha===fecha.value)
+   out.style.color=doble||r.total>=r.tope?'#b42318':'#00543c'
+   out.textContent=fecha.value.slice(0,7)+' · '+r.total+' de '+r.tope+' usados. '+(doble?'Ya existe un TXT en esta fecha.':r.total>=r.tope?'Se excedería el tope mensual.':'Disponibles antes de recibir: '+(r.tope-r.total))
+   if(!r.folios.length)return
+   const details=document.createElement('details')
+   details.innerHTML='<summary>Ver folios del mes</summary>'
    for(const x of r.folios){
     const p=document.createElement('p'),btn=document.createElement('button')
     p.textContent=x.fecha+' · '+x.folio+' · '+x.rol+' '
     btn.type='button';btn.textContent='Cancelar TXT no realizado'
     btn.onclick=async()=>{
-     const motivo=prompt('Confirma que el TXT '+x.folio+' no se realizó e indica el motivo. El acuse se conservará para auditoría.')
+     const motivo=prompt('Confirma que el TXT '+x.folio+' no se realizó e indica el motivo.')
      if(!motivo)return
-     try{await api('',{cancelar:x.folio,motivo});q('[data-count]').click();status.textContent='Cancelación registrada.'}
-     catch(e){status.textContent=e.message}
+     try{await api('',{cancelar:x.folio,motivo});refresh(0);refresh(1);window.dispatchEvent(new Event('sicip:documentos-cambiados'))}
+     catch(e){alert(e.message)}
     }
-    p.append(btn);list.append(p)
+    p.append(btn);details.append(p)
    }
-  }catch(e){status.textContent=e.message}
+   out.append(details)
+  }catch(e){if(ticket===serial[i])out.textContent=e.message}
  }
- q('[data-check]').onclick=async()=>{
-  try{
-   const r=await api('',{...datos(),numero:q('[data-num]').value,cicloS:q('[data-other]').value,sustituto:b.selected?.matricula||''})
-   await window.SICIPRecepcion.buscar(r.folio,q('[data-doc]'))
-  }catch(e){status.textContent=e.message}
+ const serial=[0,0]
+ tipo.addEventListener('change',reset)
+ fecha.addEventListener('change',()=>{refresh(0);refresh(1)})
+ reset()
+ return tipo._txt={
+  titular(id){titular=id;refresh(0,true)},
+  datos(){if(visible()){const [a,b]=box.querySelectorAll('select');return {ciclo:a.value,cicloS:b.value,sustituto:picker.selected?.matricula}}},
+  limpiar(){titular='';box.hidden=true;box.replaceChildren()}
  }
 }

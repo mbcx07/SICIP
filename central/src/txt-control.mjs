@@ -2,11 +2,18 @@ import {topes} from './txt-reglas.mjs'
 import {displayName} from './domain.mjs'
 import {esAdmin} from './accesos.mjs'
 
-const filtro="fecha BETWEEN ? AND ? AND (titular=? OR sustituto=?) AND cancelado IS NULL"
+export const esTxt=tipo=>/(\bT\s*X\s*T\b|TRABAJADOR [AX] TRABAJADOR)/i.test(tipo)
+// Los acuses anteriores al control dual sólo identifican al titular.
+const registros=`(SELECT folio,fecha,titular,sustituto FROM txt_control WHERE cancelado IS NULL
+ UNION ALL SELECT r.folio,r.inicio,r.matricula,NULL FROM recepcion_documentos r
+ WHERE (upper(r.tipo) LIKE 'TXT%' OR upper(r.tipo) LIKE 'TRABAJADOR _ TRABAJADOR%')
+ AND r.estado NOT IN ('CANCELADO','ELIMINADO')
+ AND NOT EXISTS(SELECT 1 FROM txt_control c WHERE c.folio=r.folio))`
+const filtro="fecha BETWEEN ? AND ? AND (titular=? OR sustituto=?)"
 const rango=(f,id)=>[f.slice(0,7)+'-01',f.slice(0,7)+'-31',id,id]
 export async function contador(db,id,f,ciclo){
- const filas=(await db('SELECT folio,fecha,titular FROM txt_control WHERE '+filtro+' ORDER BY fecha',...rango(f,id)).all()).results
- return {id,ciclo,tope:topes(f)[ciclo],total:filas.length,folios:filas.map(r=>({folio:r.folio,fecha:r.fecha,rol:r.titular===id?'Sustituido':'Sustituto'}))}
+ const filas=(await db('SELECT folio,fecha,titular FROM '+registros+' WHERE '+filtro+' ORDER BY fecha',...rango(f,id)).all()).results
+ return {id,ciclo,tope:topes(f)[ciclo],total:new Set(filas.map(r=>r.fecha)).size,folios:filas.map(r=>({folio:r.folio,fecha:r.fecha,rol:r.titular===id?'Sustituido':'Sustituto'}))}
 }
 export async function fichaTxt(db,folio,assert){
  const nacional=folio.startsWith('TXN-')
@@ -20,12 +27,13 @@ export async function fichaTxt(db,folio,assert){
 export function reservarTxt(db,d,actor,now,assert){
  const [a,b]=d.control
  for(const c of d.control)assert(c.total<c.tope,409,'No se puede recibir el TXT. La matrícula '+c.id+' ya tiene '+c.total+' de '+c.tope+' en '+d.inicio.slice(0,7)+'. Revisa y cancela únicamente un TXT que no se realizó.')
+ for(const c of d.control)assert(!c.folios.some(x=>x.fecha===d.inicio),409,'La matrícula '+c.id+' ya tiene un TXT el '+d.inicio+'.')
  const origen=d.folio.startsWith('TXT-')?"EXISTS(SELECT 1 FROM txt_administrativo WHERE id=CAST(substr(?,5) AS INTEGER) AND cancelacion IS NULL)":"EXISTS(SELECT 1 FROM txt_nacional WHERE folio=? AND json_extract(datos,'$.MATTITULAR')=? AND json_extract(datos,'$.MATSUST')=? AND json_extract(datos,'$.DIATXT')=? AND json_extract(datos,'$.CICLOTITULAR')=? AND json_extract(datos,'$.CICLOSUST')=?)"
  return db(`INSERT INTO txt_control(folio,fecha,titular,sustituto,ciclo_t,ciclo_s,actor,registrado)
  SELECT ?,?,?,?,?,?,?,? WHERE ${origen}
- AND (SELECT count(*) FROM txt_control WHERE ${filtro})<?
- AND (SELECT count(*) FROM txt_control WHERE ${filtro})<?
- AND NOT EXISTS(SELECT 1 FROM txt_control WHERE fecha=? AND cancelado IS NULL AND (titular IN (?,?) OR sustituto IN (?,?)))
+ AND (SELECT count(DISTINCT fecha) FROM ${registros} WHERE ${filtro})<?
+ AND (SELECT count(DISTINCT fecha) FROM ${registros} WHERE ${filtro})<?
+ AND NOT EXISTS(SELECT 1 FROM ${registros} WHERE fecha=? AND (titular IN (?,?) OR sustituto IN (?,?)))
  ON CONFLICT(folio) DO NOTHING`,d.folio,d.inicio,a.id,b.id,a.ciclo,b.ciclo,actor,now,d.folio,...(d.folio.startsWith('TXN-')?[a.id,b.id,d.inicio,a.ciclo,b.ciclo]:[]),...rango(d.inicio,a.id),a.tope,...rango(d.inicio,b.id),b.tope,d.inicio,a.id,b.id,a.id,b.id)
 }
 export async function controlAPI(req,env,{run,body,json,assert},u,persona){
@@ -35,9 +43,15 @@ export async function controlAPI(req,env,{run,body,json,assert},u,persona){
  if(req.method==='POST'&&d.cancelar){
   const motivo=String(d.motivo||'').trim()
   assert(motivo.length>=5&&motivo.length<=500,400,'Justifica por qué no se realizó el TXT.')
+  const anterior=!await db('SELECT 1 FROM txt_control WHERE folio=?',d.cancelar).first()
   const guard=crypto.randomUUID()
   await env.DB.batch([
-   db('UPDATE txt_control SET cancelado=?,motivo=?,cancela=? WHERE folio=? AND cancelado IS NULL AND (actor=? OR ?=1) AND NOT EXISTS(SELECT 1 FROM recepcion_documentos WHERE folio=? AND estado IN (\'TRABAJADO\',\'EN_TRANSITO\'))',now,motivo,u.matricula,d.cancelar,u.matricula,esAdmin(u)?1:0,d.cancelar),
+   anterior
+    ?db(`UPDATE recepcion_documentos SET estado='CANCELADO' WHERE folio=? AND estado='RECIBIDO'
+       AND (upper(tipo) LIKE 'TXT%' OR upper(tipo) LIKE 'TRABAJADOR _ TRABAJADOR%')
+       AND (recibido_por=? OR ?=1) AND NOT EXISTS(SELECT 1 FROM txt_control WHERE folio=?)`,
+       d.cancelar,u.matricula,esAdmin(u)?1:0,d.cancelar)
+    :db('UPDATE txt_control SET cancelado=?,motivo=?,cancela=? WHERE folio=? AND cancelado IS NULL AND (actor=? OR ?=1) AND NOT EXISTS(SELECT 1 FROM recepcion_documentos WHERE folio=? AND estado IN (\'TRABAJADO\',\'EN_TRANSITO\'))',now,motivo,u.matricula,d.cancelar,u.matricula,esAdmin(u)?1:0,d.cancelar),
    db('INSERT INTO recepcion_guardas VALUES(?,changes())',guard),
    db('DELETE FROM recepcion_guardas WHERE id=?',guard),
    db("UPDATE recepcion_documentos SET estado='CANCELADO',version=version+1 WHERE folio=?",d.cancelar),
@@ -47,26 +61,51 @@ export async function controlAPI(req,env,{run,body,json,assert},u,persona){
   return json({ok:true})
  }
  const f=d.fecha
- assert(/^\d{4}-\d\d-\d\d$/.test(f)&&Number.isFinite(Date.parse(f))&&new Date(f).toISOString().startsWith(f)&&topes(f)[d.ciclo],400,'Verifica fecha y frecuencia.')
+ if(req.method==='GET'&&!d.ciclo){
+  const rows=await db("SELECT ciclo FROM descansos_corte WHERE corte=(SELECT value FROM settings WHERE key='active') AND matricula=? LIMIT 2",d.titular).all()
+  if(rows.results.length===1)d.ciclo=frecuencia(rows.results[0].ciclo)
+  if(!d.ciclo)return json({elegir:true})
+ }
+ assert(/^\d{4}-\d\d-\d\d$/.test(f)&&Number.isFinite(Date.parse(f))&&new Date(f).toISOString().startsWith(f)&&Object.hasOwn(topes(f),d.ciclo),400,'Verifica fecha y frecuencia.')
  const a=await persona(d.titular)
  assert(a,400,'Selecciona al titular.')
  if(req.method==='GET')return json(await contador(db,d.titular,f,d.ciclo))
  assert(req.method==='POST',405,'Método inválido.')
+ return json({folio:await registrarNacional(db,d,u,persona,now,assert)})
+}
+export async function registrarNacional(db,d,u,persona,now,assert,pendientes=null){
+ const f=d.fecha
+ assert(/^\d{4}-\d\d-\d\d$/.test(f)&&Number.isFinite(Date.parse(f))&&new Date(f).toISOString().startsWith(f)&&Object.hasOwn(topes(f),d.ciclo),400,'Verifica fecha y frecuencia del titular.')
+ const a=await persona(d.titular)
+ assert(a&&d.sustituto,400,'Selecciona al titular y al sustituto.')
  const b=await persona(d.sustituto)
- assert(b&&d.titular!==d.sustituto&&topes(f)[d.cicloS],400,'Verifica al sustituto y su frecuencia.')
+ assert(b&&d.titular!==d.sustituto&&Object.hasOwn(topes(f),d.cicloS),400,'Verifica al sustituto y su frecuencia.')
  const n=String(d.numero||'').trim().toUpperCase()
  assert(/^[A-Z0-9]{5,40}$/.test(n),400,'Captura el folio nacional alfanumérico.')
  const folio='TXN-'+n
+ assert(!await db('SELECT 1 FROM recepcion_documentos WHERE folio=?',n).first(),409,'Este folio nacional ya fue recibido.')
+
+ await verificarFrecuencia(db,d,assert)
+ const datos=JSON.stringify({MATTITULAR:d.titular,MATSUST:d.sustituto,NOMTITULAR:displayName(a.nombre),NOMSUST:displayName(b.nombre),DIATXT:f,CICLOTITULAR:d.ciclo,CICLOSUST:d.cicloS})
+ const alta=db(`INSERT INTO txt_nacional VALUES(?,?,?,?) ON CONFLICT(folio) DO UPDATE SET datos=excluded.datos,fecha=excluded.fecha
+  WHERE actor=excluded.actor AND NOT EXISTS(SELECT 1 FROM txt_control WHERE folio=excluded.folio)`,folio,datos,u.matricula,now)
+ if(pendientes){
+  pendientes.push(alta)
+  return {folio,inicio:f,control:await Promise.all([contador(db,d.titular,f,d.ciclo),contador(db,d.sustituto,f,d.cicloS)])}
+ }
+ await alta.run()
+ assert((await db('SELECT datos FROM txt_nacional WHERE folio=?',folio).first()).datos===datos,409,'Folio nacional ya registrado con datos diferentes.')
+ return folio
+}
+
+async function verificarFrecuencia(db,d,assert){
  for(const [id,ciclo] of [[d.titular,d.ciclo],[d.sustituto,d.cicloS]]){
   const c=await db("SELECT ciclo FROM descansos_corte WHERE corte=(SELECT value FROM settings WHERE key='active') AND matricula=? LIMIT 2",id).all()
   if(c.results.length===1){
-   const fija=({5:'O',3:'D',2:'F'})[String(c.results[0].ciclo).split('').filter(v=>v!=='0').length]
+   const fija=frecuencia(c.results[0].ciclo)
    assert(!fija||fija===ciclo,400,'La frecuencia de '+id+' no coincide con el rol de descansos registrado.')
   }
  }
- const datos=JSON.stringify({MATTITULAR:d.titular,MATSUST:d.sustituto,NOMTITULAR:displayName(a.nombre),NOMSUST:displayName(b.nombre),DIATXT:f,CICLOTITULAR:d.ciclo,CICLOSUST:d.cicloS})
- await db(`INSERT INTO txt_nacional VALUES(?,?,?,?) ON CONFLICT(folio) DO UPDATE SET datos=excluded.datos,fecha=excluded.fecha
-  WHERE actor=excluded.actor AND NOT EXISTS(SELECT 1 FROM txt_control WHERE folio=excluded.folio)`,folio,datos,u.matricula,now).run()
- assert((await db('SELECT datos FROM txt_nacional WHERE folio=?',folio).first()).datos===datos,409,'Folio nacional ya registrado con datos diferentes.')
- return json({folio})
 }
+
+const frecuencia=ciclo=>({5:'O',3:'D',2:'F'})[String(ciclo).split('').filter(v=>v!=='0').length]
