@@ -20,24 +20,42 @@ function imprimir(rows){
 }
 window.SICIPDotacion=button=>{
  const d=panelPersonal('dotacion',button,'Recepción de movimientos de dotación',`
+ <style>
+ [data-sicip-module-panel=dotacion] {
+   & .dot-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px;margin-bottom:12px}
+   & .dot-grid>* {min-width:0}
+   & .dot-bar {display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0}
+   & .dot-bar label {width:min(100%,320px);margin:0}
+   & .dot-bar small {margin-right:auto;color:#49635b}
+   & h3 {text-align:left!important;font-size:18px!important;margin:0 0 14px!important;color:#00543e}
+   & button:not([role=option]) {width:fit-content!important;max-width:100%!important;min-width:0!important;flex:0 0 auto!important;height:auto!important;min-height:38px!important;padding:8px 14px!important;font-size:14px!important;line-height:1.3!important;margin:0!important;border-radius:8px!important}
+   & input[type=checkbox] {width:18px!important;height:18px!important;min-height:0!important}
+   & :is(input:not([type=checkbox]),select,textarea) {font-size:15px!important;padding:9px!important;min-height:42px!important;box-sizing:border-box;max-width:100%}
+   & textarea {height:42px;resize:vertical}
+   & [data-catalogo]:empty {display:none}
+   & .coverage-card {min-width:0;max-width:100%;box-sizing:border-box}
+ }
+ </style>
  <form class="coverage-card">
- <div class="coverage-grid">
- <label>Subcomisión<select required name="subcomision"><option value="">Selecciona…</option>${Object.keys(movimientos).map(m=>'<option>'+m+'</option>').join('')}</select></label>
+ <h3>Nueva recepción</h3>
+ <div class="dot-grid">
+ <label>Subcomisión<select required name="subcomision"><option value="">Selecciona…</option>${Object.keys(movimientos).map(m=>'<option value="'+m+'">'+(['Becas','Escalafón'].includes(m)?'Subcomisión Mixta de ':'')+m+'</option>').join('')}</select></label>
  <label>Movimiento<select required disabled name="movimiento"></select></label></div>
  <p data-catalogo></p>
  <fieldset disabled style="border:0;min-width:0;padding:0">
- <div data-worker></div>
+ <div class="dot-grid"><div data-worker></div><div data-to></div></div>
+ <div class="dot-grid">
  <label>Tipo de documento<input required maxlength="150" name="tipo"></label>
  <label>Observaciones<textarea maxlength="2000" name="observaciones"></textarea></label>
- <div data-to></div>
- <p>La fecha y hora de recepción se registran al guardar, con hora de La Paz.</p>
- <button class="primary" type="submit">Registrar recepción</button></fieldset></form>
+ </div>
+ <div class="dot-bar"><small>Al guardar se registra la fecha y hora de La Paz.</small>
+ <button class="primary" type="submit">Registrar recepción</button></div></fieldset></form>
  <p role="status" aria-live="polite"></p>
- <h3>Relaciones de derivación</h3>
- <div class="coverage-actions"><label>Derivar a<select data-filter></select></label>
+ <div class="coverage-card"><h3>Relaciones de derivación</h3>
+ <div class="dot-bar" style="align-items:end"><label>Filtrar por destinatario<select data-filter></select></label>
  <button data-group class="primary">Relacionar e imprimir</button><button data-refresh>Actualizar</button></div>
  <div class="central-table-wrap" style="overflow:auto"><table><thead><tr><th>Relacionar</th>${columnas}<th>Derivar a</th><th>Relación</th></tr></thead><tbody></tbody></table></div>
- <button data-more hidden>Ver anteriores</button>`);
+ <button data-more hidden>Ver anteriores</button></div>`);
  const $=s=>d.querySelector(s),form=$('form'),fields=form.elements,sub=fields.subcomision,mov=fields.movimiento;
  const status=$('[role=status]'),filter=$('[data-filter]'),group=$('[data-group]');
  let worker=buscarPersona($('[data-worker]')),dest=buscarPersona($('[data-to]'),{label:'Derivar a · matrícula, nombre o plaza'});
@@ -46,10 +64,14 @@ window.SICIPDotacion=button=>{
   const opts=movimientos[sub.value]||[];
   mov.replaceChildren(new Option('Selecciona…',''),...opts.map(x=>new Option(x,x)));
   mov.disabled=!opts.length;
+  if(opts.length===1)mov.value=opts[0];
   $('[data-catalogo]').textContent=sub.value&&!opts.length?'Catálogo de movimientos pendiente para esta subcomisión.':'';
   mov.onchange();
  };
- mov.onchange=()=>$('fieldset').disabled=!mov.value;
+ mov.onchange=()=>{
+  $('fieldset').disabled=!mov.value;
+  if(sub.value==='Escalafón')$('[data-catalogo]').textContent=mov.value.startsWith('Solicitud de cambio')?'Para personal con plaza escalafonaria.':'';
+ };
  sub.onchange();
  function render(){
   const list=rows.filter(r=>!filter.value||r.destino===filter.value);
@@ -80,7 +102,7 @@ window.SICIPDotacion=button=>{
    key=crypto.randomUUID();
    status.textContent=folio(r)+' · Recibido el '+fecha(r.fecha)+' · Pendiente de relacionar para '+r.destino_nombre;
    fields.tipo.value=fields.observaciones.value='';
-   worker=buscarPersona($('[data-worker]'));mov.value='';filter.value='';await refresh(false);
+   worker=buscarPersona($('[data-worker]'));sub.onchange();filter.value='';await refresh(false);
   }catch(e){status.textContent=e.message;}
   finally{sub.disabled=mov.disabled=false;mov.onchange();}
  };

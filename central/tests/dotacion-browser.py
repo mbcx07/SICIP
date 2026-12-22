@@ -14,11 +14,16 @@ async def main():
   d=p.locator('main [data-sicip-module-panel=dotacion]')
   await d.locator('h1').wait_for()
   assert not await p.locator('dialog.receipt-editor[open]').count()
-  await d.locator('[name=subcomision]').select_option('Becas')
+  await d.locator('[name=subcomision]').select_option('Confianzas B')
   assert await d.locator('[name=movimiento]').is_disabled()
   await d.locator('[name=subcomision]').select_option('Bolsa de Trabajo')
   assert await d.locator('[name=movimiento] option').count()==8
   await d.locator('[name=movimiento]').select_option('Cambio de Turno')
+  await d.locator('[name=subcomision]').select_option('Becas')
+  assert await d.locator('[name=movimiento]').input_value()=='Solicitud de beca'
+  await d.locator('[name=subcomision]').select_option('Escalafón')
+  assert await d.locator('[name=movimiento] option').count()==9
+  await d.locator('[name=movimiento]').select_option('Solicitud de cambio de área')
   for area in ('worker','to'):
    await d.locator(f'[data-{area}] input').fill('TESTUSER')
    await d.locator(f'[data-{area}] [role=option]').first.click()
