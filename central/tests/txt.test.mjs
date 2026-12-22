@@ -21,6 +21,13 @@ test('licencias personales y TXT de ambos orígenes',async()=>{
  assert.equal(folioDeQR(lic.folio),lic.folio)
  await recibir(lic.folio,workerId)
  assert.ok((await ok('/api/licencias',workerId)).registros[0].recibido)
+ const rechazo=await call(root,desk,'POST',nacional('CONF01'))
+ assert.match(await rechazo.text(),/confianza/)
+ DB.db.exec(`UPDATE personas SET json=json_set(json,'$.tipo_contratacion_codigo','2') WHERE matricula IN ('TESTADMIN','TESTUSER');
+ UPDATE plazas SET ocupante=CASE WHEN plaza='101' THEN 'TESTADMIN' ELSE 'TESTUSER' END,json=json_set(json,'$.turno_codigo','1')`)
+ const mismo=await call(root,desk,'POST',nacional('MISMO1'))
+ assert.match(await mismo.text(),/mismo turno/)
+ DB.db.exec("UPDATE plazas SET json=json_set(json,'$.turno_codigo','2') WHERE plaza='102'")
  const adm={MATTITULAR:workerId,MATSUST:desk,NOMTITULAR:'Prueba',DIATXT:'2026-12-20',CICLOTITULAR:'F',CICLOSUST:'F'}
  DB.db.prepare("INSERT INTO txt_administrativo(id,solicitud,emisor,fecha,datos,registrado,evidencia) VALUES(162749,'a','TESTADMIN','2026-12-18',?,'now','jpg')").run(JSON.stringify(adm))
  const saldo=async()=>ok(root+'?fecha=2026-12-22&ciclo=F&titular='+desk)
@@ -120,4 +127,17 @@ test('TC 08 toma plaza, descansos y horario únicamente del contrato que abarca 
  assert.equal(datos.horario,contrato.horario)
  assert.equal(datos.descanso,'Sábado y Domingo')
  assert.equal((await ok(ruta+'16')).contrato,false)
+})
+
+import {impedimentoTxt} from '../src/txt-elegibilidad.mjs'
+import {validarTxt} from '../src/txt-reglas.mjs'
+test('confianza en ambos roles y turno coincidente incluso en descanso y velada',()=>{
+ const base={tc:2,turno:'MATUTINO'},confianza={tc:1,turno:'VESPERTINO'}
+ assert.match(impedimentoTxt(base,confianza),/sustituto.*confianza/)
+ assert.match(impedimentoTxt(confianza,base),/titular.*confianza/)
+ assert.equal(impedimentoTxt(base,{tc:8,turno:'VESPERTINO'}),'')
+ for(const turno of ['MATUTINO','VESPERTINO','NOCTURNO','JORNADA ACUMULADA']){
+  const d={DIATXT:'2026-12-23',CICLOTITULAR:'O',CICLOSUST:'O',TURNTITULAR:turno,TURNSUST:turno,descansa:turno!=='NOCTURNO',velada:true}
+  assert.throws(()=>validarTxt(d,'2026-12-22',[],(ok,status,msg)=>assert.ok(ok,msg)),/mismo turno/)
+ }
 })

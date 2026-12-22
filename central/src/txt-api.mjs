@@ -1,3 +1,4 @@
+import {turnoTxt,impedimentoTxt} from './txt-elegibilidad.mjs'
 import {validarTxt,validarPadron,siguienteTxt,ausenciasTxt} from './txt-reglas.mjs'
 import {puede,esAdmin} from './accesos.mjs'
 import {jornadaPersonal,jornadaPersonalPorPlaza} from './personal-jornadas.mjs'
@@ -44,7 +45,7 @@ export async function txtAPI(request,env,{session,account,cleanUser,run,assert,b
   const plaza=JSON.parse(z?.json||'{}')
   const jornada=lista.length>1?await jornadaPersonalPorPlaza(env,run,id,r.corte,z.plaza):await jornadaPersonal(env,run,id,r.corte,z?.plaza||'')
   const dias=contrato?.descansos_titular??jornada?.payload?.descansos?.map(n=>(n+1)%7)
-  const turno=({1:'MATUTINO',2:'VESPERTINO',3:'NOCTURNO',5:'JORNADA ACUMULADA'})[Number(plaza.turno_codigo)]
+  const turno=turnoTxt(plaza.turno_codigo)
   const ciclo=({2:'O',4:'D',5:'F'})[dias?.length]
   const categoria=String((tc===8?p.categoria_padron:plaza.categoria)||p.categoria_padron||plaza.categoria||p.puesto_padron||'').trim()
   const horario=String(contrato?.horario||plaza.horario||'').trim()
@@ -139,6 +140,8 @@ export async function txtAPI(request,env,{session,account,cleanUser,run,assert,b
  const corte=await db('SELECT coalesce(max(id),0) id FROM txt_administrativo').first()
  const locales=await db("SELECT datos FROM txt_administrativo WHERE EXISTS(SELECT 1 FROM txt_control c WHERE c.folio='TXT-'||txt_administrativo.id AND c.cancelado IS NULL) AND cancelacion IS NULL AND json_extract(datos,'$.DIATXT') BETWEEN date(?,'-7 days') AND date(?,'+1 month','+6 days')",mes+'-01',mes+'-01').all()
  const filas=locales.results.map(r=>JSON.parse(r.datos))
+ const bloqueo=impedimentoTxt(...personas)
+ assert(!bloqueo,400,bloqueo)
  validarTxt(data,fecha,filas,assert)
  await validarPadron(db,personas,data,assert)
  if(personas[0].tc===8&&personas[0].ingreso){

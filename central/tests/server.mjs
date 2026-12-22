@@ -18,7 +18,7 @@ if(process.env.SICIP_TEST_CATEGORIAS_MEDICAS){
  Object.assign(snapshot.counts,{personas:snapshot.personas.length,plazas:snapshot.plazas.length,ocupadas:3,sin_ocupante:3});
 }
 if(process.env.SICIP_TEST_TXT){
- for(const [i,z] of snapshot.plazas.entries())Object.assign(z,{ocupante_matricula:i?'TESTUSER':'TESTADMIN',turno_codigo:'1',horario:'7.00 A 15.00',categoria:'OFICIAL DE PERSONAL 80'})
+ for(const [i,z] of snapshot.plazas.entries())Object.assign(z,{ocupante_matricula:i?'TESTUSER':'TESTADMIN',turno_codigo:i?'2':'1',horario:i?'15.00 A 23.00':'7.00 A 15.00',categoria:'OFICIAL DE PERSONAL 80'})
  snapshot.counts.ocupadas=2;snapshot.counts.sin_ocupante=0
  for(const p of snapshot.personas)Object.assign(p,{tipo_contratacion_codigo:'2',tipo_contratacion_clave:'02',status_codigo:'1',categoria_padron:'OFICIAL DE PERSONAL 80'})
 }

@@ -1,3 +1,4 @@
+import {turnoTxt,impedimentoTxt,choqueTxt} from './txt-elegibilidad.mjs'
 import {topes} from './txt-reglas.mjs'
 import {displayName} from './domain.mjs'
 import {esAdmin} from './accesos.mjs'
@@ -15,12 +16,38 @@ export async function contador(db,id,f,ciclo){
  const filas=(await db('SELECT folio,fecha,titular FROM '+registros+' WHERE '+filtro+' ORDER BY fecha',...rango(f,id)).all()).results
  return {id,ciclo,tope:topes(f)[ciclo],total:new Set(filas.map(r=>r.fecha)).size,folios:filas.map(r=>({folio:r.folio,fecha:r.fecha,rol:r.titular===id?'Sustituido':'Sustituto'}))}
 }
+async function verificarParticipantes(db,t,assert){
+ const perfiles=[]
+ for(const rol of ['TITULAR','SUST']){
+  const id=t['MAT'+rol],fecha=t.DIATXT
+  const r=await db("SELECT corte,json FROM personas WHERE matricula=? AND corte=(SELECT value FROM settings WHERE key='active')",id).first()
+  assert(r,400,'Verifica la matrícula '+id+' en el padrón vigente.')
+  const persona=JSON.parse(r.json),tc=Number(persona.tipo_contratacion_codigo??persona.tipo_contratacion_clave)
+  const rechazo=impedimentoTxt(rol==='TITULAR'?{tc}:null,rol==='SUST'?{tc}:null)
+  assert(!rechazo,400,rechazo)
+  let plaza=t['PLAZA'+rol]
+  if(tc===8){
+   const contratos=await db(`SELECT json_extract(payload,'$.plaza') plaza FROM contrataciones
+    WHERE estado IN ('ENVIADA','AUTORIZADA','RECIBIDA','PAGADA') AND json_extract(payload,'$.tipo')='CONTRATO'
+    AND json_extract(payload,'$.suplente')=? AND json_extract(payload,'$.inicio')<=? AND json_extract(payload,'$.fin')>=? LIMIT 2`,id,fecha,fecha).all()
+   assert(contratos.results.length===1||(!contratos.results.length&&t.contratoExterno&&t.fundamento),400,'Verifica el contrato vigente de '+id+'. Convenio TXT, numeral 4.')
+   plaza=contratos.results[0]?.plaza||plaza
+  }
+  const filas=await db('SELECT json FROM plazas WHERE corte=? AND '+(plaza?'plaza=?':'ocupante=?')+' LIMIT 2',r.corte,plaza||id).all()
+  const turno=(filas.results.length===1&&turnoTxt(JSON.parse(filas.results[0].json).turno_codigo))||t['TURN'+rol]
+  perfiles.push({turno,tc})
+ }
+ const bloqueo=impedimentoTxt(...perfiles)||choqueTxt(t.TURNTITULAR,t.TURNSUST)
+ assert(!bloqueo,400,bloqueo)
+ assert(perfiles.every(p=>p.turno),400,'No se pudo verificar el turno de ambas plazas. Revisa el padrón antes de recibir el TXT.')
+}
 export async function fichaTxt(db,folio,assert){
  const nacional=folio.startsWith('TXN-')
  const r=await(nacional?db('SELECT datos FROM txt_nacional WHERE folio=?',folio):db('SELECT datos,cancelacion FROM txt_administrativo WHERE id=?',Number(folio.slice(4)))).first()
  if(!r)return null
  assert(!r.cancelacion&&!(await db('SELECT cancelado FROM txt_control WHERE folio=?',folio).first())?.cancelado,409,'TXT cancelado. No procede su recepción.')
  const t=JSON.parse(r.datos),f=t.DIATXT
+ await verificarParticipantes(db,t,assert)
  const control=await Promise.all([contador(db,t.MATTITULAR,f,t.CICLOTITULAR),contador(db,t.MATSUST,f,t.CICLOSUST)])
  return {folio,tipo:nacional?'TXT nacional':'TXT Administrativo',registro:folio,matricula:t.MATTITULAR,nombre:t.NOMTITULAR,inicio:f,fin:f,estado:'VIGENTE',control}
 }
@@ -85,6 +112,7 @@ export async function registrarNacional(db,d,u,persona,now,assert,pendientes=nul
  const folio='TXN-'+n
  assert(!await db('SELECT 1 FROM recepcion_documentos WHERE folio=?',n).first(),409,'Este folio nacional ya fue recibido.')
 
+ await verificarParticipantes(db,{MATTITULAR:d.titular,MATSUST:d.sustituto,DIATXT:f},assert)
  await verificarFrecuencia(db,d,assert)
  const datos=JSON.stringify({MATTITULAR:d.titular,MATSUST:d.sustituto,NOMTITULAR:displayName(a.nombre),NOMSUST:displayName(b.nombre),DIATXT:f,CICLOTITULAR:d.ciclo,CICLOSUST:d.cicloS})
  const alta=db(`INSERT INTO txt_nacional VALUES(?,?,?,?) ON CONFLICT(folio) DO UPDATE SET datos=excluded.datos,fecha=excluded.fecha

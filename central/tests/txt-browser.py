@@ -14,15 +14,18 @@ async def main():
   d=p.locator('main [data-sicip-module-panel=txt]')
   await d.locator('h1').wait_for()
   assert not await p.locator('dialog.receipt-editor[open]').count()
+  await d.locator('[data-convenio]').click()
+  await p.frame_locator('.sicip-document-viewer iframe').locator('img').nth(3).wait_for()
+  await p.locator('.sicip-document-viewer [data-close]').click()
   for role,mat in [('TITULAR','TESTADMIN'),('SUST','TESTUSER')]:
    w=d.locator('[data-persona='+role+']')
    await w.locator('input').fill(mat)
    await w.locator('[role=option]').first.click()
   await p.wait_for_function("document.querySelector('[name=CATSUST]').value && document.querySelector('[name=CATTITULAR]').value")
   for n in ['TITULAR','SUST']:
-   assert await d.locator('[name=HOR'+n+']').input_value()=='7.00 A 15.00'
+   assert await d.locator('[name=HOR'+n+']').input_value()==('7.00 A 15.00' if n=='TITULAR' else '15.00 A 23.00')
    assert await d.locator('[name=JORN'+n+']').input_value()=='80'
-   assert await d.locator('[name=TURN'+n+']').input_value()=='MATUTINO'
+   assert await d.locator('[name=TURN'+n+']').input_value()==('MATUTINO' if n=='TITULAR' else 'VESPERTINO')
   assert await d.locator('[name=DESCTITULAR]').input_value()=='Sábado y Domingo'
   assert await d.locator('[name=DIATXT]').input_value()
   assert await d.locator('[name=descansa]').is_checked()

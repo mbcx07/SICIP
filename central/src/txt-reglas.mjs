@@ -1,3 +1,4 @@
+import {choqueTxt} from './txt-elegibilidad.mjs'
 import {diasInhabilesRecepcion} from './recordatorios-quincena.mjs'
 import {revisarEscalafon,claveEscalafon} from './nivelacion-escalafones.mjs'
 import {consulta} from './cobertura-consulta.mjs'
@@ -37,12 +38,12 @@ export function validarTxt(d,hoy,filas,assert){
  assert(previo(f)===hoy,400,'El convenio exige presentación el día hábil previo. Para esta fecha corresponde el '+previo(f)+'.')
  const semana=Date.parse(f)-((dow(f)+6)%7)*dia
  for(const role of ['TITULAR','SUST'])assert(topes(f)[d['CICLO'+role]],400,'Revisa la frecuencia de ambas personas.')
- const noct=d.TURNSUST==='NOCTURNO'&&d.TURNTITULAR==='NOCTURNO'
- if(d.TURNSUST===d.TURNTITULAR)assert(noct?d.velada&&!d.descansa:d.descansa,400,noct?'Se requiere velada contraria fuera del descanso semanal.':'El mismo turno solo procede en descanso del sustituto.')
+ const bloqueo=choqueTxt(d.TURNTITULAR,d.TURNSUST)
+ assert(!bloqueo,400,bloqueo)
  if(d.TURNSUST==='JORNADA ACUMULADA'&&d.CICLOSUST==='F')assert([2,3,4].includes(dow(f)),400,'La jornada acumulada de sábado y domingo solo permite sustituir martes, miércoles o jueves.')
  if(d.descansa)assert(!filas.some(r=>r.MATSUST===d.MATSUST&&r.descansa&&Date.parse(r.DIATXT)>=semana&&Date.parse(r.DIATXT)<semana+7*dia),409,'El sustituto ya usó un descanso de esta semana.')
  const a=tramo(d.HORTITULAR),b=tramo(d.HORSUST)
- if(!d.descansa&&!noct){
+ if(!d.descansa){
   const real=minutos(a,b)
   if(!a||!b)assert(d.fundamento,400,'Horario especial. Describe la revisión de entrada, salida y traslape en el campo de referencia.')
   assert(Number.isInteger(d.traslape)&&d.traslape>=real,400,'Verifica el traslape de horarios. Se detectaron '+real+' minutos.')

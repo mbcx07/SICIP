@@ -1,3 +1,5 @@
+import {convenioTxt} from './txt-convenio-client.mjs'
+import {impedimentoTxt} from './txt-elegibilidad.mjs'
 import {sugerirTraslape} from './txt-horarios.mjs'
 import {panelPersonal} from './panel-personal.mjs'
 import {modal} from './recepcion-edit-client.mjs'
@@ -71,9 +73,11 @@ function persona(rol){
 }
 window.SICIPTXT=button=>{
  const d=panelPersonal('txt',button,'TXT Administrativo',`
- <div class="coverage-actions"><button data-add class="primary">Nueva sustitución</button><button data-list>Consulta y reimpresión</button></div>
+ <div class="coverage-actions"><button data-add class="primary">Nueva sustitución</button><button data-list>Consulta y reimpresión</button><button type="button" data-convenio>Ver convenio TXT</button></div>
  <p role="status"></p>
  <form data-txt>
+ <p>Convenio TXT · Numeral 4. Solo personal de base o suplentes con contrato vigente. SICIP requiere turnos distintos, incluso en descanso o velada contraria.</p>
+ <p data-bloqueo role="alert" style="color:#a21821;font-weight:bold"></p>
  <section class="coverage-card"><label>Fecha de sustitución<input type="date" name="DIATXT" required></label>
  <small>Al elegir a la persona se sugiere el siguiente día hábil. Revisa la fecha y los datos de ambas plazas antes de imprimir.</small></section><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:10px">${roles.map(persona).join('')}</div>
  <section class="coverage-card"><h3>Datos de la sustitución</h3>
@@ -94,7 +98,6 @@ window.SICIPTXT=button=>{
  <label>Otras jornadas del sustituto en 24 horas<input required type="number" min="0" max="1" name="jornadas"></label>
  <label>Minutos de traslape (0 si no existe)<input required type="number" min="0" max="60" name="traslape"></label>
  ${check('descansa','El sustituto utiliza un día de descanso semanal.')}
- ${check('velada','Se verificó la velada contraria del turno nocturno.')}
  ${check('retiro','Se requisitó el formato de continuidad del servicio 1474-009-023 por traslape.')}
  ${check('leyenda','El titular tiene contrato vigente y menos de un año de antigüedad. Imprimir leyenda de uso exclusivo.')}
  ${check('autonoma','Categorías autónomas. Se acreditó la excepción por funciones similares o sustitución de superior a inferior en atención directa.')}
@@ -106,6 +109,7 @@ window.SICIPTXT=button=>{
  ${check('sancion','Verifiqué que el sustituto no tenga suspensión por incumplimiento en los últimos 30 días.')}
  <p>El pago se acuerda entre trabajadores. El sustituto debe presentar identificación y registrar entrada y salida. Personal y la representación sindical validan el traslado de incidencias en el APS.</p>
  <p>Entrega la cédula y la licencia firmadas en Recepción de documentos.</p>
+ <p data-bloqueo style="color:#a21821;font-weight:bold"></p>
  <button type="submit" class="primary">Registrar e imprimir TXT</button></section></form>
  <section data-history hidden><form data-query class="coverage-actions"><label>Número de folio<input type="number" min="1" name="folio"></label><button type="submit">Consultar</button></form>
  <div style="overflow:auto"><table><thead><tr><th>Folio</th><th>Sustituido</th><th>Sustituto</th><th>Fecha</th><th>Estado</th><th>Acciones</th></tr></thead><tbody></tbody></table></div>
@@ -114,8 +118,16 @@ window.SICIPTXT=button=>{
  const msg=s=>{const p=$('[role=status]');p.textContent=s;if(s)p.scrollIntoView({block:'nearest'})}
  let key=crypto.randomUUID(),rows=[],seq=0
  const f=form.elements,datos={},recargar={},cargando=new Set()
+ $('[data-convenio]').onclick=convenioTxt
+ function revisar(){
+  const bloqueo=impedimentoTxt(...roles.map(r=>datos[r]&&({...datos[r],turno:datos[r].turno||f['TURN'+r].value})))
+  for(const el of form.querySelectorAll('[data-bloqueo]'))el.textContent=bloqueo
+  form.querySelector('button.primary').disabled=!!bloqueo
+  return bloqueo
+ }
  const firmantes=['RESPSERV','JEFEPERS','REPSIND']
  function actualizar(){
+  revisar()
   const dia=f.DIATXT.value?new Date(f.DIATXT.value+'T00:00:00Z').getUTCDay():-1
   for(const role of roles){
    const a=datos[role]
@@ -130,7 +142,9 @@ window.SICIPTXT=button=>{
    }else if(libre)avisos.push('Descanso del sustituto')
    const info=$('[data-info='+role+']')
    info.textContent=avisos.join(' · ')
-   info.style.color=role==='TITULAR'&&(libre||a.faltas>1)?'#b42318':'#00543c'
+   const rechazo=impedimentoTxt(role==='TITULAR'?a:null,role==='SUST'?a:null)
+   if(rechazo)info.textContent=rechazo
+   info.style.color=rechazo||role==='TITULAR'&&(libre||a.faltas>1)?'#b42318':'#00543c'
   }
   f.traslape.value=datos.TITULAR&&datos.SUST?sugerirTraslape(f.HORTITULAR.value,f.HORSUST.value,f.descansa.checked):''
  }
@@ -143,10 +157,11 @@ window.SICIPTXT=button=>{
    delete datos[role]
    if(!numero)plaza.replaceChildren()
    if(!fechaNueva){
-    for(const k of ['verificado','asistencia','sancion','velada','retiro','certifica','autonoma','contratoExterno'])f[k].checked=false
+    for(const k of ['verificado','asistencia','sancion','retiro','certifica','autonoma','contratoExterno'])f[k].checked=false
     if(role==='SUST')f.jornadas.value=''
    }
    info.textContent=''
+   f['TURN'+role].disabled=false
    f['CICLO'+role].value=''
    f['HOR'+role].querySelector('[data-auto]')?.remove()
    for(const [,k] of campos.slice(2))f[clave(k,role)].value=''
@@ -179,6 +194,7 @@ window.SICIPTXT=button=>{
      const opt=new Option(a.horario,a.horario);opt.dataset.auto='';hor.add(opt,1)
     }
     for(const [k,v] of Object.entries({CAT:a.categoria,ADS:a.adscripcion,DESC:a.descanso,TURN:a.turno,HOR:a.horario,JORN:a.jornada,CICLO:a.ciclo}))f[clave(k,role)].value=v||''
+    f['TURN'+role].disabled=!!a.turno
     f['CAT'+role].readOnly=true
     if(role==='TITULAR'){
      if(a.tc===8&&a.ingreso&&a.fecha){
@@ -197,11 +213,15 @@ window.SICIPTXT=button=>{
    finally{if(n===t)cargando.delete(role)}
   }
   pick[role]=buscarPersona($('[data-persona='+role+']'),{label:'Matrícula, nombre o plaza',onSelect:p=>recargar[role](p)})
+  f['TURN'+role].onchange=()=>{
+   if(datos[role]?.turno)f['TURN'+role].value=datos[role].turno
+   revisar()
+  }
   f['HOR'+role].onchange=actualizar
  }
  f.descansa.onchange=actualizar
  f.DIATXT.onchange=()=>{
-  for(const k of ['verificado','asistencia','sancion','velada','retiro','contratoExterno'])f[k].checked=false
+  for(const k of ['verificado','asistencia','sancion','retiro','contratoExterno'])f[k].checked=false
   f.jornadas.value=''
   for(const role of roles)if(pick[role].selected)recargar[role](pick[role].selected,$('[data-plaza='+role+'] select')?.value||'',true)
  }
@@ -235,11 +255,14 @@ window.SICIPTXT=button=>{
  query.onsubmit=e=>{e.preventDefault();msg('');load()}
  form.onsubmit=async e=>{
   e.preventDefault()
+  const bloqueo=revisar()
+  if(bloqueo)return msg(bloqueo)
   if(cargando.size)return msg('Espera a que termine la consulta de las plazas.')
   const data=Object.fromEntries(new FormData(form))
   for(const role of roles){
    if(!pick[role].selected)return msg('Selecciona a ambos trabajadores en los resultados.')
    if(!datos[role])return msg('Verifica la plaza de ambos trabajadores.')
+   data['TURN'+role]=datos[role].turno||f['TURN'+role].value
    data['PLAZA'+role]=datos[role].plaza
    data['MAT'+role]=pick[role].selected.matricula
   }

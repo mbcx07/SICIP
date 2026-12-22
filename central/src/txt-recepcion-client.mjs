@@ -1,3 +1,4 @@
+import {convenioTxt} from './txt-convenio-client.mjs'
 import {buscarPersona} from './persona-picker.mjs'
 const ciclos='<option value="">Selecciona</option><option value="O">O · 5 días</option><option value="D">D · 3 veladas</option><option value="F">F · 2 jornadas</option>'
 const api=(s,d)=>window.SICIPCentral.api('/api/recepcion/txt'+s,d?{method:'POST',body:JSON.stringify(d)}:{})
@@ -16,11 +17,12 @@ export function controlTxt(panel){
   box.replaceChildren()
   if(box.hidden)return
   if(!dias.value) {dias.value='1';dias.dispatchEvent(new Event('input',{bubbles:true}))}
-  box.innerHTML=`<div class="coverage-card"><strong>TXT · Control mensual</strong>
+  box.innerHTML=`<div class="coverage-card"><strong>TXT · Control mensual</strong> <button type="button" data-convenio>Ver convenio TXT</button>
   <p>El trabajador seleccionado arriba es el titular. Para una cédula nacional indica el folio del documento y el sustituto. Si es administrativa, usa el QR o el folio SICIP.</p>
   <label>Horario del titular<select>${ciclos}</select></label><div role="status"></div>
   <div data-suplente></div><label>Horario del sustituto<select>${ciclos}</select></label><div role="status"></div>
   <p>Se cuentan los días de sustitución de ambos orígenes en cada mes calendario. Del 16/12/2026 al 31/01/2027 aplican 10 días, 6 veladas o 3 jornadas. Tope ordinario de 6, 4 o 2.</p></div>`
+  box.querySelector('[data-convenio]').onclick=convenioTxt
   picker=buscarPersona(box.querySelector('[data-suplente]'),{label:'Sustituto · matrícula, nombre o plaza',onSelect:()=>refresh(1,true)})
   picker.input.addEventListener('input',()=>refresh(1,true))
   box.querySelectorAll('select').forEach((s,i)=>s.onchange=()=>refresh(i))
