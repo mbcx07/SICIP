@@ -1,3 +1,4 @@
+import {panelPersonal} from './panel-personal.mjs'
 import {modal} from './recepcion-edit-client.mjs'
 import {buscarPersona} from './persona-picker.mjs'
 import {mostrarDocumento} from './documento-visor.mjs'
@@ -66,8 +67,8 @@ function persona(rol){
   return '<label>'+label+(lista?'<select required name="'+key+'">'+options(lista)+'</select>':'<input required maxlength="180" name="'+key+'">')+'</label>'
  }).join('')}</section>`
 }
-window.SICIPTXT=()=>{
- const d=modal('TXT Administrativo',`
+window.SICIPTXT=button=>{
+ const d=panelPersonal('txt',button,'TXT Administrativo',`
  <div class="coverage-actions"><button data-add class="primary">Nueva sustitución</button><button data-list>Consulta y reimpresión</button></div>
  <p role="status"></p>
  <form data-txt><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:10px">${roles.map(persona).join('')}</div>

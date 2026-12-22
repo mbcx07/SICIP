@@ -17,6 +17,13 @@ if(process.env.SICIP_TEST_CATEGORIAS_MEDICAS){
  for(const [id,ocupante,puesto,categoria]of [['201','MF001','20360280','MEDICO FAMILIAR 80'],['202',null,'20360280','MEDICO FAMILIAR 80'],['301','MNF001','20360180','MEDICO NO FAMILIAR 80'],['302',null,'20360180','MEDICO NO FAMILIAR 80']])snapshot.plazas.push({plaza_id:id,ocupante_matricula:ocupante,titular_matricula:null,puesto,categoria,tipo_contratacion_codigo:'2',departamento:'DEP1',departamento_nombre:'Unidad de prueba'});
  Object.assign(snapshot.counts,{personas:snapshot.personas.length,plazas:snapshot.plazas.length,ocupadas:3,sin_ocupante:3});
 }
+if(process.env.SICIP_TEST_TXT){
+ for(const p of snapshot.personas)Object.assign(p,{tipo_contratacion_codigo:'2',tipo_contratacion_clave:'02',status_codigo:'1',categoria_padron:'OFICIAL DE PERSONAL 80'})
+}
+if(process.env.SICIP_TEST_ESTATUTO){
+ for(const p of snapshot.personas)Object.assign(p,{tipo_contratacion_codigo:'0',tipo_contratacion_clave:'00',status_codigo:'1'})
+ for(const z of snapshot.plazas)Object.assign(z,{tipo_contratacion_codigo:'0',turno_codigo:'1'})
+}
 await seed(DB,snapshot,'11111111-1111-4111-8111-111111111111',true);
 if(process.env.SICIP_TEST_RECEPCION){
  await DB.prepare("INSERT INTO pases_registros VALUES('PASE-PRUEBA','P-000001','TESTUSER','TESTUSER',?,'PENDIENTE_ENTREGA','2026-12-01','2026-12-01')").bind(JSON.stringify({matricula:'TESTUSER',folio:'PASE-PRUEBA',fecha:'2026-12-01',tipoAsunto:'PARTICULAR',tipoHorario:'SALIDA',nombre:'Persona de prueba'})).run();

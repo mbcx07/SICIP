@@ -1,15 +1,17 @@
+import {datosRegimen,formatoPara} from './regimen-formatos.mjs'
 import {displayName} from './domain.mjs'
 export async function licenciasAPI(request,env,{session,run,assert,json,body}){
  const user=await session(request,env),m=user.matricula
  const db=(s,...args)=>run(env,s,...args)
  const p=await db("SELECT json FROM personas WHERE matricula=? AND corte=(SELECT value FROM settings WHERE key='active')",m).first()
  assert(p,404,'Solicita a Personal la actualización de tu matrícula.')
- const a=JSON.parse(p.json),perfil={nombre:displayName(a.nombre),matricula:m,categoria:a.categoria_padron,adscripcion:a.departamento_nombre_padron||a.departamento_padron}
+ const a=JSON.parse(p.json),perfil={...await datosRegimen(db,m,''),nombre:displayName(a.nombre),matricula:m,categoria:a.categoria_padron,adscripcion:a.departamento_nombre_padron||a.departamento_padron}
+ perfil.formato=formatoPara('licencia',perfil.regimen)
  const select="SELECT l.id,l.fecha,l.datos,r.fecha recibido FROM licencias_sicip l LEFT JOIN documentos_recibidos r ON r.folio='LIC-'||l.id WHERE l.matricula=?"
  const format=r=>({...JSON.parse(r.datos),folio:'LIC-'+r.id,fecha:r.fecha,recibido:r.recibido})
  if(request.method==='GET')return json({perfil,registros:(await db(select+' ORDER BY l.id DESC',m).all()).results.map(format)})
  assert(request.method==='POST',405,'Método inválido.')
- const {inicio,fin,motivo,clave,tipo,previas}=await body(request,6000)
+ const {inicio,fin,motivo,clave,tipo,previas,prorroga='',comprobantes=''}=await body(request,6000)
  const extra=tipo==='Licencia sin goce extracontractual'
  assert(extra||['Licencia con goce de sueldo','Licencia sin goce contractual'].includes(tipo),400,'Selecciona una modalidad.')
  assert(/^[a-f0-9-]{36}$/.test(clave)&&typeof motivo==='string'&&motivo.trim()&&motivo.length<=650,400,'Indica el motivo de tu solicitud.')
@@ -21,8 +23,9 @@ export async function licenciasAPI(request,env,{session,run,assert,json,body}){
   assert(Date.parse(inicio)-Date.parse(hoy)>=20*86400000,400,'La petición debe presentarse a la CRL con 20 días de anticipación.')
  }
  assert(typeof previas==='string'&&previas.trim()&&previas.length<=400,400,'Indica las licencias previas del contrato vigente o escribe Ninguna.')
- if(tipo==='Licencia sin goce contractual')assert(dias<=365,400,'La licencia contractual tiene un máximo de un año. Revisa con Personal si corresponde el trámite extracontractual.')
- const datos=JSON.stringify({...perfil,inicio,fin,dias,motivo,tipo,previas})
+ if(tipo==='Licencia sin goce contractual')assert(dias<=365,400,'Para un periodo mayor a un año, consulta a Personal antes de continuar.')
+ assert(['','Sí','No'].includes(prorroga)&&typeof comprobantes==='string'&&comprobantes.length<=180,400,'Revisa la prórroga y los comprobantes.')
+ const datos=JSON.stringify({...perfil,prorroga,comprobantes,inicio,fin,dias,motivo,tipo,previas})
  await db('INSERT INTO licencias_sicip(clave,matricula,datos,fecha) VALUES(?,?,?,?) ON CONFLICT(clave) DO NOTHING',clave,m,datos,hoy).run()
  const r=await db(select+' AND clave=?',m,clave).first()
  assert(r&&r.datos===datos,409,'La solicitud cambió. Consulta tu historial.')

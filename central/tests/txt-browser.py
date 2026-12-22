@@ -1,4 +1,4 @@
-"""Prueba local con personas sintéticas."""
+"""Prueba local con SICIP_TEST_TXT=1 y personas sintéticas."""
 import asyncio
 from playwright.async_api import async_playwright
 H='http://127.0.0.1:8010'
@@ -11,15 +11,17 @@ async def main():
   c,p=await login('TESTADMIN')
   await p.locator('[data-sicip-depto-btn]').click()
   await p.locator('[data-sicip-depto-sub=txt]').click()
-  d=p.locator('dialog.receipt-editor')
+  d=p.locator('main [data-sicip-module-panel=txt]')
+  await d.locator('h1').wait_for()
+  assert not await p.locator('dialog.receipt-editor[open]').count()
   for role,mat in [('TITULAR','TESTADMIN'),('SUST','TESTUSER')]:
    w=d.locator('[data-persona='+role+']')
    await w.locator('input').fill(mat)
    await w.locator('[role=option]').first.click()
-  await p.wait_for_timeout(500)
+  await p.wait_for_function("document.querySelector('[name=CATSUST]').value && document.querySelector('[name=CATTITULAR]').value")
   for s in await d.locator('[data-txt] select').all():await s.select_option(index=1)
   for s in await d.locator('[data-txt] input[required]:not([type=file]):not([type=number]):not([readonly])').all():
-   if not await s.input_value():await s.fill('2026-12-21' if await s.get_attribute('type')=='date' else 'PERSONAL DE PRUEBA')
+   if not await s.input_value():await s.fill('2026-12-23' if await s.get_attribute('type')=='date' else 'PERSONAL DE PRUEBA')
   for name in ['faltas','traslape','jornadas']:await d.locator('[name='+name+']').fill('0')
   for name in ['verificado','asistencia','sancion','nacional','descansa']:await d.locator('[name='+name+']').check()
   await d.locator('[name=JUSTIFICA]').fill('No es posible continuar, prueba de error')

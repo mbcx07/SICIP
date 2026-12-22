@@ -1,6 +1,6 @@
+import {panelPersonal} from './panel-personal.mjs'
 import {movimientos} from './dotacion.mjs';
 import {buscarPersona} from './persona-picker.mjs';
-import {modal} from './recepcion-edit-client.mjs';
 import {mostrarDocumento} from './documento-visor.mjs';
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 const fecha=v=>new Date(v).toLocaleString('es-MX',{timeZone:'America/Mazatlan',dateStyle:'short',timeStyle:'medium',hour12:false});
@@ -18,8 +18,8 @@ function imprimir(rows){
  <table><thead><tr>${columnas}</tr></thead><tbody>${rows.map(x=>'<tr>'+celdas(x)+'</tr>').join('')}</tbody></table>
  <footer><span>Entrega<br>${esc(r.emisor_nombre)} · ${esc(r.emisor)}</span><span>Recibe<br>${esc(r.destino_nombre)} · ${esc(r.destino)}</span></footer></body></html>`,{titulo:'Relación '+id});
 }
-window.SICIPDotacion=()=>{
- const d=modal('Recepción de movimientos de dotación',`
+window.SICIPDotacion=button=>{
+ const d=panelPersonal('dotacion',button,'Recepción de movimientos de dotación',`
  <form class="coverage-card">
  <div class="coverage-grid">
  <label>Subcomisión<select required name="subcomision"><option value="">Selecciona…</option>${Object.keys(movimientos).map(m=>'<option>'+m+'</option>').join('')}</select></label>
