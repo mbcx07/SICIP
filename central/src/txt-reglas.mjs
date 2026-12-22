@@ -10,15 +10,15 @@ export function previo(f){
  return iso(t)
 }
 export const topes=f=>f>='2026-12-16'&&f<='2027-01-31'?{O:10,D:6,F:3}:{O:6,D:4,F:2}
-function tramo(s){
- const m=s.match(/(\d{1,2})[.:](\d\d)\s*(?:A|AL|-)\s*(\d{1,2})[.:](\d\d)/i)
- if(!m)return null
- const a=60*Number(m[1])+Number(m[2]),b=60*Number(m[3])+Number(m[4])
- return [a,b<=a?b+1440:b]
-}
-export function minutos(a,b){
- if(!a||!b)return 0
- return Math.max(0,...[-1440,0,1440].map(k=>Math.min(a[1],b[1]+k)-Math.max(a[0],b[0]+k)))
+import {tramo,minutos} from './txt-horarios.mjs'
+export {minutos}
+export function siguienteTxt(hoy){
+ for(let n=1;n<=14;n++){
+  const f=iso(Date.parse(hoy)+n*dia)
+  if(previo(f)!==hoy)break
+  if(previo(iso(Date.parse(f)+dia))===f)return f
+ }
+ return ''
 }
 const normal=v=>claveEscalafon(v).replace(/(65|80)$/,'')
 export function afin(a,b){
@@ -75,15 +75,8 @@ export async function validarPadron(db,personas,d,assert){
    if(!i)assert(!libre,400,'El titular descansa en la fecha solicitada.')
    else if(p.turno!=='NOCTURNO')assert(libre===d.descansa,400,'Verifica el descanso del sustituto en la fecha solicitada.')
   }
-  const url=new URL('https://local/')
-  url.search=new URLSearchParams({matricula,corte:p.corte,inicio:fecha,fin:fecha,rol:'titular',tipo:'TXT'})
-  const {ausencias}=await consulta(url,db,assert)
-  const faltas=new Set()
+  const {ausencias,faltas}=await ausenciasTxt(db,matricula,p.corte,fecha,assert)
   for(const r of ausencias){
-   if(/FALTA/i.test(r.tipo))for(let t=Date.parse(r.inicio);t<=Date.parse(r.fin)&&t<=Date.parse(fecha.slice(0,7)+'-01')+31*dia;t+=dia){
-    const x=iso(t)
-    if(x.slice(0,7)===fecha.slice(0,7)&&(x.slice(8)<='15')===(fecha.slice(8)<='15'))faltas.add(x)
-   }
    if(r.inicio<=fecha&&r.fin>=fecha&&/FALTA|INCAPACIDAD|VACACI|VAC-?06|PECV|BECA|PERMISO|PCDS|COMISI|AUSENT|LICENCIA/i.test(r.tipo)){
     if(!i&&/LICENCIA.*SIN (GOCE|SUELDO)/i.test(r.tipo)&&d.soporte==='Licencia sin goce autorizada')continue
     assert(false,409,'Existe ausentismo registrado para el '+(i?'sustituto':'titular')+' en la fecha seleccionada.')
@@ -91,4 +84,18 @@ export async function validarPadron(db,personas,d,assert){
   }
   if(!i)assert(faltas.size<=1,409,'El titular acumula más de una falta esta quincena.')
  }
+}
+
+export async function ausenciasTxt(db,matricula,corte,fecha,assert){
+  const url=new URL('https://local/')
+  url.search=new URLSearchParams({matricula,corte,inicio:fecha,fin:fecha,rol:'titular',tipo:'TXT'})
+  const {ausencias,incompleto}=await consulta(url,db,assert)
+  const faltas=new Set()
+  for(const r of ausencias){
+   if(/FALTA/i.test(r.tipo))for(let t=Date.parse(r.inicio);t<=Date.parse(r.fin)&&t<=Date.parse(fecha.slice(0,7)+'-01')+31*dia;t+=dia){
+    const x=iso(t)
+    if(x.slice(0,7)===fecha.slice(0,7)&&(x.slice(8)<='15')===(fecha.slice(8)<='15'))faltas.add(x)
+   }
+  }
+  return {ausencias,faltas,incompleto}
 }

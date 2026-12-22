@@ -18,6 +18,8 @@ if(process.env.SICIP_TEST_CATEGORIAS_MEDICAS){
  Object.assign(snapshot.counts,{personas:snapshot.personas.length,plazas:snapshot.plazas.length,ocupadas:3,sin_ocupante:3});
 }
 if(process.env.SICIP_TEST_TXT){
+ for(const [i,z] of snapshot.plazas.entries())Object.assign(z,{ocupante_matricula:i?'TESTUSER':'TESTADMIN',turno_codigo:'1',horario:'7.00 A 15.00',categoria:'OFICIAL DE PERSONAL 80'})
+ snapshot.counts.ocupadas=2;snapshot.counts.sin_ocupante=0
  for(const p of snapshot.personas)Object.assign(p,{tipo_contratacion_codigo:'2',tipo_contratacion_clave:'02',status_codigo:'1',categoria_padron:'OFICIAL DE PERSONAL 80'})
 }
 if(process.env.SICIP_TEST_ESTATUTO){
@@ -25,6 +27,7 @@ if(process.env.SICIP_TEST_ESTATUTO){
  for(const z of snapshot.plazas)Object.assign(z,{tipo_contratacion_codigo:'0',turno_codigo:'1'})
 }
 await seed(DB,snapshot,'11111111-1111-4111-8111-111111111111',true);
+if(process.env.SICIP_TEST_TXT)DB.db.exec("INSERT INTO descansos_corte SELECT corte,ocupante,plaza,CASE WHEN plaza='101' THEN '1111100' ELSE '1100111' END FROM plazas WHERE corte=(SELECT value FROM settings WHERE key='active')")
 if(process.env.SICIP_TEST_RECEPCION){
  await DB.prepare("INSERT INTO pases_registros VALUES('PASE-PRUEBA','P-000001','TESTUSER','TESTUSER',?,'PENDIENTE_ENTREGA','2026-12-01','2026-12-01')").bind(JSON.stringify({matricula:'TESTUSER',folio:'PASE-PRUEBA',fecha:'2026-12-01',tipoAsunto:'PARTICULAR',tipoHorario:'SALIDA',nombre:'Persona de prueba'})).run();
 }

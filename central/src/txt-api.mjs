@@ -1,6 +1,6 @@
-import {validarTxt,validarPadron} from './txt-reglas.mjs'
+import {validarTxt,validarPadron,siguienteTxt,ausenciasTxt} from './txt-reglas.mjs'
 import {puede,esAdmin} from './accesos.mjs'
-import {jornadaPersonal} from './personal-jornadas.mjs'
+import {jornadaPersonal,jornadaPersonalPorPlaza} from './personal-jornadas.mjs'
 import catalogo from './txt-catalogo.json' with {type:'json'}
 import {displayName} from './domain.mjs'
 
@@ -19,17 +19,53 @@ export async function txtAPI(request,env,{session,account,cleanUser,run,assert,b
  const select=`SELECT t.id,t.emisor,t.datos,t.fecha,t.cancelacion,t.registrado,d.fecha recibido FROM txt_administrativo t LEFT JOIN documentos_recibidos d ON d.folio='TXT-'||t.id WHERE (?=1 OR t.emisor=?)`
  const args=[esAdmin(user)?1:0,mat]
  const formato=r=>({...JSON.parse(r.datos),emisor:r.emisor,registrado:r.registrado,FOLIO:r.id,ELABORA:r.fecha,ESTATUS:r.cancelacion,recibido:r.recibido})
- async function persona(id){
+ async function persona(id,numero='',fecha='',rol=''){
+  const hoy=new Date(Date.now()-7*3600000).toISOString().slice(0,10)
+  fecha=fecha||siguienteTxt(hoy)
+  assert(!fecha||/^\d{4}-\d{2}-\d{2}$/.test(fecha)&&Number.isFinite(Date.parse(fecha))&&new Date(fecha).toISOString().startsWith(fecha),400,'Revisa la fecha del TXT.')
   assert(typeof id==='string'&&id.length>0,400,'Selecciona a ambos trabajadores.')
   const r=await db("SELECT json,corte FROM personas WHERE matricula=? AND corte=(SELECT value FROM settings WHERE key='active')",id).first()
   assert(r,404,'Trabajador fuera del padrón vigente.')
   const p=JSON.parse(r.json)
-  const z=await db('SELECT departamento,json,plaza FROM plazas WHERE corte=? AND ocupante=? ORDER BY plaza LIMIT 1',r.corte,id).first()
-  const jornada=await jornadaPersonal(env,run,id,r.corte,z?.plaza||'')
-  const plaza=JSON.parse(z?.json||'{}'),dias=jornada?.payload?.descansos?.map(n=>(n+1)%7)
+  const tc=Number(p.tipo_contratacion_codigo??p.tipo_contratacion_clave)
+  const contratos=tc===8&&fecha?(await db(`SELECT payload FROM contrataciones WHERE estado IN ('ENVIADA','AUTORIZADA','RECIBIDA','PAGADA') AND json_extract(payload,'$.tipo')='CONTRATO' AND json_extract(payload,'$.suplente')=? AND json_extract(payload,'$.inicio')<=? AND json_extract(payload,'$.fin')>=? LIMIT 2`,id,fecha,fecha).all()).results:[]
+  const contrato=contratos.length===1?JSON.parse(contratos[0].payload):null
+  const lista=(await db('SELECT departamento,json,plaza FROM plazas WHERE corte=? AND ocupante=? ORDER BY plaza',r.corte,id).all()).results
+  if(contrato?.plaza){
+   const destino=await db('SELECT departamento,json,plaza FROM plazas WHERE corte=? AND plaza=?',r.corte,contrato.plaza).first()
+   if(destino)lista.splice(0,lista.length,destino)
+  }
+  if(lista.length>1&&!numero){
+   assert(request.method==='GET',400,'Selecciona la plaza del trabajador.')
+   return {plazas:lista.map(z=>({numero:z.plaza,categoria:JSON.parse(z.json).categoria})),fecha}
+  }
+  const z=lista.find(z=>z.plaza===numero)||lista[0]
+  assert(!numero||numero===z?.plaza,409,'La plaza cambió. Vuelve a seleccionar al trabajador.')
+  const plaza=JSON.parse(z?.json||'{}')
+  const jornada=lista.length>1?await jornadaPersonalPorPlaza(env,run,id,r.corte,z.plaza):await jornadaPersonal(env,run,id,r.corte,z?.plaza||'')
+  const dias=contrato?.descansos_titular??jornada?.payload?.descansos?.map(n=>(n+1)%7)
   const turno=({1:'MATUTINO',2:'VESPERTINO',3:'NOCTURNO',5:'JORNADA ACUMULADA'})[Number(plaza.turno_codigo)]
   const ciclo=({2:'O',4:'D',5:'F'})[dias?.length]
-  return {turno,ciclo,dias,ingreso:p.fecha_ingreso,corte:r.corte,activo:Number(p.status_codigo)===1,tc:Number(p.tipo_contratacion_codigo||p.tipo_contratacion_clave),nombre:displayName(p.nombre),categoria:String(p.categoria_padron||plaza.categoria||p.puesto_padron||'').trim(),adscripcion:z?.departamento||p.departamento_padron||p.departamento||'',descanso:jornada?.payload?.descansos?.map(n=>['Lunes','Martes','Miércoles','Jueves','Viernes','Sábado','Domingo'][n]).join(' y ')||''}
+  const categoria=String((tc===8?p.categoria_padron:plaza.categoria)||p.categoria_padron||plaza.categoria||p.puesto_padron||'').trim()
+  const horario=String(contrato?.horario||plaza.horario||'').trim()
+  const j=categoria.match(/(?:^|\s)(65|80)$/)
+  const adscripcion=z?.departamento||p.departamento_padron||p.departamento||''
+  const perfil={turno,ciclo,dias,ingreso:p.fecha_ingreso,corte:r.corte,activo:Number(p.status_codigo)===1,tc,nombre:displayName(p.nombre),categoria,adscripcion,horario,jornada:j?.[1]||'',plaza:z?.plaza||'',fecha,contrato:!!contrato,
+   descanso:[1,2,3,4,5,6,0].filter(n=>dias?.includes(n)).map(n=>['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][n]).join(' y ')}
+  if(rol==='TITULAR'){
+   if(adscripcion){
+    const anterior=await db("SELECT datos FROM txt_administrativo WHERE emisor=? AND cancelacion IS NULL AND json_extract(datos,'$.ADSCTITULAR')=? ORDER BY id DESC LIMIT 1",mat,adscripcion).first()
+    if(anterior){
+     const a=JSON.parse(anterior.datos)
+     perfil.firmas={RESPSERV:a.RESPSERV,JEFEPERS:a.JEFEPERS,REPSIND:a.REPSIND}
+    }
+   }
+   if(fecha){
+    const x=await ausenciasTxt(db,id,r.corte,fecha,assert)
+    if(!x.incompleto)perfil.faltas=x.faltas.size
+   }
+  }
+  return perfil
  }
  if(request.method==='GET'){
   if(url.searchParams.has('evidencia')){
@@ -37,7 +73,7 @@ export async function txtAPI(request,env,{session,account,cleanUser,run,assert,b
    assert(r,404,'No se encontró la evidencia.')
    return new Response(Uint8Array.from(atob(r.evidencia),c=>c.charCodeAt(0)),{headers:{'Content-Type':'image/jpeg','Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}})
   }
-  if(url.searchParams.has('persona'))return json(await persona(url.searchParams.get('persona')))
+  if(url.searchParams.has('persona'))return json(await persona(...['persona','plaza','fecha','rol'].map(k=>url.searchParams.get(k)||'')))
   const id=Number(url.searchParams.get('folio')||0)
   assert(Number.isSafeInteger(id)&&id>=0,400,'Folio inválido.')
   if(id&&id<=ultimo){
@@ -76,13 +112,14 @@ export async function txtAPI(request,env,{session,account,cleanUser,run,assert,b
   data[k]=v
  }
  for(const role of ['TITULAR','SUST']){
-  const id=d['MAT'+role],p=await persona(id)
+  const id=d['MAT'+role],p=await persona(id,d['PLAZA'+role],d.DIATXT)
+  data['PLAZA'+role]=p.plaza
   personas.push(p)
   assert(p.categoria&&p.categoria===d['CAT'+role]?.trim(),400,'La categoría debe coincidir con el padrón.')
   data['MAT'+role]=id;data['NOM'+role]=p.nombre
   for(const key of ['TURN','JORN','HOR','DESC','CAT'])campo(key+role)
   campo(role==='TITULAR'?'ADSCTITULAR':'ADSSUST')
-  for(const key of ['TURN','JORN','HOR'])assert(catalogo[key+'TITULAR'].includes(data[key+role]),400,'Revisa el turno, jornada y horario.')
+  for(const key of ['TURN','JORN','HOR'])assert((key==='HOR'&&p.horario===data[key+role])||catalogo[key+'TITULAR'].includes(data[key+role]),400,'Revisa el turno, jornada y horario.')
  }
  data.CATITULAR=data.CATTITULAR
  for(const k of ['DIATXT','RESPSERV','JEFEPERS','REPSIND','MOTIVOTXT'])campo(k)

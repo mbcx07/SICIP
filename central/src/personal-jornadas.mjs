@@ -1,6 +1,9 @@
 import {calendarioLaboral} from './vacaciones-2027.mjs';
 const STAFF=new Set(['ADMIN','ADMINISTRADOR','AREA_PERSONAL','FUERZA_TRABAJO','JEFE_SERVICIO']);
 export async function jornadaPersonal(env,run,matricula,corte=null,plaza=""){const r=await run(env,'SELECT * FROM personal_jornadas WHERE matricula=?',matricula).first();if(r)return {...r,payload:JSON.parse(r.payload)};
+ return jornadaPersonalPorPlaza(env,run,matricula,corte,plaza)
+}
+export async function jornadaPersonalPorPlaza(env,run,matricula,corte,plaza){
  const matches=(await run(env,`SELECT d.*,p.json,c.quincena FROM descansos_corte d
  JOIN plazas p ON p.corte=d.corte AND p.plaza=d.plaza AND p.ocupante=d.matricula
  JOIN cortes c ON c.id=d.corte WHERE d.corte=COALESCE(?,(SELECT value FROM settings WHERE key='active'))

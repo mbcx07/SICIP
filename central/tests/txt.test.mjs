@@ -82,3 +82,42 @@ test('diciembre cuenta ambas quincenas y admite el décimo día, no el undécimo
  assert.equal(saldo.total,10)
  assert.equal((await call(path,desk,'POST',dia(30))).status,409)
 })
+import {siguienteTxt} from '../src/txt-reglas.mjs'
+import {sugerirTraslape} from '../src/txt-horarios.mjs'
+test('sugerencias respetan el día hábil, turnos nocturnos y horarios compuestos',()=>{
+ assert.equal(siguienteTxt('2026-12-22'),'2026-12-23')
+ assert.equal(siguienteTxt('2026-12-18'),'2026-12-21')
+ assert.equal(sugerirTraslape('20.30 A 08.10','8.00 A 16.00',false),10)
+ assert.equal(sugerirTraslape('7.00 A 15.00','14.00 A 21.30',true),0)
+ assert.equal(sugerirTraslape('7.30 A 22.00 SAB Y 8.00 A 8.00 DOM','8.00 A 16.00',false),'')
+})
+test('TXT carga el horario y descansos de la plaza seleccionada y distingue dos plazas',async()=>{
+ const scope="corte=(SELECT value FROM settings WHERE key='active')"
+ DB.db.exec(`UPDATE plazas SET json=json_set(json,'$.categoria','OFICIAL DE PERSONAL 80','$.horario','7.00 A 15.00','$.turno_codigo','1') WHERE plaza='101' AND ${scope}`)
+ DB.db.exec(`INSERT OR REPLACE INTO descansos_corte SELECT corte,ocupante,plaza,'1111100' FROM plazas WHERE plaza='101' AND ${scope}`)
+ const base='/api/txt?persona=TESTADMIN&fecha=2026-12-23'
+ const r=await ok(base+'&rol=TITULAR')
+ assert.equal(r.plaza,'101')
+ assert.equal(r.horario,'7.00 A 15.00')
+ assert.equal(r.turno,'MATUTINO')
+ assert.equal(r.ciclo,'O')
+ assert.equal(r.jornada,'80')
+ assert.equal(r.descanso,'Sábado y Domingo')
+ DB.db.exec(`UPDATE plazas SET ocupante='TESTADMIN' WHERE plaza='102' AND ${scope}`)
+ assert.equal((await ok(base)).plazas.length,2)
+ assert.equal((await ok(base+'&plaza=101')).horario,r.horario)
+ assert.equal((await call(base+'&plaza=777',desk)).status,409)
+})
+test('TC 08 toma plaza, descansos y horario únicamente del contrato que abarca la fecha',async()=>{
+ DB.db.exec("UPDATE personas SET json=json_set(json,'$.tipo_contratacion_codigo','8') WHERE matricula='TESTUSER'")
+ const contrato={tipo:'CONTRATO',suplente:'TESTUSER',plaza:'101',inicio:'2027-01-01',fin:'2027-01-15',horario:'8.00 A 16.00',descansos_titular:[0,6]}
+ DB.db.prepare(`INSERT INTO contrataciones(uuid,request_key,creator,corte,quincena,estado,created_at,updated_at,payload,snapshot,plan)
+ VALUES('ct','ct','TESTADMIN',(SELECT value FROM settings WHERE key='active'),'2027001','AUTORIZADA','now','now',?,'{}','{}')`).run(JSON.stringify(contrato))
+ const ruta='/api/txt?persona=TESTUSER&rol=SUST&fecha=2027-01-'
+ const datos=await ok(ruta+'15')
+ assert.equal(datos.contrato,true)
+ assert.equal(datos.plaza,'101')
+ assert.equal(datos.horario,contrato.horario)
+ assert.equal(datos.descanso,'Sábado y Domingo')
+ assert.equal((await ok(ruta+'16')).contrato,false)
+})

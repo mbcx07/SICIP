@@ -19,7 +19,16 @@ async def main():
    await w.locator('input').fill(mat)
    await w.locator('[role=option]').first.click()
   await p.wait_for_function("document.querySelector('[name=CATSUST]').value && document.querySelector('[name=CATTITULAR]').value")
-  for s in await d.locator('[data-txt] select').all():await s.select_option(index=1)
+  for n in ['TITULAR','SUST']:
+   assert await d.locator('[name=HOR'+n+']').input_value()=='7.00 A 15.00'
+   assert await d.locator('[name=JORN'+n+']').input_value()=='80'
+   assert await d.locator('[name=TURN'+n+']').input_value()=='MATUTINO'
+  assert await d.locator('[name=DESCTITULAR]').input_value()=='Sábado y Domingo'
+  assert await d.locator('[name=DIATXT]').input_value()
+  assert await d.locator('[name=descansa]').is_checked()
+  assert await d.locator('[name=traslape]').input_value()=='0'
+  for s in await d.locator('[data-txt] select').all():
+   if not await s.input_value():await s.select_option(index=1)
   for s in await d.locator('[data-txt] input[required]:not([type=file]):not([type=number]):not([readonly])').all():
    if not await s.input_value():await s.fill('2026-12-23' if await s.get_attribute('type')=='date' else 'PERSONAL DE PRUEBA')
   for name in ['faltas','traslape','jornadas']:await d.locator('[name='+name+']').fill('0')

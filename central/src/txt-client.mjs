@@ -1,3 +1,4 @@
+import {sugerirTraslape} from './txt-horarios.mjs'
 import {panelPersonal} from './panel-personal.mjs'
 import {modal} from './recepcion-edit-client.mjs'
 import {buscarPersona} from './persona-picker.mjs'
@@ -61,6 +62,7 @@ function imprimir(r){
 const options=a=>'<option value="">Selecciona…</option>'+a.map(v=>'<option value="'+esc(v)+'">'+esc(v)+'</option>').join('')
 function persona(rol){
  return `<section class="coverage-card"><h3>${rol==='TITULAR'?'Trabajador sustituido':'Trabajador sustituto'}</h3><div data-persona="${rol}"></div>
+ <div data-plaza="${rol}"></div><p data-info="${rol}" aria-live="polite"></p>
  <label>Frecuencia<select name="CICLO${rol}" required><option value="">Selecciona…</option><option value="O">O · 5 días</option><option value="D">D · 3 veladas</option><option value="F">F · 2 jornadas</option></select></label>
  ${campos.slice(2).map(([label,k])=>{
   const key=clave(k,rol),lista=catalogo[k+'TITULAR']
@@ -71,11 +73,13 @@ window.SICIPTXT=button=>{
  const d=panelPersonal('txt',button,'TXT Administrativo',`
  <div class="coverage-actions"><button data-add class="primary">Nueva sustitución</button><button data-list>Consulta y reimpresión</button></div>
  <p role="status"></p>
- <form data-txt><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:10px">${roles.map(persona).join('')}</div>
+ <form data-txt>
+ <section class="coverage-card"><label>Fecha de sustitución<input type="date" name="DIATXT" required></label>
+ <small>Al elegir a la persona se sugiere el siguiente día hábil. Revisa la fecha y los datos de ambas plazas antes de imprimir.</small></section><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:10px">${roles.map(persona).join('')}</div>
  <section class="coverage-card"><h3>Datos de la sustitución</h3>
- <label>Fecha de sustitución<input type="date" name="DIATXT" required></label>
+
  <label>Motivo del trámite administrativo<select name="MOTIVOTXT" required>${options(catalogo.MOTIVOTXT)}</select></label>
- <label>Responsable del servicio<input name="RESPSERV" required maxlength="180"></label>
+ <p data-firmas></p><label>Responsable del servicio<input name="RESPSERV" required maxlength="180"></label>
  <label>Jefe de Personal de la unidad<input name="JEFEPERS" required maxlength="180"></label>
  <label>Representante sindical de la unidad<input name="REPSIND" required maxlength="180"></label>
  <h3>Error de la plataforma nacional</h3>
@@ -109,24 +113,97 @@ window.SICIPTXT=button=>{
  const $=s=>d.querySelector(s),form=$('[data-txt]'),hist=$('[data-history]'),query=$('[data-query]'),pick={}
  const msg=s=>{const p=$('[role=status]');p.textContent=s;if(s)p.scrollIntoView({block:'nearest'})}
  let key=crypto.randomUUID(),rows=[],seq=0
+ const f=form.elements,datos={},recargar={},cargando=new Set()
+ const firmantes=['RESPSERV','JEFEPERS','REPSIND']
+ function actualizar(){
+  const dia=f.DIATXT.value?new Date(f.DIATXT.value+'T00:00:00Z').getUTCDay():-1
+  for(const role of roles){
+   const a=datos[role]
+   if(!a)continue
+   const libre=dia>=0&&a.dias?.includes(dia)
+   const avisos=[a.plaza?'Plaza '+a.plaza:'Sin plaza en el corte']
+   if(a.tc===8)avisos.push(a.contrato?'Contrato localizado':'Verifica el contrato vigente')
+   if(!a.horario||!a.jornada||!a.descanso||!a.turno||!a.ciclo)avisos.push('Revisa los campos pendientes')
+   if(role==='TITULAR'){
+    if(libre)avisos.push('El titular descansa en esta fecha')
+    avisos.push(a.faltas==null?'Confirma las faltas de la quincena':'Faltas registradas en la quincena: '+a.faltas)
+   }else if(libre)avisos.push('Descanso del sustituto')
+   const info=$('[data-info='+role+']')
+   info.textContent=avisos.join(' · ')
+   info.style.color=role==='TITULAR'&&(libre||a.faltas>1)?'#b42318':'#00543c'
+  }
+  f.traslape.value=datos.TITULAR&&datos.SUST?sugerirTraslape(f.HORTITULAR.value,f.HORSUST.value,f.descansa.checked):''
+ }
  for(const role of roles){
   let n=0
-  pick[role]=buscarPersona($('[data-persona='+role+']'),{label:'Matrícula, nombre o plaza',onSelect:async p=>{
+  const plaza=$('[data-plaza='+role+']'),info=$('[data-info='+role+']')
+  recargar[role]=async(p,numero='',fechaNueva=false)=>{
    const t=++n
-   form.elements['CICLO'+role].value=''
-   for(const [,k] of campos.slice(2))form.elements[clave(k,role)].value=''
+   cargando.delete(role)
+   delete datos[role]
+   if(!numero)plaza.replaceChildren()
+   if(!fechaNueva){
+    for(const k of ['verificado','asistencia','sancion','velada','retiro','certifica','autonoma','contratoExterno'])f[k].checked=false
+    if(role==='SUST')f.jornadas.value=''
+   }
+   info.textContent=''
+   f['CICLO'+role].value=''
+   f['HOR'+role].querySelector('[data-auto]')?.remove()
+   for(const [,k] of campos.slice(2))f[clave(k,role)].value=''
+   if(role==='TITULAR'){
+    f.faltas.value=''
+    if(!fechaNueva){
+     for(const k of firmantes)f[k].value=''
+     $('[data-firmas]').textContent=''
+    }
+   }else f.descansa.checked=false
+   actualizar()
    if(!p)return
+   cargando.add(role)
+   info.textContent='Consultando plaza y horario…'
    try{
-    const a=await api('?persona='+encodeURIComponent(p.matricula))
+    const a=await api('?'+new URLSearchParams({persona:p.matricula,fecha:f.DIATXT.value,rol:role,plaza:numero}))
     if(n!==t)return
-    for(const [k,v] of Object.entries({CAT:a.categoria,ADS:a.adscripcion,DESC:a.descanso}))form.elements[clave(k,role)].value=v
-    if(a.ciclo)form.elements['CICLO'+role].value=a.ciclo
-    if(a.turno)form.elements['TURN'+role].value=a.turno
-    form.elements['CAT'+role].readOnly=true
-    const j=a.categoria.match(/(65|80)\s*$/)
-    if(j)form.elements['JORN'+role].value=j[1]
-   }catch(e){msg(e.message)}
-  }})
+    if(!f.DIATXT.value&&a.fecha)f.DIATXT.value=a.fecha
+    if(a.plazas){
+     plaza.innerHTML='<label>Plaza a utilizar<select required><option value="">Selecciona…</option></select></label>'
+     const select=plaza.querySelector('select')
+     for(const z of a.plazas)select.add(new Option(z.numero+' · '+z.categoria,z.numero))
+     select.onchange=()=>recargar[role](p,select.value)
+     info.textContent='Se encontraron varias plazas. Elige la que corresponde.'
+     return
+    }
+    datos[role]=a
+    const hor=f['HOR'+role]
+    if(a.horario&&![...hor.options].some(o=>o.value===a.horario)){
+     const opt=new Option(a.horario,a.horario);opt.dataset.auto='';hor.add(opt,1)
+    }
+    for(const [k,v] of Object.entries({CAT:a.categoria,ADS:a.adscripcion,DESC:a.descanso,TURN:a.turno,HOR:a.horario,JORN:a.jornada,CICLO:a.ciclo}))f[clave(k,role)].value=v||''
+    f['CAT'+role].readOnly=true
+    if(role==='TITULAR'){
+     if(a.tc===8&&a.ingreso&&a.fecha){
+      const anio=new Date(a.ingreso)
+      anio.setUTCFullYear(anio.getUTCFullYear()+1)
+      f.leyenda.checked=anio.getTime()>Date.parse(a.fecha)
+     }else f.leyenda.checked=false
+     f.faltas.value=a.faltas??''
+     if(a.firmas&&!fechaNueva){
+      for(const k of firmantes)if(!f[k].value)f[k].value=a.firmas[k]||''
+      $('[data-firmas]').textContent='Firmantes sugeridos según tu último TXT de esta adscripción. Verifica los nombres.'
+     }
+    }else if(a.turno!=='NOCTURNO'&&f.DIATXT.value)f.descansa.checked=!!a.dias?.includes(new Date(f.DIATXT.value+'T00:00:00Z').getUTCDay())
+    actualizar()
+   }catch(e){if(n===t)info.textContent=e.message}
+   finally{if(n===t)cargando.delete(role)}
+  }
+  pick[role]=buscarPersona($('[data-persona='+role+']'),{label:'Matrícula, nombre o plaza',onSelect:p=>recargar[role](p)})
+  f['HOR'+role].onchange=actualizar
+ }
+ f.descansa.onchange=actualizar
+ f.DIATXT.onchange=()=>{
+  for(const k of ['verificado','asistencia','sancion','velada','retiro','contratoExterno'])f[k].checked=false
+  f.jornadas.value=''
+  for(const role of roles)if(pick[role].selected)recargar[role](pick[role].selected,$('[data-plaza='+role+'] select')?.value||'',true)
  }
  async function load(more=false){
   const t=++seq
@@ -158,9 +235,12 @@ window.SICIPTXT=button=>{
  query.onsubmit=e=>{e.preventDefault();msg('');load()}
  form.onsubmit=async e=>{
   e.preventDefault()
+  if(cargando.size)return msg('Espera a que termine la consulta de las plazas.')
   const data=Object.fromEntries(new FormData(form))
   for(const role of roles){
    if(!pick[role].selected)return msg('Selecciona a ambos trabajadores en los resultados.')
+   if(!datos[role])return msg('Verifica la plaza de ambos trabajadores.')
+   data['PLAZA'+role]=datos[role].plaza
    data['MAT'+role]=pick[role].selected.matricula
   }
   const b=form.querySelector('button.primary');b.disabled=true
