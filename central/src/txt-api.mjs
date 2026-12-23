@@ -1,3 +1,4 @@
+import {validarSemana} from './txt-semana.mjs'
 import {turnoTxt,impedimentoTxt} from './txt-elegibilidad.mjs'
 import {validarTxt,validarPadron,siguienteTxt,ausenciasTxt} from './txt-reglas.mjs'
 import {puede,esAdmin} from './accesos.mjs'
@@ -51,7 +52,7 @@ export async function txtAPI(request,env,{session,account,cleanUser,run,assert,b
   const horario=String(contrato?.horario||plaza.horario||'').trim()
   const j=categoria.match(/(?:^|\s)(65|80)$/)
   const adscripcion=z?.departamento||p.departamento_padron||p.departamento||''
-  const perfil={turno,ciclo,dias,ingreso:p.fecha_ingreso,corte:r.corte,activo:Number(p.status_codigo)===1,tc,nombre:displayName(p.nombre),categoria,adscripcion,horario,jornada:j?.[1]||'',plaza:z?.plaza||'',fecha,contrato:!!contrato,
+  const perfil={turno,ciclo,dias,fijo:jornada?.payload?.descanso_fijo,ingreso:p.fecha_ingreso,corte:r.corte,activo:Number(p.status_codigo)===1,tc,nombre:displayName(p.nombre),categoria,adscripcion,horario,jornada:j?.[1]||'',plaza:z?.plaza||'',fecha,contrato:!!contrato,
    descanso:[1,2,3,4,5,6,0].filter(n=>dias?.includes(n)).map(n=>['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][n]).join(' y ')}
   if(rol==='TITULAR'){
    if(adscripcion){
@@ -135,6 +136,8 @@ export async function txtAPI(request,env,{session,account,cleanUser,run,assert,b
   data[k]=Number(d[k])
  }
  for(const k of ['verificado','asistencia','sancion','nacional','certifica','retiro','velada','descansa','contratoExterno','leyenda','autonoma'])data[k]=d[k]===true
+ data.fijo=personas[1].fijo??String(d.fijo??'')
+ if(data.TURNSUST==='NOCTURNO')data.descansa=false
  data.fundamento=String(d.fundamento||'').trim().slice(0,500)
  const mes=data.DIATXT.slice(0,7)
  const corte=await db('SELECT coalesce(max(id),0) id FROM txt_administrativo').first()
@@ -144,6 +147,7 @@ export async function txtAPI(request,env,{session,account,cleanUser,run,assert,b
  assert(!bloqueo,400,bloqueo)
  validarTxt(data,fecha,filas,assert)
  await validarPadron(db,personas,data,assert)
+ await validarSemana(db,data,personas[1],assert)
  if(personas[0].tc===8&&personas[0].ingreso){
   const aniversario=new Date(personas[0].ingreso)
   aniversario.setUTCFullYear(aniversario.getUTCFullYear()+1)

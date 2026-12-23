@@ -1,4 +1,6 @@
-import {turnoTxt,impedimentoTxt,choqueTxt} from './txt-elegibilidad.mjs'
+import {jornadaPersonal} from './personal-jornadas.mjs'
+import {validarSemana} from './txt-semana.mjs'
+import {turnoTxt,impedimentoTxt,reglaTurno} from './txt-elegibilidad.mjs'
 import {topes} from './txt-reglas.mjs'
 import {displayName} from './domain.mjs'
 import {esAdmin} from './accesos.mjs'
@@ -26,20 +28,27 @@ async function verificarParticipantes(db,t,assert){
   const rechazo=impedimentoTxt(rol==='TITULAR'?{tc}:null,rol==='SUST'?{tc}:null)
   assert(!rechazo,400,rechazo)
   let plaza=t['PLAZA'+rol]
+  let contrato
   if(tc===8){
-   const contratos=await db(`SELECT json_extract(payload,'$.plaza') plaza FROM contrataciones
+   const contratos=await db(`SELECT payload,json_extract(payload,'$.plaza') plaza FROM contrataciones
     WHERE estado IN ('ENVIADA','AUTORIZADA','RECIBIDA','PAGADA') AND json_extract(payload,'$.tipo')='CONTRATO'
     AND json_extract(payload,'$.suplente')=? AND json_extract(payload,'$.inicio')<=? AND json_extract(payload,'$.fin')>=? LIMIT 2`,id,fecha,fecha).all()
    assert(contratos.results.length===1||(!contratos.results.length&&t.contratoExterno&&t.fundamento),400,'Verifica el contrato vigente de '+id+'. Convenio TXT, numeral 4.')
+   contrato=JSON.parse(contratos.results[0]?.payload||'{}')
    plaza=contratos.results[0]?.plaza||plaza
   }
   const filas=await db('SELECT json FROM plazas WHERE corte=? AND '+(plaza?'plaza=?':'ocupante=?')+' LIMIT 2',r.corte,plaza||id).all()
   const turno=(filas.results.length===1&&turnoTxt(JSON.parse(filas.results[0].json).turno_codigo))||t['TURN'+rol]
-  perfiles.push({turno,tc})
+  const j=(await jornadaPersonal(null,(_,sql,...args)=>db(sql,...args),id,r.corte,plaza||''))?.payload
+  const dias=contrato?.descansos_titular??j?.descansos?.map(n=>(n+1)%7)
+  perfiles.push({turno,tc,dias,fijo:j?.descanso_fijo,ciclo:t['CICLO'+rol]})
  }
- const bloqueo=impedimentoTxt(...perfiles)||choqueTxt(t.TURNTITULAR,t.TURNSUST)
+ const [a,b]=perfiles
+ const bloqueo=impedimentoTxt(a,b)||reglaTurno(a,b,t.DIATXT,t)
+ t.descansa=b.turno!=='NOCTURNO'&&!!b.dias?.includes(new Date(t.DIATXT).getUTCDay())
  assert(!bloqueo,400,bloqueo)
  assert(perfiles.every(p=>p.turno),400,'No se pudo verificar el turno de ambas plazas. Revisa el padrón antes de recibir el TXT.')
+ return validarSemana(db,t,b,assert)
 }
 export async function fichaTxt(db,folio,assert){
  const nacional=folio.startsWith('TXN-')
@@ -47,9 +56,9 @@ export async function fichaTxt(db,folio,assert){
  if(!r)return null
  assert(!r.cancelacion&&!(await db('SELECT cancelado FROM txt_control WHERE folio=?',folio).first())?.cancelado,409,'TXT cancelado. No procede su recepción.')
  const t=JSON.parse(r.datos),f=t.DIATXT
- await verificarParticipantes(db,t,assert)
+ const incompatibles=await verificarParticipantes(db,t,assert)
  const control=await Promise.all([contador(db,t.MATTITULAR,f,t.CICLOTITULAR),contador(db,t.MATSUST,f,t.CICLOSUST)])
- return {folio,tipo:nacional?'TXT nacional':'TXT Administrativo',registro:folio,matricula:t.MATTITULAR,nombre:t.NOMTITULAR,inicio:f,fin:f,estado:'VIGENTE',control}
+ return {folio,incompatibles,tipo:nacional?'TXT nacional':'TXT Administrativo',registro:folio,matricula:t.MATTITULAR,nombre:t.NOMTITULAR,inicio:f,fin:f,estado:'VIGENTE',control}
 }
 export function reservarTxt(db,d,actor,now,assert){
  const [a,b]=d.control
@@ -61,7 +70,8 @@ export function reservarTxt(db,d,actor,now,assert){
  AND (SELECT count(DISTINCT fecha) FROM ${registros} WHERE ${filtro})<?
  AND (SELECT count(DISTINCT fecha) FROM ${registros} WHERE ${filtro})<?
  AND NOT EXISTS(SELECT 1 FROM ${registros} WHERE fecha=? AND (titular IN (?,?) OR sustituto IN (?,?)))
- ON CONFLICT(folio) DO NOTHING`,d.folio,d.inicio,a.id,b.id,a.ciclo,b.ciclo,actor,now,d.folio,...(d.folio.startsWith('TXN-')?[a.id,b.id,d.inicio,a.ciclo,b.ciclo]:[]),...rango(d.inicio,a.id),a.tope,...rango(d.inicio,b.id),b.tope,d.inicio,a.id,b.id,a.id,b.id)
+ AND NOT EXISTS(SELECT 1 FROM txt_control WHERE cancelado IS NULL AND sustituto=? AND fecha IN (SELECT value FROM json_each(?)))
+ ON CONFLICT(folio) DO NOTHING`,d.folio,d.inicio,a.id,b.id,a.ciclo,b.ciclo,actor,now,d.folio,...(d.folio.startsWith('TXN-')?[a.id,b.id,d.inicio,a.ciclo,b.ciclo]:[]),...rango(d.inicio,a.id),a.tope,...rango(d.inicio,b.id),b.tope,d.inicio,a.id,b.id,a.id,b.id,b.id,JSON.stringify(d.incompatibles||[]))
 }
 export async function controlAPI(req,env,{run,body,json,assert},u,persona){
  const db=(s,...a)=>run(env,s,...a)
@@ -112,14 +122,15 @@ export async function registrarNacional(db,d,u,persona,now,assert,pendientes=nul
  const folio='TXN-'+n
  assert(!await db('SELECT 1 FROM recepcion_documentos WHERE folio=?',n).first(),409,'Este folio nacional ya fue recibido.')
 
- await verificarParticipantes(db,{MATTITULAR:d.titular,MATSUST:d.sustituto,DIATXT:f},assert)
+ const validacion={MATTITULAR:d.titular,MATSUST:d.sustituto,DIATXT:f,CICLOSUST:d.cicloS,fijo:d.fijo??'',velada:d.velada===true}
+ const incompatibles=await verificarParticipantes(db,validacion,assert)
  await verificarFrecuencia(db,d,assert)
- const datos=JSON.stringify({MATTITULAR:d.titular,MATSUST:d.sustituto,NOMTITULAR:displayName(a.nombre),NOMSUST:displayName(b.nombre),DIATXT:f,CICLOTITULAR:d.ciclo,CICLOSUST:d.cicloS})
+ const datos=JSON.stringify({...validacion,NOMTITULAR:displayName(a.nombre),NOMSUST:displayName(b.nombre),DIATXT:f,CICLOTITULAR:d.ciclo,CICLOSUST:d.cicloS})
  const alta=db(`INSERT INTO txt_nacional VALUES(?,?,?,?) ON CONFLICT(folio) DO UPDATE SET datos=excluded.datos,fecha=excluded.fecha
   WHERE actor=excluded.actor AND NOT EXISTS(SELECT 1 FROM txt_control WHERE folio=excluded.folio)`,folio,datos,u.matricula,now)
  if(pendientes){
   pendientes.push(alta)
-  return {folio,inicio:f,control:await Promise.all([contador(db,d.titular,f,d.ciclo),contador(db,d.sustituto,f,d.cicloS)])}
+  return {folio,incompatibles,inicio:f,control:await Promise.all([contador(db,d.titular,f,d.ciclo),contador(db,d.sustituto,f,d.cicloS)])}
  }
  await alta.run()
  assert((await db('SELECT datos FROM txt_nacional WHERE folio=?',folio).first()).datos===datos,409,'Folio nacional ya registrado con datos diferentes.')

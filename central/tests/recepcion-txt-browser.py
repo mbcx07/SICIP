@@ -22,7 +22,7 @@ async def main():
   box=a.locator('[data-txt-mes]')
   await box.locator('[data-suplente] input').fill('TESTADMIN')
   await box.locator('[role=option]').first.click()
-  for f in await box.locator('select').all():await f.select_option('O')
+  for f in await box.locator('select:not([data-fijo])').all():await f.select_option('O')
   await box.get_by_text('0 de 10 usados',exact=False).last.wait_for()
   async with a.expect_response(lambda r:r.url.endswith('/api/recepcion/documentos') and r.request.method=='POST') as result:
    await a.locator('#sicip-recep-guardar-btn').click()

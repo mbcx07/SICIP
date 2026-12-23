@@ -1,3 +1,4 @@
+import {diasTxt} from './txt-elegibilidad.mjs'
 import {convenioTxt} from './txt-convenio-client.mjs'
 import {buscarPersona} from './persona-picker.mjs'
 const ciclos='<option value="">Selecciona</option><option value="O">O · 5 días</option><option value="D">D · 3 veladas</option><option value="F">F · 2 jornadas</option>'
@@ -21,17 +22,21 @@ export function controlTxt(panel){
   <p>El trabajador seleccionado arriba es el titular. Para una cédula nacional indica el folio del documento y el sustituto. Si es administrativa, usa el QR o el folio SICIP.</p>
   <label>Horario del titular<select>${ciclos}</select></label><div role="status"></div>
   <div data-suplente></div><label>Horario del sustituto<select>${ciclos}</select></label><div role="status"></div>
+  <details><summary>Excepción de turno nocturno · inciso E</summary>
+  <label>Descanso semanal fijo del sustituto<select data-fijo><option value="">Selecciona…</option>${diasTxt.map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('')}</select></label>
+  <label><input type="checkbox" data-velada> Confirmo que es velada contraria fuera del descanso fijo.</label></details>
   <p>Se cuentan los días de sustitución de ambos orígenes en cada mes calendario. Del 16/12/2026 al 31/01/2027 aplican 10 días, 6 veladas o 3 jornadas. Tope ordinario de 6, 4 o 2.</p></div>`
   box.querySelector('[data-convenio]').onclick=convenioTxt
   picker=buscarPersona(box.querySelector('[data-suplente]'),{label:'Sustituto · matrícula, nombre o plaza',onSelect:()=>refresh(1,true)})
   picker.input.addEventListener('input',()=>refresh(1,true))
-  box.querySelectorAll('select').forEach((s,i)=>s.onchange=()=>refresh(i))
+  box.querySelectorAll('select:not([data-fijo])').forEach((s,i)=>s.onchange=()=>refresh(i))
   refresh(0,true)
  }
  async function refresh(i,auto=false){
   if(box.hidden)return
   const select=box.querySelectorAll('select')[i],out=box.querySelectorAll('[role=status]')[i]
   const id=i?picker.selected?.matricula:titular
+  if(i){box.querySelector('[data-fijo]').value='';box.querySelector('[data-velada]').checked=false}
   const ticket=++serial[i]
   if(auto)select.value=''
   out.replaceChildren()
@@ -67,7 +72,7 @@ export function controlTxt(panel){
  reset()
  return tipo._txt={
   titular(id){titular=id;refresh(0,true)},
-  datos(){if(visible()){const [a,b]=box.querySelectorAll('select');return {ciclo:a.value,cicloS:b.value,sustituto:picker.selected?.matricula}}},
+  datos(){if(visible()){const [a,b]=box.querySelectorAll('select');return {fijo:box.querySelector('[data-fijo]').value,velada:box.querySelector('[data-velada]').checked,ciclo:a.value,cicloS:b.value,sustituto:picker.selected?.matricula}}},
   limpiar(){titular='';box.hidden=true;box.replaceChildren()}
  }
 }

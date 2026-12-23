@@ -129,15 +129,32 @@ test('TC 08 toma plaza, descansos y horario únicamente del contrato que abarca 
  assert.equal((await ok(ruta+'16')).contrato,false)
 })
 
-import {impedimentoTxt} from '../src/txt-elegibilidad.mjs'
+import {impedimentoTxt,reglaTurno} from '../src/txt-elegibilidad.mjs'
 import {validarTxt} from '../src/txt-reglas.mjs'
-test('confianza en ambos roles y turno coincidente incluso en descanso y velada',()=>{
- const base={tc:2,turno:'MATUTINO'},confianza={tc:1,turno:'VESPERTINO'}
+import {restricciones,validarSemana} from '../src/txt-semana.mjs'
+test('incisos D, E y F: se respetan descansos, velada y jornada acumulada',()=>{
+ const base={tc:2,turno:'MATUTINO',dias:[0,6]},confianza={tc:1,turno:'VESPERTINO'}
  assert.match(impedimentoTxt(base,confianza),/sustituto.*confianza/)
  assert.match(impedimentoTxt(confianza,base),/titular.*confianza/)
- assert.equal(impedimentoTxt(base,{tc:8,turno:'VESPERTINO'}),'')
- for(const turno of ['MATUTINO','VESPERTINO','NOCTURNO','JORNADA ACUMULADA']){
-  const d={DIATXT:'2026-12-23',CICLOTITULAR:'O',CICLOSUST:'O',TURNTITULAR:turno,TURNSUST:turno,descansa:turno!=='NOCTURNO',velada:true}
-  assert.throws(()=>validarTxt(d,'2026-12-22',[],(ok,status,msg)=>assert.ok(ok,msg)),/mismo turno/)
- }
+ assert.equal(reglaTurno(base,base,'2026-12-26'),'')
+ assert.match(reglaTurno(base,base,'2026-12-23',{descansa:true}),/mismo turno/)
+ const noche={turno:'NOCTURNO',dias:[0,2,4,6],fijo:0}
+ assert.equal(reglaTurno(noche,noche,'2026-12-22',{velada:true}),'')
+ assert.match(reglaTurno(noche,noche,'2026-12-27',{velada:true,fijo:2}),/descanso semanal/)
+ assert.match(reglaTurno(noche,noche,'2026-12-23',{velada:true}),/velada/)
+ assert.match(reglaTurno(noche,noche,'2026-12-22'),/velada/)
+ for(let i=21;i<=27;i++)assert.equal(!reglaTurno(base,{turno:'JORNADA ACUMULADA',ciclo:'F'},'2026-12-'+i),i>=22&&i<=24)
+})
+test('fechas de Vacaciones y descansos consecutivos se comprueban en ambos sentidos',async()=>{
+ assert.equal(restricciones('2027-01-02',[],false).size,0)
+ assert.deepEqual([...restricciones('2027-03-26',[],false).keys()],['2027-03-25','2027-03-27'])
+ assert.ok(restricciones('2027-09-15',[],false).has('2027-09-16'))
+ assert.ok(restricciones('2027-02-01',[0,1],true).has('2027-01-31'))
+ assert.ok(restricciones('2027-01-31',[0,1],true).has('2027-02-01'))
+ const db=(sql,...args)=>DB.prepare(sql).bind(...args)
+ const validar=()=>validarSemana(db,{MATSUST:'PRUEBA',DIATXT:'2027-03-26'},{},(ok,code,msg)=>assert.ok(ok,msg))
+ DB.db.exec("INSERT INTO txt_control(folio,fecha,titular,sustituto,ciclo_t,ciclo_s,actor,registrado) VALUES('TXN-PRUEBA','2027-03-27','OTRO','PRUEBA','O','O','TESTADMIN','now')")
+ await assert.rejects(validar,/festivos/)
+ DB.db.exec("UPDATE txt_control SET cancelado='now' WHERE folio='TXN-PRUEBA'")
+ await validar()
 })

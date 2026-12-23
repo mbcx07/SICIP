@@ -30,7 +30,7 @@ async def main():
   assert await d.locator('[name=DIATXT]').input_value()
   assert await d.locator('[name=descansa]').is_checked()
   assert await d.locator('[name=traslape]').input_value()=='0'
-  for s in await d.locator('[data-txt] select').all():
+  for s in await d.locator('[data-txt] select:visible').all():
    if not await s.input_value():await s.select_option(index=1)
   for s in await d.locator('[data-txt] input[required]:not([type=file]):not([type=number]):not([readonly])').all():
    if not await s.input_value():await s.fill('2026-12-23' if await s.get_attribute('type')=='date' else 'PERSONAL DE PRUEBA')

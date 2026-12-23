@@ -75,7 +75,7 @@ export async function recepcionAPI(request,env,h){const {session,run,json,assert
   const folio=String(d.folioReferencia||'').trim().toUpperCase()
   assert(!/^TXT-/.test(folio),400,'Escanea el QR administrativo o busca su folio SICIP para validar la cédula.')
   const numero=folio.replace(/^TXN-/,'')
-  const datos={numero,fecha:row.inicio,titular:row.matricula,sustituto:d.txt?.sustituto,ciclo:d.txt?.ciclo,cicloS:d.txt?.cicloS}
+  const datos={numero,fecha:row.inicio,titular:row.matricula,sustituto:d.txt?.sustituto,ciclo:d.txt?.ciclo,cicloS:d.txt?.cicloS,fijo:d.txt?.fijo,velada:d.txt?.velada}
   const db=(sql,...params)=>run(env,sql,...params)
   const ficha=await registrarNacional(db,datos,u,persona,now,assert,reservas)
   row.folio=ficha.folio
