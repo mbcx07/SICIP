@@ -105,12 +105,13 @@ export function buildPlan(input){
  }
  const excel=d.metodo_jornadas==='EXCEL'&&!cubreDescansos(d);const jornadas=excel?dias.length/(catalog.horarios.find(h=>h.codigo===d.horario_codigo)?.ciclo_dias||1):dias.filter(x=>x.cubrir).length;return {dias,jornadas,total_horas:Math.round((excel?jornadas*(d.horas_dia||0):dias.reduce((n,r)=>n+r.horas,0))*100)/100};
 }
+export const permiteMismoTitular=d=>d.tipo==='GUARDIA_FESTIVA'&&d.motivo==='GUARDIA_FESTIVA';
 export function check(input,context={},draft=false){
  const d=sanitize(input),errors=[],warnings=[],plaza=context.plaza;const need=(ok,msg)=>{if(!ok)errors.push(msg);};
  if(d.tipo)need(!!TYPES[d.tipo],'Tipo de cobertura inválido.');if(d.motivo)need(d.motivo==='GUARDIA_NO_FESTIVA'||catalog.motivos.some(m=>m.id===d.motivo),'Motivo no reconocido.');if(d.inicio)need(dateValue(d.inicio)!=null,'Fecha inicial inválida.');if(d.fin)need(dateValue(d.fin)!=null,'Fecha final inválida.');if(d.inicio&&d.fin)need(dateValue(d.inicio)<=dateValue(d.fin),'La fecha final no puede ser anterior al inicio.');
  if(dateValue(d.inicio)!=null&&dateValue(d.fin)!=null)need(dateValue(d.fin)-dateValue(d.inicio)<=3660*86400000,'El periodo supera el límite de calendario de esta captura.');
  if(d.horas_dia!==null)need(Number.isFinite(d.horas_dia)&&d.horas_dia>0&&d.horas_dia<=24,'Las horas diarias deben ser mayores de cero y no superar 24.');
- if(d.titular&&d.suplente)need(d.titular!==d.suplente,'El titular y el suplente deben ser personas distintas.');
+ if(d.titular&&d.suplente)need(d.titular!==d.suplente||permiteMismoTitular(d),'El titular y el suplente deben ser personas distintas.');
  if(plaza&&d.titular)need([plaza.ocupante_matricula,plaza.titular_matricula].includes(d.titular),'El titular seleccionado no corresponde a esta plaza en el corte.');
  if(d.tipo==='CONTRATO'&&Number(plaza?.tipo_plaza_codigo)===17)need(false,'Esta plaza sobrante no cuenta con presupuesto de cobertura.');
  if(d.tipo==='CONTRATO'&&Number(plaza?.tipo_plaza_codigo)===14)need(false,'La plaza Cubre Vacaciones se destina a cubrir ausencias y no admite sustitución.');

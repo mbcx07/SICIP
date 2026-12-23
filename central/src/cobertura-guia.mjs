@@ -1,7 +1,7 @@
 import {graficaGasto} from './gasto-unidad-client.mjs'
 import {turnoNivelacion} from './cobertura-costos.mjs'
 import {programa,impedimento,motivosExtra,motivoValido,periodoQ,validarCobertura} from './cobertura-reglas.mjs'
-import {catalog,buildPlan,bloqueoInicio,controlHoras,cubreDescansos,salidaPendiente,horasPrograma} from './contratacion-domain.mjs'
+import {permiteMismoTitular,catalog,buildPlan,bloqueoInicio,controlHoras,cubreDescansos,salidaPendiente,horasPrograma} from './contratacion-domain.mjs'
 const tipos={CONTRATO:'Solicitud de contrato',TIEMPO_EXTRA:'Solicitud de tiempo extraordinario',NIVELACION:'Solicitud de nivelación',GUARDIA_FESTIVA:'Solicitud de guardia festiva'}
 const fecha=f=>f.split('-').reverse().join('/')
 export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,clear,initial,corteActivo}){
@@ -336,7 +336,7 @@ export function guia(form,{data,context,api,esc,cut,ready,calcular,programas,cle
    if(!d.unidad||!d.servicio)return fail('Completa la unidad y el servicio.')
    refresh(1);go(2)
   }else if(step===2){
-   if(!ctx.suplente||d.titular===d.suplente)return fail('Elige otra persona para la cobertura.')
+   if(!ctx.suplente||(d.titular===d.suplente&&!permiteMismoTitular(d)))return fail('Elige otra persona para la cobertura.')
    if(info.bloqueoHorario)return fail(info.bloqueoHorario)
    if(d.tipo==='TIEMPO_EXTRA'&&info.bloqueoNivel)return fail(info.bloqueoNivel)
    if(consultas[1]!==d.suplente)return fail('Espera la consulta de disponibilidad o reintenta.')
