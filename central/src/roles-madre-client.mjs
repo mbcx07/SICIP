@@ -4,13 +4,14 @@ const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll
 export function calendarioMadre(rows=[]){
  if(!rows.length)return ''
  return `<section class="coverage-card" data-roles-madre><h3>Roles madre de vacaciones 2027</h3>
- <p>Calendario por centro de costo · Corte 2026024. Confirma los cambios autorizados y las fechas reales según la jornada.</p>
+ <p>El ajuste considera la jornada, los descansos y los festivos. Un diferimiento autorizado mediante VAC-06 tiene prioridad.</p>
  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:10px">
  ${rows.map(r=>`<article class="coverage-note" style="text-align:center;margin:0">
  <b>Rol ${esc(r.rol)} · ${r.ausencia?'Vacaciones programadas':'Concepto 048 sin ausencia'}</b><br>
- ${esc(fecha(r.inicio))}${r.ausencia?' al '+esc(fecha(r.fin)):''}<br>
+ <strong>Rol madre</strong> · ${esc(fecha(r.inicio))}${r.ausencia?' al '+esc(fecha(r.fin)):''}<br>
+ ${r.ajustado?`<p style="color:#00543d"><strong>${r.autorizado?'VAC-06 autorizado':'Rol ajustado'}</strong><br>${esc(fecha(r.ajustado.inicio))} al ${esc(fecha(r.ajustado.fin))}${r.ajustado.regreso?'<br>Regreso '+esc(fecha(r.ajustado.regreso)):''}</p>`:r.revision?'<p style="color:#894100">'+esc(r.revision)+'</p>':''}
  Periodo ${esc(r.periodo)} · Marca ${esc(r.marca)}<br>Quincena de pago ${esc(r.pago)}
- <br><small>RELVACAREA2026024 · pág. ${esc(r.pagina)}</small></article>`).join('')}</div></section>`
+ <br><small>RELVACAREA${esc(r.corte||"2026024")} · pág. ${esc(r.pagina)}</small></article>`).join('')}</div></section>`
 }
 export function consultaRoles(view,api){
  view.innerHTML='<section class="coverage-card"><h2>Consultar roles madre</h2><label>Buscar trabajador<input type="search" placeholder="Nombre, matrícula o plaza"></label><div aria-live="polite" data-periodos></div></section>'
