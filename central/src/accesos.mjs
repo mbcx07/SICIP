@@ -45,3 +45,7 @@ export function validarRuta(u,path){u={...u,...accesosCuenta(u)};if(esAdmin(u)||
  if(path==='/api/mis-tramites')return puede(u,'tramites.seguimiento');
  if(path.startsWith('/api/postulaciones'))return puede(u,'cuadros.postular','cuadros.recibidas');return true;}
 export function puedeOtorgar(rol,id){if(rol==='ADMIN')return true;if(id.startsWith('administracion.'))return false;if(id.startsWith('draft.'))return ['AREA_PERSONAL','FUERZA_TRABAJO','JEFE_SERVICIO'].includes(rol);if(id==='personal.herramientas.nivelacion')return true;if(id.startsWith('personal.'))return id==='personal.disposiciones'&&rol==='JEFE_SERVICIO'||id==='personal.normativas'||id==='personal.vacaciones'&&rol==='JEFE_SERVICIO'||['AREA_PERSONAL','FUERZA_TRABAJO'].includes(rol);if(id.startsWith('jefe.')||['cuadros.mi','cuadros.recibidas'].includes(id))return rol!=='TRABAJADOR';return true;}
+
+// La delegación se gestiona aparte. Nunca se obtiene al seleccionar módulos.
+export const operativos=ACCESOS.filter(id=>!id.startsWith('administracion.')&&id!=='draft.admin')
+export const inicialesGestor=['inicio','tramites.seguimiento','solicitudes.pases','solicitudes.pecv','jefe.historial','jefe.cobertura.nueva','jefe.cobertura.historial','personal.pases','personal.bandeja','personal.txt','personal.recepcion','personal.faltas','personal.vacaciones','personal.normativas']
