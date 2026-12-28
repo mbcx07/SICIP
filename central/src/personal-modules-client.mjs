@@ -1,3 +1,4 @@
+import './asistencia-client.mjs'
 import {consultaRoles} from './roles-madre-client.mjs'
 import {openDisposiciones} from './disposiciones-client.mjs';
 import {mostrarDocumento} from './documento-visor.mjs';

@@ -1,0 +1,31 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {coincide,validarExtra,validarDiaTxt} from '../src/asistencia-control.mjs'
+import {resumen} from '../src/asistencia-api.mjs'
+const fecha='2026-12-28',j=(horario,turno,fechaDia=fecha)=>({horario,turno,fecha:fechaDia})
+test('Turnos, límites contiguos y salida nocturna',()=>{
+ for(const [a,b,result] of [
+ [j('08:00 A 14:00',1),j('14:00 A 21:00',2),false],
+ [j('08:00 A 16:00',1),j('14:00 A 21:00',2),true],
+ [j('08:00 A 10:00',1),j('11:00 A 13:00',1),true],
+ [j('21:00 A 08:00',3),j('07:00 A 15:00',1,'2026-12-29'),true],
+ [j('21:00 A 08:00',3),j('08:00 A 15:00',1,'2026-12-29'),false]
+ ]){assert.equal(coincide(a,b),result);assert.equal(coincide(b,a),result)}
+})
+test('Cruce recíproco',async()=>{
+ const t={DIATXT:fecha,MATTITULAR:'A',MATSUST:'B',HORTITULAR:'08:00 A 14:00',TURNTITULAR:'MATUTINO'}
+ const d={tipo:'TIEMPO_EXTRA',suplente:'B',inicio:fecha,fin:fecha,horario:'14:00 A 21:00'},plan={dias:[{fecha,cubrir:true}]}
+ const db=()=>({first:()=>null,all:()=>({results:[{datos:JSON.stringify(t),payload:JSON.stringify(d),plan:JSON.stringify(plan),turno:2}]})})
+ const check=ok=>assert.ok(ok)
+ await validarExtra(db,d,plan,check,2);await validarDiaTxt(db,t,check)
+ d.horario='13:30 A 21:00'
+ await assert.rejects(validarExtra(db,d,plan,check,2));await assert.rejects(validarDiaTxt(db,t,check))
+})
+test('Semáforo sin duplicar personas',()=>{
+ const r={trabaja:true,ausente:true,id:'A',plaza:'1'},s={...r,id:'B',plaza:'2',cobertura:'TXT'}
+ assert.equal(resumen([]).color,'gris')
+ assert.equal(resumen([r]).color,'rojo')
+ assert.equal(resumen([s]).color,'verde')
+ assert.equal(resumen([r,s,r]).color,'amarillo')
+ assert.equal(resumen([r,s,r]).cobertura,50)
+})

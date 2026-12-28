@@ -1,3 +1,4 @@
+import {validarDiaTxt} from './asistencia-control.mjs'
 import {jornadaPersonal} from './personal-jornadas.mjs'
 import {validarSemana} from './txt-semana.mjs'
 import {turnoTxt,impedimentoTxt,reglaTurno} from './txt-elegibilidad.mjs'
@@ -48,6 +49,7 @@ async function verificarParticipantes(db,t,assert){
  t.descansa=b.turno!=='NOCTURNO'&&!!b.dias?.includes(new Date(t.DIATXT).getUTCDay())
  assert(!bloqueo,400,bloqueo)
  assert(perfiles.every(p=>p.turno),400,'No se pudo verificar el turno de ambas plazas. Revisa el padrón antes de recibir el TXT.')
+ await validarDiaTxt(db,t,assert)
  return validarSemana(db,t,b,assert)
 }
 export async function fichaTxt(db,folio,assert){

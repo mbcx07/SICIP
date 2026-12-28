@@ -1,3 +1,4 @@
+import {asistenciaAPI} from './asistencia-api.mjs'
 import {licenciasAPI} from './licencias-api.mjs'
 import {draftBCSAPI,accesoDraft} from './draft-bcs-api.mjs';
 import {draftBCSFiles} from './draft-bcs-files.mjs';
@@ -75,6 +76,7 @@ async function validateCut(env,id){
 async function api(request,env){
  const url=new URL(request.url),path=url.pathname,method=request.method;
  if(!['GET','HEAD'].includes(method))protectOrigin(request);
+ if(path.startsWith('/api/asistencia/'))return asistenciaAPI(request,env,{session,body,run,json,assert,account,cleanUser})
  if(path==='/api/examenes/resultados')return examenesAPI(request,env,{session,run,json,body,assert});
  if(path.startsWith('/api/cuadros/'))return cuadrosRequisitosAPI(request,env,{session,account,cleanUser,run,json,body,assert});
  if(path==='/api/convocatorias')return convocatoriasAPI(request,env,{session,run,json,assert});

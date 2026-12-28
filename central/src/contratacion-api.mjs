@@ -1,3 +1,4 @@
+import {validarExtra} from './asistencia-control.mjs'
 import {especiales,saldoMes,gastoEspecial} from './especiales.mjs'
 import {nombresPrograma} from './programas-unidades.mjs'
 import {clavePresupuestal} from './cobertura-gastos.mjs'
@@ -49,6 +50,7 @@ export async function coverageAPI(request,env,helpers){
   if(draft&&rules.bloqueoHorario)assert(false,400,rules.bloqueoHorario)
   if(draft&&rules.bloqueoNivel)assert(false,400,rules.bloqueoNivel)
   const result=check(d,{plaza,titular,suplente,...rules},draft);assert(!result.errors.length,400,result.errors.join(' '));
+  await validarExtra(db,d,result.plan,assert,plaza?.turno_codigo)
   const person=p=>p?{matricula:p.matricula,nombre:p.nombre,categoria:p.categoria_padron,puesto:p.puesto_padron,tipo_contratacion:p.tipo_contratacion_codigo}:null;
   let costo=null
   try{costo=costoCobertura(d,result.plan,{plaza,suplente})}catch(error){if(!draft)assert(false,400,error.message)}

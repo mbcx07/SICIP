@@ -1,3 +1,4 @@
+import {validarDiaTxt} from './asistencia-control.mjs'
 import {validarSemana} from './txt-semana.mjs'
 import {turnoTxt,impedimentoTxt} from './txt-elegibilidad.mjs'
 import {validarTxt,validarPadron,siguienteTxt,ausenciasTxt} from './txt-reglas.mjs'
@@ -147,6 +148,7 @@ export async function txtAPI(request,env,{session,account,cleanUser,run,assert,b
  assert(!bloqueo,400,bloqueo)
  validarTxt(data,fecha,filas,assert)
  await validarPadron(db,personas,data,assert)
+ await validarDiaTxt(db,data,assert)
  await validarSemana(db,data,personas[1],assert)
  if(personas[0].tc===8&&personas[0].ingreso){
   const aniversario=new Date(personas[0].ingreso)
