@@ -151,9 +151,9 @@ function directorio({yo:y,oferta:o,celular,firma},out,q,post,run,cargar,f,t){
   }catch(e){if(n===busqueda)res.replaceChildren();throw e}
  })
 }
-const indicadores=r=>'<div class="arow">'+Object.entries({'Plazas':r.plazas,'Esperados':r.esperados,'Ausencias':r.ausencias,'Cubiertas':r.cubiertas,'Sin cubrir':r.pendientes,'Inasistencia':pct(r.indice),'Cobertura':pct(r.cobertura),'Sin rol':r.sinRol}).map(([k,v])=>'<div class="akpi">'+k+'<strong>'+v+'</strong></div>').join('')+'</div>'+marca(r)
+const indicadores=r=>'<div class="arow">'+Object.entries({'Plazas':r.plazas,'Esperados':r.esperados,'Ausencias':r.ausencias,'Cubiertas':r.cubiertas,'Sin cubrir':r.pendientes,'Inasistencia':pct(r.indice),'Cobertura':pct(r.cobertura),'Sin jornada vinculada':r.sinRol}).map(([k,v])=>'<div class="akpi '+(k==='Cobertura'?r.color:'')+'">'+k+'<strong>'+v+'</strong></div>').join('')+'</div>'+marca(r)+(r.sinRol?'<p class="jornada-info">Sin jornada vinculada indica que falta el calendario de trabajo y descansos para esa matrícula y plaza. Este dato por sí solo no se cuenta como falta.</p>':'')
 function tablaMetas(i){
- return '<details><summary class="adot '+i.color+'">Ausentismo no programado · '+i.ocupadas+' plazas ocupadas · desde '+mx(i.inicio)+'</summary><div style="overflow:auto"><table><tr><th>Incidencia</th><th>Días</th><th>Porcentaje</th><th>Meta</th></tr>'+i.rubros.map(r=>'<tr><td class="adot '+r.color+'">'+r.nombre+'</td><td>'+r.dias+'</td><td>'+pct(r.valor)+'</td><td>'+pct(r.meta)+'</td></tr>').join('')+'</table></div></details>'
+ return '<details><summary class="adot '+i.color+'">Ausentismo no programado · '+i.ocupadas+' plazas ocupadas · desde '+mx(i.inicio)+'</summary><div style="overflow:auto"><table><tr><th>Incidencia</th><th>Días</th><th>Porcentaje</th><th>Meta</th></tr>'+i.rubros.map(r=>'<tr class="nivel '+r.color+'"><td class="adot" title="'+alerta[r.color]+'">'+r.nombre+'</td><td>'+r.dias+'</td><td>'+pct(r.valor)+'</td><td>'+pct(r.meta)+'</td></tr>').join('')+'</table></div></details>'
 }
 let librerias
 function cartografia(){
@@ -170,6 +170,17 @@ function cartografia(){
 const colores={verde:'#007658',amarillo:'#cf8500',rojo:'#bf2847',gris:'#738594'}
 const alerta={verde:'Dentro de meta',amarillo:'Cerca del límite',rojo:'Meta superada',gris:'Sin base de cálculo'}
 const mapaEstilo=`<style>
+.adi .verde{--fondo:#d9f5e7;--tinta:#07573f}
+.adi .amarillo{--fondo:#fff0bd;--tinta:#714900}
+.adi .rojo{--fondo:#ffe0e5;--tinta:#911833}
+.adi .gris{--fondo:#e9eef1;--tinta:#394e5a}
+.adi .geoBox .akpi,.adi .adot:not(td){background:var(--fondo,#f4f7f6);color:var(--tinta,#153f36);border-radius:9px;padding:7px 10px}
+.adi .adot:not(td,summary){display:inline-block}
+.adi .geoBox .akpi strong{color:inherit}
+.adi .geoBox tr.nivel td{background:var(--fondo);color:var(--tinta);border-bottom:2px solid white}
+.adi .geoBox tr.nivel td:nth-child(3){font-weight:700}
+.adi .geoBox .jornada-info{font-size:13px;line-height:1.45;color:#405c54}
+
 .adi .geo{position:relative;isolation:isolate;border-radius:22px;overflow:hidden;background:#d5e7ea;height:clamp(460px,66vh,730px)}
 .adi .geo svg{background:transparent;max-height:none;border-radius:0;width:auto}
 .adi .geo g{pointer-events:auto}
@@ -195,7 +206,7 @@ const mapaEstilo=`<style>
 async function monitor({global:g,unidades:us},out,q){
  const sitios=us.filter(x=>sedes[x.clave]?.pos)
  const porClave=new Map(us.map(x=>[x.clave,x]))
- out.innerHTML=mapaEstilo+'<div class="arow"><h2>Red de unidades</h2><input type="search" id="find" placeholder="Buscar por unidad o número" aria-label="Buscar unidad"><button id="all">Vista estatal</button><button type="button" id="fondo" aria-pressed="true">Ver plano</button></div><div id="resultU"></div><div class="legend">'+Object.keys(alerta).map(c=>'<b class="adot '+c+'">'+alerta[c]+'</b>').join('')+'</div><div class="geoBox"><div class="geo" role="region" aria-label="Mapa de unidades"></div><article id="detalle" aria-live="polite"></article></div><p style="font-size:13px">Puntos de atención · INEGI, DENUE 2026. Los marcadores con anillo agrupan sedes cercanas. Las unidades sin coordenadas verificadas se consultan por búsqueda.</p><details><summary>Cómo se calcula el semáforo</summary>Ausentismo quincenal al día seleccionado. Días por incidencia ÷ (plazas ocupadas × 15) × 100. Amarillo desde el 80 % de la meta y rojo al superarla. La cobertura diaria se mide por separado. Los registros sin jornada quedan pendientes de validar.</details>'
+ out.innerHTML=mapaEstilo+'<div class="arow"><h2>Red de unidades</h2><input type="search" id="find" placeholder="Buscar por unidad o número" aria-label="Buscar unidad"><button id="all">Vista estatal</button></div><div id="resultU"></div><div class="legend">'+Object.keys(alerta).map(c=>'<b class="adot '+c+'">'+alerta[c]+'</b>').join('')+'</div><div class="geoBox"><div class="geo" role="region" aria-label="Mapa de unidades"></div><article id="detalle" aria-live="polite"></article></div><p style="font-size:13px">Puntos de atención · INEGI, DENUE 2026. Los marcadores con anillo agrupan sedes cercanas. Las unidades sin coordenadas verificadas se consultan por búsqueda.</p><details><summary>Cómo se calcula el semáforo</summary>Ausentismo quincenal al día seleccionado. Días por incidencia ÷ (plazas ocupadas × 15) × 100. Amarillo desde el 80 % de la meta y rojo al superarla. La cobertura diaria se mide por separado. Los registros sin jornada quedan pendientes de validar.</details>'
  const panel=q('#detalle'),geo=q('.geo'),results=q('#resultU')
  let map
  function estatal(){
@@ -228,18 +239,8 @@ async function monitor({global:g,unidades:us},out,q){
  estatal()
  const rings=contorno.split('M').slice(1).map(s=>s.replace('Z','').trim().split(' ').map(v=>{const [x,y]=v.split(',').map(Number);return [29-y/72,x/65-116]}))
  const base=L.polygon(rings,{color:'#438b82',fillColor:'#9bc6ae',fillOpacity:.68,weight:1,interactive:false}).addTo(map)
- const plano=L.tileLayer('https://basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png',{maxZoom:18,referrerPolicy:'no-referrer',attribution:'© OpenStreetMap · © CARTO'})
  const satelite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,referrerPolicy:'no-referrer',attribution:'Esri · Maxar · Earthstar Geographics · GIS User Community'})
- for(const layer of [plano,satelite])layer.on('tileload',()=>base.setStyle({fillOpacity:layer===plano ? .1 : 0,weight:0}))
- satelite.addTo(map)
- q('#fondo').onclick=e=>{
-  const sat=map.hasLayer(satelite)
-  map.removeLayer(sat?satelite:plano)
-  base.setStyle({fillOpacity:.65,weight:1})
-  map.addLayer(sat?plano:satelite)
-  e.target.textContent=sat?'Ver satélite':'Ver plano'
-  e.target.setAttribute('aria-pressed',String(!sat))
- }
+ satelite.on('tileload',()=>base.setStyle({fillOpacity:0,weight:0})).addTo(map)
  const pin=(color,group=false)=>L.divIcon({className:'siteMark',iconSize:[30,30],iconAnchor:[15,group?15:29],html:'<span class="pinU '+(group?'stackU':'')+'" style="--tone:'+colores[color]+'"><i>'+(group?'⧉':'+')+'</i></span>'})
  const clusters=L.markerClusterGroup({maxClusterRadius:30,showCoverageOnHover:false,iconCreateFunction:c=>pin(['rojo','amarillo','verde','gris'].find(k=>c.getAllChildMarkers().some(m=>m.options.tone===k)),true)})
  for(const x of sitios){
