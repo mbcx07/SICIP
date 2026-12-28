@@ -17,7 +17,7 @@ export async function recepcionAPI(request,env,h){const {session,run,json,assert
   return controlAPI(request,env,h,u,persona)
  }
  if(path==='/api/recepcion/dotacion'){
-  assert(staff||(method==='GET'&&url.searchParams.get('recibidas')==='1'),403,'Se requiere acceso a Recepción de Personal.');
+  assert((admin||['AREA_PERSONAL','FUERZA_TRABAJO'].includes(u.rol)&&puede(u,'personal.dotacion'))||(method==='GET'&&url.searchParams.get('recibidas')==='1'),403,'Se requiere acceso a Recepción de movimientos de dotación.');
   return dotacion(request,env,{...h,persona,actorNombre,u,now,admin});
  }
  // La unidad de captura se conserva para trazabilidad. El filtro sigue al trabajador.

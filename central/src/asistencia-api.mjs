@@ -1,3 +1,4 @@
+import {cargarIndicador} from './indicador-ausencias.mjs'
 import {puede,esAdmin} from './accesos.mjs'
 import {displayName} from './domain.mjs'
 import {extras,coincide,codigo,justificaciones,fechaValida,hoyLocal,coberturasDia,txtDia} from './asistencia-control.mjs'
@@ -184,10 +185,11 @@ export async function asistenciaAPI(request,env,{session,body,run,json,assert,ac
  const grupos=await reporte(db,fecha,unidad)
  const filtrar=rows=>rows.filter(x=>!d.turno||d.turno===x.turno)
  if(monitor){
+  const indicador=await cargarIndicador(db,fecha),metricas=rows=>({...resumen(rows),indicador:indicador(rows)})
   const general=filtrar(grupos.flatMap(x=>x.rows))
-  return json({global:resumen(general),unidades:grupos.map(({rows,...g})=>{
+  return json({global:metricas(general),unidades:grupos.map(({rows,...g})=>{
    const list=filtrar(rows)
-   return {...g,...resumen(list),turnos:[...new Set(list.map(r=>r.turno))].sort().map(turno=>({turno,...resumen(list.filter(x=>x.turno===turno))}))}
+   return {...g,...metricas(list),turnos:[...new Set(list.map(r=>r.turno))].sort().map(turno=>({turno,...metricas(list.filter(x=>x.turno===turno))}))}
   })})
  }
  const g=grupos.find(x=>x.clave===unidad)
