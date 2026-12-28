@@ -35,6 +35,7 @@ export function ofrecerDerivacion(button){
      const row=saved.id?saved:await post('acuse-derivable',{folio});
      const result=await post('envios',{request_key,destino:dest.matricula,documentos:[{id:row.id,version:row.version}]});
      status.textContent='Documento '+folio+' derivado a '+result.destino_nombre+' · Remesa '+result.folio+'. '+(result.advertencia||'');
+     if(result.puede_cancelar)status.append(botonCancelar(result.folio,status));
     }catch(error){
      status.textContent='Recepción guardada · '+folio+'. Derivación sin confirmar. '+error.message+' Revisa Documentos recibidos y Mis derivaciones antes de volver a derivar. No repitas la recepción.';
     }finally{
@@ -104,7 +105,10 @@ export function montarReporte(target,verEnvio){
     for(const folio of new Set(rows.map(x=>x.remesa))){
      const b=document.createElement('button');b.type='button';b.textContent='Abrir oficio '+folio;
      b.onclick=()=>verEnvio(folio,()=>target._refresh()).catch(e=>status.textContent=e.message);
-     list.append(b);
+     const line=document.createElement('div')
+     line.append(b)
+     if(rows.filter(x=>x.remesa===folio).every(x=>x.estado==='ASIGNADO'))line.append(botonCancelar(folio,status))
+     list.append(line)
     }
     status.textContent='Abre un oficio para revisar sus acuses. Solo se pueden cancelar oficios sin acuses ni devoluciones.';
     return;
@@ -114,4 +118,34 @@ export function montarReporte(target,verEnvio){
   }catch(e){status.textContent=e.message;}finally{date.disabled=select.disabled=review.disabled=print.disabled=false;}
  };
  return actualizar;
+}
+
+export function botonCancelar(folio,status){
+ const b=document.createElement('button')
+ b.type='button'
+ b.dataset.cancelarDerivacion=folio
+ b.textContent='Cancelar derivación '+folio
+ b.style.cssText='margin:4px;color:#92223c;background:white;border:1px solid #bb8490'
+ b.onclick=async()=>{
+  b.disabled=true
+  const path='envios/'+encodeURIComponent(folio)
+  try{
+   const info=await api(path)
+   if(!info.puede_cancelar)throw Error('La derivación ya cambió o tiene acuses. Revisa el historial del oficio.')
+   const docs=info.documentos
+   const detalle=docs.slice(0,6).map(d=>d.snapshot.folio).join(', ')+(docs.length>6?'…':'')
+   const motivo=window.prompt('Cancelar el oficio completo '+folio+' a '+info.destino_nombre+' ('+docs.length+' documentos).\n'+detalle+'\nSe restaurará la recepción anterior. Escribe el motivo de cancelación.')
+   if(motivo===null)return
+   if(motivo.trim().length<3||motivo.trim().length>500)throw Error('Escribe un motivo de 3 a 500 caracteres.')
+   const result=await post(path,{accion:'CANCELAR',motivo:motivo.trim()})
+   if(!result.cancelado)throw Error('No se confirmó la cancelación. Consulta el oficio.')
+   b.remove()
+   status.textContent='Derivación '+folio+' cancelada. Los documentos se pueden volver a derivar.'
+   window.dispatchEvent(new Event('sicip:documentos-cambiados'))
+  }catch(e){
+   if(status.contains(b))status.replaceChildren(e.message+' ',b)
+   else status.textContent=e.message
+  }finally{b.disabled=false}
+ }
+ return b
 }

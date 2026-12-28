@@ -32,6 +32,16 @@ async def main():
   await a.locator('[data-imprimir-dia]').click()
   await frame.get_by_text('P-000001',exact=False).wait_for()
   assert await frame.locator('tbody tr').count()==1
+  await a.locator('.sicip-document-viewer [data-close]').click()
+  btn=qr.locator('[data-cancelar-derivacion]')
+  folio=await btn.get_attribute('data-cancelar-derivacion')
+  a.once('dialog',lambda dialog:dialog.accept('Destino equivocado'))
+  await btn.click()
+  await qr.get_by_text('cancelada.',exact=False).wait_for()
+  info=await api(a,'/api/recepcion/envios/'+folio)
+  assert info['cancelado'] and not info['puede_cancelar']
+  doc=info['documentos'][0]
+  assert doc['estado_actual']==doc['snapshot']['estado'] and doc['custodio']==doc['snapshot']['custodio']
   assert not errors,errors
   await b.close()
   print('Derivación inmediata y reporte diario verificados')
