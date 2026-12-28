@@ -46,7 +46,7 @@ async function directorio(db,u,fecha,op,d,assert){
    WHERE o.consentimiento='TXT-1' ORDER BY o.fecha DESC`)
   return ofertas.map(({id,nombre,datos})=>{
    const o=JSON.parse(datos),[,,categoria,,unidad,localidad]=JSON.parse(o.firma)
-   return {id,nombre:displayName(nombre||o.nombre||id),categoria,unidad,localidad,celular:o.celular,precio:o.precio,nota:o.nota,dias:o.dias,turnos:o.turnos,foto:o.foto===true}
+   return {id,nombre:displayName(nombre||o.nombre||id),categoria,unidad,localidad,precio:o.precio,nota:o.nota,dias:o.dias,turnos:o.turnos,foto:o.foto===true}
   })
  }
  if(op==='retirar'){
@@ -63,20 +63,20 @@ async function directorio(db,u,fecha,op,d,assert){
   return {yo,oferta,celular:v.celular||v.telefono||'',firma:yo&&firma(yo)}
  }
  assert(yo?.categoria&&yo.localidad,409,'Se requiere una plaza vigente identificada de base o un contrato de suplente para la fecha solicitada. Revisa tu adscripción con Personal.')
- assert(op==='foto'||d.firma===firma(yo)&&d.confirmo===true,409,'Verifica tu categoría y adscripción actuales.')
+ assert(['foto','contacto'].includes(op)||d.firma===firma(yo)&&d.confirmo===true,409,'Verifica tu categoría y adscripción actuales.')
  if(op==='publicar'){
   assert(d.consentimiento===true&&d.contacto===true&&yo.horario&&yo.dias.length,400,'Confirma el horario, los descansos, el celular y la publicación voluntaria.')
   assert(/^\d{10}$/.test(d.celular)&&typeof d.celular==='string'&&Number.isFinite(d.precio)&&d.precio>=0&&d.precio<1000000,400,'Revisa el celular de 10 dígitos y la cotización en pesos.')
   assert(Array.isArray(d.dias)&&d.dias.length&&d.dias.every(x=>Number.isInteger(x)&&x>=0&&x<=6)&&Array.isArray(d.turnos)&&d.turnos.length&&d.turnos.every(x=>turnos.includes(x)),400,'Elige los días y turnos disponibles.')
-  assert(typeof d.nota==='string'&&d.nota.trim()&&d.nota.length<=300,400,'Indica en Observaciones los servicios para los que tienes capacitación calificada.')
+  assert(typeof d.nota==='string'&&d.nota.trim()&&d.nota.length<=300,400,'Indica en Experiencia los servicios para los que tienes capacitación calificada.')
   const datos={nombre:yo.nombre,foto:d.foto===true,firma:firma(yo),dias:d.dias,turnos:d.turnos,celular:d.celular,precio:Math.round(d.precio*100)/100,nota:d.nota.trim()}
   await db("INSERT INTO txt_ofertas VALUES(?,?,'TXT-1',?) ON CONFLICT(matricula) DO UPDATE SET datos=excluded.datos,consentimiento=excluded.consentimiento,fecha=excluded.fecha",id,JSON.stringify(datos),new Date().toISOString()).run()
   return {ok:true}
  }
- assert(['buscar','foto'].includes(op)&&turnos.includes(d.turno),400,'Indica el turno solicitado.')
+ assert(['buscar','foto','contacto'].includes(op)&&turnos.includes(d.turno),400,'Indica el turno solicitado.')
  const ofertas=await lista(db,`SELECT matricula id,datos FROM txt_ofertas WHERE consentimiento='TXT-1' AND matricula<>? AND EXISTS(SELECT 1 FROM json_each(datos,'$.dias') WHERE value=?) AND EXISTS(SELECT 1 FROM json_each(datos,'$.turnos') WHERE value=?)`,id,dia(fecha),d.turno)
- if(op==='foto'){
-  const oferta=ofertas.find(x=>x.id===d.id&&JSON.parse(x.datos).foto===true)
+ if(op==='foto'||op==='contacto'){
+  const oferta=ofertas.find(x=>x.id===d.id&&(op==='contacto'||JSON.parse(x.datos).foto===true))
   if(!oferta)return []
   ofertas.splice(0,ofertas.length,oferta)
  }
@@ -91,7 +91,12 @@ async function directorio(db,u,fecha,op,d,assert){
   if(!p||ocupados.has(p.id)||o.firma!==firma(p)||!afin(yo.categoria,p.categoria))continue
   if(d.localidad&&d.localidad!==p.localidad)continue
   if(p.turno==='NOCTURNO'?p.turnoId===d.turno&&!p.dias.includes(dia(fecha)):reglaTurno({turno:turnoTxt(d.turno)},p,fecha))continue
-  resultado.push({id:p.id,nombre:p.nombre,categoria:p.categoria,localidad:p.localidad,unidad:p.unidad,ads:p.ads,celular:o.celular,precio:o.precio,nota:o.nota,dias:o.dias,turnos:o.turnos,foto:o.foto===true})
+  if(op==='contacto'){
+   const turno=['','Matutino','Vespertino','Nocturno','Móvil','Jornada acumulada'][d.turno]
+   const lugar=[yo.unidad||yo.ads,yo.localidad].filter(Boolean).join(', ')
+   return [{celular:o.celular,texto:'Hola, '+p.nombre+'. Soy '+yo.nombre+'. ¿Tienes disponibilidad para cubrirme por TXT el '+fecha.split('-').reverse().join('/')+' en el turno '+turno+' en '+lugar+'? Encontré tu disponibilidad en SICIP. Gracias.'}]
+  }
+  resultado.push({id:p.id,nombre:p.nombre,categoria:p.categoria,localidad:p.localidad,unidad:p.unidad,ads:p.ads,precio:o.precio,nota:o.nota,dias:o.dias,turnos:o.turnos,foto:o.foto===true})
  }
  return resultado.sort((a,b)=>a.precio-b.precio)
 }
@@ -203,6 +208,24 @@ export async function asistenciaAPI(request,env,{session,body,run,json,assert,ac
  assert(raw?.activo,403,'Cuenta inactiva.')
  const u=cleanUser(raw,auth.matricula),db=(s,...a)=>run(env,s,...a)
  const url=new URL(request.url),modo=url.pathname.split('/').pop()
+ if(modo==='contacto'&&request.method==='GET'){
+  const {fecha,turno,id,vista}=Object.fromEntries(url.searchParams)
+  let contacto
+  if(vista==='todas'){
+   assert(esAdmin(u),403,'Se requiere Administración.')
+   const fila=await db("SELECT datos FROM txt_ofertas WHERE matricula=? AND consentimiento='TXT-1'",id||'').first()
+   if(fila){
+    const oferta=JSON.parse(fila.datos)
+    contacto={celular:oferta.celular,texto:'Hola'+(oferta.nombre?', '+oferta.nombre:'')+'. Vi tu oferta en SICIP. ¿Tienes disponibilidad para hacer un TXT? Gracias.'}
+   }
+  }else{
+   assert(fechaValida(fecha)&&fecha>=hoyLocal()&&id,400,'Fecha o perfil inválido.')
+   const [r]=await directorio(db,u,fecha,'contacto',{id,turno},assert)
+   contacto=r
+  }
+  assert(contacto&&/^\d{10}$/.test(contacto.celular),404,'La oferta ya no está disponible. Actualiza tu búsqueda.')
+  return new Response(null,{status:302,headers:{Location:'https://wa.me/52'+contacto.celular+'?text='+encodeURIComponent(contacto.texto),'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'}})
+ }
  if(modo==='foto'&&request.method==='GET'){
   const {fecha,turno,id}=Object.fromEntries(url.searchParams)
   if(url.searchParams.get('vista')==='todas'){
