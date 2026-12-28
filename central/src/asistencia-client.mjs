@@ -1,3 +1,4 @@
+import {sedes} from './sedes-bcs.mjs'
 import {panelPersonal} from './panel-personal.mjs'
 import {mostrarDocumento} from './documento-visor.mjs'
 import {puede,esAdmin} from './accesos.mjs'
@@ -20,7 +21,7 @@ const style=`<style>
 .adi article,.adi details{background:white;border:1px solid #d2e4df;padding:16px;border-radius:14px;margin:12px 0}.adi summary{cursor:pointer;font-weight:bold}
 .adi table{width:100%;font-size:14px;border-collapse:collapse}.adi td,.adi th{padding:10px;text-align:left;border-bottom:1px solid #d7e7e3}.adi th{background:#00543e;color:white}
 .adi .adot:before{content:'● ';color:var(--dot)}.adi .verde{--dot:#00855d}.adi .rojo{--dot:#c62546}.adi .amarillo{--dot:#d39500}.adi .gris{--dot:#788693}
-.adi .amap{display:grid;grid-template-columns:minmax(310px,57%) 1fr;gap:16px}.adi svg{width:100%;max-height:550px;background:#e4f3f5;border-radius:16px}.adi g{cursor:pointer;pointer-events:bounding-box}.adi g:hover circle,.adi g:focus circle{stroke:#00352b;stroke-width:4}.adi .alist{max-height:370px;overflow:auto}.adi button.aitem{display:block;background:white;color:#164538;text-align:left;border:1px solid #d9e8e3;margin:5px 0;width:100%}.adi button.aitem:hover{background:#ecf8f2}.adi .akpi{flex:1;min-width:100px}.adi strong{display:block;font-size:22px}.adi [role=alert]{color:#a5213c}@media(max-width:820px){.adi .amap{display:block}}
+.adi .alist{max-height:280px;overflow:auto}.adi button.aitem{background:white;color:#153f36;border:1px solid #bfdacf;display:block;width:100%;text-align:left}.adi .akpi{flex:1;min-width:100px}.adi strong{display:block;font-size:22px}.adi [role=alert]{color:#a5213c}@media(max-width:820px){.adi .amap{display:block}}
 .adi g circle{transition:stroke-width .18s ease}.adi g:hover text,.adi g:focus text{fill:#006345;text-decoration:underline}.adi .aitem{transition:box-shadow .2s}.adi .aitem[aria-pressed=true],.adi .aitem:hover{box-shadow:inset 4px 0 #00745b}.adi button:disabled{opacity:.55;cursor:default}</style>`
 const opts=a=>a.map(x=>'<option>'+esc(x)+'</option>').join('')
 const api=(m,d)=>window.SICIPCentral.api('/api/asistencia/'+m,{method:'POST',body:JSON.stringify(d)})
@@ -85,78 +86,172 @@ function imprimir(d,rows,s,t){
  const codes=['F','L','I','C','B','V','P']
  mostrarDocumento('<html><style>body{font:12px Arial}table{border-collapse:collapse;width:100%}th,td{border:1px solid;padding:5px}footer{text-align:center;margin:65px auto 0;border-top:1px solid;width:320px}@page{size:letter landscape}.adi g circle{transition:stroke-width .18s ease}.adi g:hover text,.adi g:focus text{fill:#006345;text-decoration:underline}.adi .aitem{transition:box-shadow .2s}.adi .aitem[aria-pressed=true],.adi .aitem:hover{box-shadow:inset 4px 0 #00745b}.adi button:disabled{opacity:.55;cursor:default}</style><img src="/imss-logo.svg" width="54" style="float:left;margin-right:15px"><h2>Instituto Mexicano del Seguro Social · Reporte diario de ausentismo</h2>OOAD 03 Baja California Sur · '+esc(d.unidad)+' · '+esc(s||'Todos los servicios')+' · '+turno[t||0]+'<p>Reporte del '+mx(d.fecha)+' · Elaboración '+mx(fecha(0))+'</p><table><thead><tr><th>Nombre</th><th>Matrícula</th>'+codes.map(k=>'<th>'+k+'</th>').join('')+'<th>Observaciones</th></tr></thead>'+rows.filter(x=>x.motivo||x.nota||x.cobertura).map(x=>'<tr><td>'+esc(x.nombre)+'</td><td>'+esc(x.id)+'</td>'+codes.map(k=>'<td>'+(x.claves.includes(k)?'X':'')+'</td>').join('')+'<td>'+esc([x.servicio,x.motivo,x.cobertura,x.nota].filter(Boolean).join(' · '))+'</td></tr>').join('')+'</table><p>F Falta · L Licencia · I Incapacidad · C Comisión · B Beca · V Vacaciones · P Pase de entrada o salida</p><footer>'+esc(d.jefe)+'<br>Nombre y firma del jefe de servicio</footer>1A74-009-020 · Procedimiento 1A74-003-034, anexo 8</html>')
 }
+const catalogoCSS=`<style>
+.adi .txtMarket{background:#f4f7f5;padding:clamp(10px,2vw,26px);border-radius:22px}
+.adi .txtMarket .heroTxt{background:radial-gradient(circle at 93% -120%,#b5e5bb55 0 32%,transparent 32% 40%,#92dbbf22 40% 49%,transparent 49%),linear-gradient(115deg,#07372f,#006747);color:white;padding:24px;border-radius:18px}
+.adi .heroTxt h2{font-size:26px;text-align:left;color:white;margin:5px 0}
+.adi .heroTxt small{letter-spacing:2px;color:#b6ebcc;font-weight:700}
+.adi .txtMarket .offers{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr))}
+.adi .txtMarket article.offer{display:flex;flex-direction:column;position:relative;margin:0;overflow:hidden;padding:0 20px 20px;border-radius:20px;box-shadow:0 5px 18px #1148320b;transition:box-shadow .2s;max-width:470px;overflow-wrap:anywhere}
+.adi .txtMarket article.offer:hover{box-shadow:0 9px 24px #11483222}
+.adi .offer .banner{background:linear-gradient(120deg,#cdeee2,#f1f7e1);height:88px;margin:0 -20px 48px;padding:20px;text-align:right}
+.adi .offer .avatar{position:absolute;top:28px;left:16px;display:grid;place-items:center;width:98px;height:98px;background:#155944;color:white;border-radius:50%;border:5px solid white;font-size:29px;font-weight:bold;overflow:hidden}
+.adi .avatar img{position:absolute;width:100%;height:100%;object-fit:cover}
+.adi .offer h3{font-size:18px;margin:0 0 4px;text-align:left;color:#113c30}
+.adi .offer p{margin:8px 0;font-size:14px;line-height:1.45}
+.adi .offer .tag{display:inline-block;padding:5px 10px;margin:3px;border-radius:18px;background:#e6f4ed;color:#005b40;font-size:13px;font-weight:600}
+.adi .offer .week{display:flex;gap:5px;padding:12px 0}
+.adi .week span{border-radius:10px;padding:7px 0;text-align:center;flex:1;font-size:12px;background:#f0f2f2;color:#596c65}
+.adi .week span.on{background:#006a4d;color:white;font-weight:bold}
+.adi .offer .wa{display:block;text-align:center;border-radius:25px;background:#063f33;color:white;padding:13px;margin-top:auto}
+.adi .offer .wa:hover{background:#007651}
+.adi .txtMarket select{background:white;border-radius:20px;padding:10px 16px}
+.adi .txtMarket #bus{border-radius:24px;padding:12px 25px}
+.adi .txtMarket .placeholder{padding:28px;text-align:center;border:1px dashed #b4cfc2;border-radius:18px}
+</style>`
+function tienda(res,rows,y,f,t){
+ if(!rows.length){res.innerHTML='<div class="placeholder">Sin ofertas disponibles. Prueba otra fecha, localidad o turno.</div>';return}
+ res.innerHTML='<div class="arow"><h3>'+rows.length+' disponibles · '+mx(f)+' · '+turno[t]+'</h3><select aria-label="Ordenar ofertas"><option value="precio">Menor precio</option><option value="zona">Mi localidad primero</option><option value="nombre">Nombre</option></select></div><div class="offers"></div>'
+ const orden=res.querySelector('select'),cards=res.querySelector('.offers')
+ function pintar(){
+  cards.innerHTML=[...rows].sort((a,b)=>orden.value==='nombre'?a.nombre.localeCompare(b.nombre,'es'):(orden.value==='zona'?Number(b.localidad===y.localidad)-Number(a.localidad===y.localidad):0)||a.precio-b.precio).map(r=>{
+   const texto='Hola, '+r.nombre+'. Soy '+y.nombre+'. ¿Tienes disponibilidad para cubrirme por TXT el '+mx(f)+' en el turno '+turno[t]+' en '+(y.unidad||y.ads||y.localidad)+(y.unidad||y.ads?', '+y.localidad:'')+'? Encontré tu disponibilidad en SICIP. Gracias.'
+   const iniciales=esc(r.nombre.split(/\s+/).filter(n=>n.length>2).slice(0,2).map(n=>n[0]).join('').toUpperCase())
+   const foto=r.foto?'<img loading="lazy" referrerpolicy="no-referrer" alt="Foto de '+esc(r.nombre)+'" src="/api/asistencia/foto?'+new URLSearchParams({fecha:f,turno:t,id:r.id})+'">':''
+   return '<article class="offer"><div class="banner"><div class="avatar">'+iniciales+foto+'</div><strong>'+r.precio.toLocaleString('es-MX',{style:'currency',currency:'MXN'})+'</strong><small>MXN por TXT</small></div><h3>'+esc(r.nombre)+'</h3><small>'+esc(r.categoria)+' · '+esc(r.id)+'</small><p>⌖ '+esc(r.localidad)+' · '+esc(r.unidad||r.ads)+'</p><div>'+r.turnos.map(k=>'<span class="tag">'+esc(turno[k])+'</span>').join('')+'</div><div class="week">'+[1,2,3,4,5,6,0].map(i=>'<span aria-label="'+semana[i]+(r.dias.includes(i)?' disponible':' sin oferta')+'" class="'+(r.dias.includes(i)?'on':'')+'">'+semana[i].slice(0,3)+'</span>').join('')+'</div>'+(r.nota?'<p>'+esc(r.nota)+'</p>':'')+'<p>Contacto · '+esc(r.celular)+'</p><a class="wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/52'+esc(r.celular)+'?text='+encodeURIComponent(texto)+'">Solicitar por WhatsApp</a></article>'
+  }).join('')
+  cards.querySelectorAll('img').forEach(img=>img.onerror=()=>img.remove())
+ }
+ orden.onchange=pintar;pintar()
+}
 function directorio({yo:y,oferta:o,celular,firma},out,q,post,run,cargar,f,t){
- out.innerHTML=(o?'<button class="danger" id="retira">Retirar mi publicación</button>':'')
+ out.innerHTML=catalogoCSS+'<section class="txtMarket"><div class="heroTxt"><small>DIRECTORIO TXT</small><h2>Encuentra quién te cubra</h2>Compara disponibilidad y cotizaciones para el turno que necesitas.</div></section>'
+ const market=q('.txtMarket')
+ market.insertAdjacentHTML('beforeend',(o?'<button class="danger" id="retira">Retirar mi publicación</button>':''))
  if(o)q('#retira').onclick=run(async()=>{await post({op:'retirar'});await cargar()})
  if(!y){out.insertAdjacentHTML('beforeend','<p>Se requiere plaza de base o contrato de suplente vigente para esta fecha. Verifica tus datos con Personal.</p>');return}
  const checks=(items,key,ids)=>ids.map(i=>'<label><input type="checkbox" name="'+key+'" value="'+i+'" '+(o?.[key].includes(i)?'checked':'')+'> '+items[i]+'</label>').join('')
- out.insertAdjacentHTML('beforeend','<article><h2>'+esc(y.nombre)+' · '+esc(y.id)+'</h2>'+esc([y.categoria,y.unidad,y.ads,y.localidad].join(' · '))+'<p>'+esc(y.turno)+' · '+esc(y.horario)+' · Descansos '+esc(y.dias.map(i=>semana[i]).join(', ')||'por verificar')+'</p><label><input id="conf" type="checkbox"> Confirmo mi categoría y adscripción</label><div class="arow"><select id="loc" aria-label="Localidad"><option value="">Todas las localidades</option>'+opts(Object.keys(coords).sort())+'</select><button id="bus">Buscar disponibilidad</button></div><div id="res"></div></article><details><summary>¿Quieres que otros trabajadores de SICIP te contacten para solicitarte un TXT?</summary><p>Es voluntario. Puedes retirar tu publicación en cualquier momento. La disponibilidad semanal no autoriza el trámite.</p><label><input type="checkbox" id="ok"> Verifiqué mi horario, descansos y celular</label><div class="arow"><label>Celular <input type="tel" id="cel" maxlength="10" value="'+esc(o?.celular||celular)+'"></label><label>Cotización por TXT en pesos <input id="precio" type="number" min="0" step=".01" value="'+esc(o?.precio)+'"></label></div>Días disponibles<div class="arow">'+checks(semana,'dias',[1,2,3,4,5,6,0])+'</div>Turnos disponibles<div class="arow">'+checks(turno,'turnos',[1,2,3,4,5].map(String))+'</div><textarea id="nota" maxlength="300" placeholder="Observaciones opcionales. Evita datos sensibles.">'+esc(o?.nota)+'</textarea><p><label><input type="checkbox" id="cons"> Autorizo compartir mi nombre, matrícula, categoría, unidad, adscripción, localidad, celular, disponibilidad, cotización y observaciones con trabajadores de SICIP para gestionar TXT, incluido el contacto por WhatsApp.</label></p><button id="pub">Publicar mi disponibilidad</button></details>')
+ market.insertAdjacentHTML('beforeend','<article><h2>'+esc(y.nombre)+' · '+esc(y.id)+'</h2>'+esc([y.categoria,y.unidad,y.ads,y.localidad].join(' · '))+'<p>'+esc(y.turno)+' · '+esc(y.horario)+' · Descansos '+esc(y.dias.map(i=>semana[i]).join(', ')||'por verificar')+'</p><label><input id="conf" type="checkbox"> Confirmo mi categoría y adscripción</label><div class="arow"><select id="loc" aria-label="Localidad"><option value="">Todas las localidades</option>'+opts(Object.keys(coords).sort())+'</select><button id="bus">Buscar disponibilidad</button></div></article><div id="res"><div class="placeholder">Confirma tus datos y busca disponibilidad para ver las ofertas.</div></div><details><summary>¿Quieres que otros trabajadores de SICIP te contacten para solicitarte un TXT?</summary><p>Es voluntario. Puedes retirar tu publicación en cualquier momento. La disponibilidad semanal no autoriza el trámite.</p><label><input type="checkbox" id="ok"> Verifiqué mi horario, descansos y celular</label><div class="arow"><label>Celular <input type="tel" id="cel" maxlength="10" value="'+esc(o?.celular||celular)+'"></label><label>Cotización por TXT en pesos <input id="precio" type="number" min="0" step=".01" value="'+esc(o?.precio)+'"></label></div>Días disponibles<div class="arow">'+checks(semana,'dias',[1,2,3,4,5,6,0])+'</div>Turnos disponibles<div class="arow">'+checks(turno,'turnos',[1,2,3,4,5].map(String))+'</div><textarea id="nota" maxlength="300" placeholder="Observaciones opcionales. Evita datos sensibles.">'+esc(o?.nota)+'</textarea><p><label><input type="checkbox" id="fotoTxt" '+(o?.foto?'checked':'')+'> También autorizo mostrar mi foto de perfil en mis ofertas de TXT. Es opcional.</label></p><p><label><input type="checkbox" id="cons"> Autorizo compartir mi nombre, matrícula, categoría, unidad, adscripción, localidad, celular, disponibilidad, cotización y observaciones con trabajadores de SICIP para gestionar TXT, incluido el contacto por WhatsApp.</label></p><button id="pub">Publicar mi disponibilidad</button></details>')
  const enviar=d=>post({firma,confirmo:q('#conf').checked,...d})
  const values=k=>Array.from(out.querySelectorAll('input[name='+k+']:checked'),x=>x.value)
  q('#pub').onclick=run(async()=>{
   if(!q('#precio').value)throw Error('Indica tu cotización.')
-  await enviar({op:'publicar',contacto:q('#ok').checked,consentimiento:q('#cons').checked,celular:q('#cel').value,precio:Number(q('#precio').value),nota:q('#nota').value,dias:values('dias').map(Number),turnos:values('turnos')})
+  await enviar({op:'publicar',foto:q('#fotoTxt').checked,contacto:q('#ok').checked,consentimiento:q('#cons').checked,celular:q('#cel').value,precio:Number(q('#precio').value),nota:q('#nota').value,dias:values('dias').map(Number),turnos:values('turnos')})
   await cargar()
  })
  const res=q('#res')
+ let busqueda=0
+ q('#loc').onchange=q('#conf').onchange=()=>{busqueda++;res.replaceChildren()}
  q('#bus').onclick=run(async()=>{
-  res.textContent=''
-  const rows=await enviar({op:'buscar',localidad:q('#loc').value})
-  res.innerHTML=rows.map(r=>{
-   const texto='Hola, '+r.nombre+'. Soy '+y.nombre+'. ¿Tienes disponibilidad para cubrirme por TXT el '+mx(f)+' en el turno '+turno[t]+' en '+(y.unidad||y.ads||y.localidad)+(y.unidad||y.ads?', '+y.localidad:'')+'? Encontré tu disponibilidad en SICIP. Gracias.'
-   return '<article><b>'+esc(r.nombre+' · '+r.id)+'</b><p>'+esc([r.categoria,r.unidad,r.ads,r.localidad,r.celular].join(' · '))+'</p>'+esc(r.nota)+'<div class="arow">'+r.precio.toLocaleString('es-MX',{style:'currency',currency:'MXN'})+'<a class="wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/52'+esc(r.celular)+'?text='+encodeURIComponent(texto)+'">Solicitar por WhatsApp</a></div></article>'
-  }).join('')||'Sin suplentes disponibles para esta búsqueda.'
+  const n=++busqueda
+  res.textContent='Buscando disponibilidad…'
+  try{
+   const rows=await enviar({op:'buscar',localidad:q('#loc').value})
+   if(n===busqueda)tienda(res,rows,y,f,t)
+  }catch(e){if(n===busqueda)res.replaceChildren();throw e}
  })
 }
 const indicadores=r=>'<div class="arow">'+Object.entries({'Plazas':r.plazas,'Esperados':r.esperados,'Ausencias':r.ausencias,'Cubiertas':r.cubiertas,'Sin cubrir':r.pendientes,'Inasistencia':pct(r.indice),'Cobertura':pct(r.cobertura),'Sin rol':r.sinRol}).map(([k,v])=>'<div class="akpi">'+k+'<strong>'+v+'</strong></div>').join('')+'</div>'+marca(r)
 function tablaMetas(i){
  return '<details><summary class="adot '+i.color+'">Ausentismo no programado · '+i.ocupadas+' plazas ocupadas · desde '+mx(i.inicio)+'</summary><div style="overflow:auto"><table><tr><th>Incidencia</th><th>Días</th><th>Porcentaje</th><th>Meta</th></tr>'+i.rubros.map(r=>'<tr><td class="adot '+r.color+'">'+r.nombre+'</td><td>'+r.dias+'</td><td>'+pct(r.valor)+'</td><td>'+pct(r.meta)+'</td></tr>').join('')+'</table></div></details>'
 }
-function mapa(grupos,us){
- const colores={verde:'#00745b',rojo:'#be2445',amarillo:'#d99709',gris:'#7a8c92'}
- const etiquetas={'GRO NGO.':'Guerrero Negro','CD. CONST.':'Cd. Constitución','CABO SN LUCAS':'Cabo San Lucas','SN JOSE CABO':'San José del Cabo','STA ROSALIA':'Santa Rosalía','ISLA CEDROS PUEBLO':'Isla Cedros','PTO SN CARLOS':'Pto. San Carlos','PTO LOPEZ MATEOS':'Pto. López Mateos'}
- const lados=[0,0]
- return '<svg viewBox="-145 -10 790 520" aria-label="Unidades por localidad"><path d="'+contorno+'" fill="#cee6d7" stroke="#589982"/><text x="350" y="56" font-size="14" fill="#386e78">Golfo de California</text><text x="-55" y="417" font-size="14" fill="#386e78">Océano Pacífico</text>'+grupos.map((k,i)=>{
-  const [lon,lat]=coords[k],x=(116+lon)*65,y=(29-lat)*72
-  const right=['GRO NGO.','STA ROSALIA','LORETO','INSURGENTES','LA PAZ','LOS PLANES','LA RIVERA','SN JOSE CABO'].includes(k)
-  const u=us.filter(a=>a.localidad===k),color=['rojo','amarillo','verde','gris'].find(c=>u.some(a=>a.indicador.color===c))
-  const tx=right?Math.min(437,Math.max(230,x+42)):Math.max(48,Math.min(x-35,195)),ty=Math.max(y-8,lados[+right]+27)
-  lados[+right]=ty
-  const etiqueta=u.length===1?u[0].nombre:(etiquetas[k]||k.toLowerCase().replace(/\b\w/g,a=>a.toUpperCase()))
-  const title=u.map(a=>a.nombre+' · '+a.plazas+' plazas · Cobertura '+pct(a.cobertura)).join('\n')
-  return '<g role="button" tabindex="0" data-town="'+i+'" aria-label="'+esc(k)+'"><title>'+esc(title)+'</title><path d="M'+x+' '+y+' L'+tx+' '+ty+'" fill="none" stroke="#588782"/><circle cx="'+x+'" cy="'+y+'" r="6" stroke="white" stroke-width="2" fill="'+colores[color]+'"/><text x="'+(tx+(right?4:-4))+'" y="'+(ty+4)+'" font-size="15" font-weight="600" text-anchor="'+(right?'start':'end')+'" fill="#143f39">'+esc(etiqueta.length>22?etiqueta.slice(0,21)+'…':etiqueta)+'</text></g>'
- }).join('')+'</svg>'
-}
-function monitor({global:g,unidades:us},out,q){
- const breve=x=>x.plazas+' plazas · Inasistencia '+pct(x.indice)+' · Cobertura '+pct(x.cobertura)
- const grupos=[...new Set(us.map(x=>x.localidad))].filter(k=>Object.hasOwn(coords,k)).sort((a,b)=>coords[b][1]-coords[a][1])
- out.innerHTML='<article><h2>Baja California Sur</h2>'+indicadores(g)+tablaMetas(g.indicador)+'<p>Mapa por ausentismo quincenal al día seleccionado. Días por incidencia ÷ (plazas ocupadas × 15) × 100. Verde por debajo del 80 % de la meta, amarillo desde el 80 % hasta la meta y rojo al superarla. Cada localidad muestra el mayor nivel de alerta. La cobertura diaria se mide por separado. Los resultados dependen de las incidencias registradas en SICIP.</p><p>Los registros sin rol quedan pendientes de validar. Las ubicaciones son aproximadas por localidad.</p></article><div class="amap"><div><b id="elegida">Selecciona una localidad para ver sus unidades</b>'+mapa(grupos,us)+'</div><div><div class="arow"><button id="all">Todas las unidades</button><input id="find" placeholder="Buscar unidad"></div><b id="town"></b><div class="alist"></div></div></div><div id="detalle"></div>'
- function detalle(x){
-  q('#detalle').innerHTML='<article><h2>'+esc(x.nombre)+'</h2>'+indicadores(x)+tablaMetas(x.indicador)+x.turnos.map(r=>'<hr><h3>'+esc(turno[Number(r.turno)]||'Turno '+r.turno)+'</h3>'+indicadores(r)+tablaMetas(r.indicador)).join('')+'</article>'
-  q('#detalle').scrollIntoView({block:'nearest'})
- }
- function lista(k){
-  q('#town').textContent=k||'Todas las unidades'
-  const rows=us.filter(x=>k?x.localidad===k:x.nombre.toLowerCase().includes(q('#find').value.toLowerCase()))
-  q('.alist').innerHTML=rows.map(x=>'<button class="aitem"><span class="adot '+x.indicador.color+'">'+esc(x.nombre)+'</span>'+' · '+esc(x.localidad||'Sin ubicación')+'<br>'+breve(x)+'<br>'+marca(x)+'</button>').join('')
-  q('.alist').scrollTop=0
-  out.querySelectorAll('.aitem').forEach((b,i)=>b.onclick=()=>{
-   const r=rows[i]
-   out.querySelectorAll('.aitem').forEach(btn=>btn.setAttribute('aria-pressed',String(btn===b)))
-   q('#elegida').textContent=r.nombre
-   q('#elegida').className='adot '+r.indicador.color
-   detalle(r)
-  })
-  return rows
- }
- out.querySelectorAll('[data-town]').forEach((b,i)=>{
-  b.onmouseenter=b.onfocus=()=>lista(grupos[i])
-  b.onclick=()=>{const rows=lista(grupos[i]);if(rows.length===1)q('.aitem').click();else q('.alist').scrollIntoView({block:'nearest'})}
-  b.onkeydown=e=>{if(e.key==='Enter')b.onclick()}
+let librerias
+function cartografia(){
+ const base='/sicip-central/mapa-bcs/'
+ if(librerias)return librerias
+ const cargar=(archivo,css=false)=>new Promise((ok,fail)=>{
+  const tag=document.createElement(css?'link':'script')
+  if(css){tag.rel='stylesheet';tag.href=base+archivo}else tag.src=base+archivo
+  tag.onload=ok;tag.onerror=fail;document.head.append(tag)
  })
- q('#all').onclick=()=>{q('#find').value='';lista()}
- q('#find').oninput=()=>lista()
- lista()
+ librerias=Promise.all([cargar('leaflet.css',true),cargar('MarkerCluster.css',true),cargar('leaflet.js').then(()=>cargar('leaflet.markercluster.js'))]).catch(e=>{librerias=null;throw e})
+ return librerias
+}
+const colores={verde:'#007658',amarillo:'#cf8500',rojo:'#bf2847',gris:'#738594'}
+const alerta={verde:'Dentro de meta',amarillo:'Cerca del límite',rojo:'Meta superada',gris:'Sin base de cálculo'}
+const mapaEstilo=`<style>
+.adi .geo{position:relative;isolation:isolate;border-radius:22px;overflow:hidden;background:#d5e7ea;height:clamp(460px,66vh,730px)}
+.adi .geo svg{background:transparent;max-height:none;border-radius:0;width:auto}
+.adi .geo g{pointer-events:auto}
+.adi .geo .leaflet-overlay-pane svg{width:unset}
+.adi .geo .leaflet-control-zoom a{color:#004d40}
+.adi .geo .pinU{display:grid;place-items:center;border-radius:50% 50% 50% 8%;background:var(--tone);color:white;border:3px solid white;box-shadow:0 4px 12px #10394050;transform:rotate(-45deg);width:30px;height:30px;transition:scale .2s}
+.adi .geo .pinU i{font:bold 20px Arial;transform:rotate(45deg);font-style:normal}
+.adi .geo .stackU{border-radius:50%;outline:4px solid #ffffff96;box-shadow:0 0 0 8px #135e5830}
+.adi .geo .leaflet-marker-icon:is(:hover,:focus) .pinU{scale:1.2}
+.adi .geoBox{display:grid;grid-template-columns:1.65fr minmax(290px,1fr);gap:16px}
+.adi .geoBox article{margin:0;overflow:auto;max-height:clamp(460px,66vh,730px)}
+.adi .geoBox h2{font-size:19px;text-align:left}
+.adi .geoBox img.fac{width:100%;height:185px;border-radius:12px;object-fit:cover}
+.adi .geoBox a{font-size:12px;color:#005640}
+.adi .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-bottom:12px}
+.adi .geoBox .akpi{min-width:90px;font-size:13px}
+.adi .geoBox .akpi strong{font-size:18px}
+.adi .geoBox details{padding:8px;font-size:13px}
+.adi .geoBox td,.adi .geoBox th{font-size:12px;padding:5px}
+.adi .geoBox .leaflet-attribution-flag{display:none!important}
+@media(max-width:870px){.adi .geoBox{display:block}.adi .geoBox article{max-height:none;margin-top:10px}}
+</style>`
+async function monitor({global:g,unidades:us},out,q){
+ const sitios=us.filter(x=>sedes[x.clave]?.pos)
+ const porClave=new Map(us.map(x=>[x.clave,x]))
+ out.innerHTML=mapaEstilo+'<div class="arow"><h2>Red de unidades</h2><input type="search" id="find" placeholder="Buscar por unidad o número" aria-label="Buscar unidad"><button id="all">Vista estatal</button><button type="button" id="fondo" aria-pressed="true">Ver plano</button></div><div id="resultU"></div><div class="legend">'+Object.keys(alerta).map(c=>'<b class="adot '+c+'">'+alerta[c]+'</b>').join('')+'</div><div class="geoBox"><div class="geo" role="region" aria-label="Mapa de unidades"></div><article id="detalle" aria-live="polite"></article></div><p style="font-size:13px">Puntos de atención · INEGI, DENUE 2026. Los marcadores con anillo agrupan sedes cercanas. Las unidades sin coordenadas verificadas se consultan por búsqueda.</p><details><summary>Cómo se calcula el semáforo</summary>Ausentismo quincenal al día seleccionado. Días por incidencia ÷ (plazas ocupadas × 15) × 100. Amarillo desde el 80 % de la meta y rojo al superarla. La cobertura diaria se mide por separado. Los registros sin jornada quedan pendientes de validar.</details>'
+ const panel=q('#detalle'),geo=q('.geo'),results=q('#resultU')
+ let map
+ function estatal(){
+  panel.innerHTML='<small>RESUMEN ESTATAL</small><h2>Baja California Sur</h2><p>Selecciona un punto para consultar la unidad o búscala por nombre.</p>'+indicadores(g)+tablaMetas(g.indicador)
+  if(map)map.fitBounds([[22.78,-115.05],[28.12,-109.4]],{padding:[15,15]})
+ }
+ function detalle(x,zoom=false){
+  const a=sedes[x.clave]||{}
+  panel.innerHTML=(a.img?'<img class="fac" src="/sicip-central/mapa-bcs/'+a.img+'" alt="'+esc(x.nombre)+'"><a target="_blank" rel="noopener noreferrer" href="'+esc(a.credito)+'">Fotografía · BCS Noticias ↗</a>':'')+'<h2>'+esc(x.nombre)+'</h2><p>'+esc(a.via||'Ubicación pendiente de verificar')+'</p><b class="adot '+x.indicador.color+'">'+alerta[x.indicador.color]+'</b>'+indicadores(x)+tablaMetas(x.indicador)+x.turnos.map(r=>'<details><summary>'+esc(turno[Number(r.turno)]||'Turno '+r.turno)+' · '+pct(r.cobertura)+' de cobertura</summary>'+indicadores(r)+tablaMetas(r.indicador)+'</details>').join('')
+  panel.scrollTop=0
+  results.replaceChildren()
+  if(map&&a.pos){
+   if(zoom)map.flyTo(a.pos,17,{duration:.65})
+   window.L.popup({offset:[0,-24],autoPan:false}).setLatLng(a.pos).setContent('<b>'+esc(x.nombre)+'</b>').openOn(map)
+  }else map?.closePopup()
+  if(innerWidth<=870)panel.scrollIntoView({block:'nearest'})
+ }
+ estatal()
+ const norm=v=>v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+ q('#find').oninput=e=>{
+  const term=norm(e.target.value.trim())
+  results.innerHTML=term?'<div class="alist">'+(us.filter(x=>norm(x.nombre).includes(term)).map(x=>'<button class="aitem" data-id="'+esc(x.clave)+'"><span class="adot '+x.indicador.color+'">'+esc(x.nombre)+'</span></button>').join('')||'Sin coincidencias')+'</div>':''
+  results.querySelectorAll('button').forEach(b=>b.onclick=()=>{q('#find').value='';detalle(porClave.get(b.dataset.id),true)})
+ }
+ q('#all').onclick=()=>{q('#find').value='';results.replaceChildren();map?.closePopup();estatal()}
+ try{await cartografia()}catch{geo.textContent='No se pudo cargar el mapa. Puedes buscar la unidad por nombre.';return}
+ if(!geo.isConnected)return
+ const L=window.L
+ map=L.map(geo,{zoomSnap:.25,maxZoom:18,minZoom:5,scrollWheelZoom:false,zoomControl:true})
+ estatal()
+ const rings=contorno.split('M').slice(1).map(s=>s.replace('Z','').trim().split(' ').map(v=>{const [x,y]=v.split(',').map(Number);return [29-y/72,x/65-116]}))
+ const base=L.polygon(rings,{color:'#438b82',fillColor:'#9bc6ae',fillOpacity:.68,weight:1,interactive:false}).addTo(map)
+ const plano=L.tileLayer('https://basemaps.cartocdn.com/light_nolabels/{z}/{x}/{y}.png',{maxZoom:18,referrerPolicy:'no-referrer',attribution:'© OpenStreetMap · © CARTO'})
+ const satelite=L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',{maxZoom:18,referrerPolicy:'no-referrer',attribution:'Esri · Maxar · Earthstar Geographics · GIS User Community'})
+ for(const layer of [plano,satelite])layer.on('tileload',()=>base.setStyle({fillOpacity:layer===plano ? .1 : 0,weight:0}))
+ satelite.addTo(map)
+ q('#fondo').onclick=e=>{
+  const sat=map.hasLayer(satelite)
+  map.removeLayer(sat?satelite:plano)
+  base.setStyle({fillOpacity:.65,weight:1})
+  map.addLayer(sat?plano:satelite)
+  e.target.textContent=sat?'Ver satélite':'Ver plano'
+  e.target.setAttribute('aria-pressed',String(!sat))
+ }
+ const pin=(color,group=false)=>L.divIcon({className:'siteMark',iconSize:[30,30],iconAnchor:[15,group?15:29],html:'<span class="pinU '+(group?'stackU':'')+'" style="--tone:'+colores[color]+'"><i>'+(group?'⧉':'+')+'</i></span>'})
+ const clusters=L.markerClusterGroup({maxClusterRadius:30,showCoverageOnHover:false,iconCreateFunction:c=>pin(['rojo','amarillo','verde','gris'].find(k=>c.getAllChildMarkers().some(m=>m.options.tone===k)),true)})
+ for(const x of sitios){
+  const tone=x.indicador.color
+  const marker=L.marker(sedes[x.clave].pos,{icon:pin(tone),tone,alt:'Consultar unidad',keyboard:true})
+  marker.bindTooltip(x.plazas+' plazas · Cobertura '+pct(x.cobertura)+' · '+alerta[tone],{direction:'top',offset:[0,-25]})
+  marker.on('click',()=>detalle(x))
+  clusters.addLayer(marker)
+ }
+ clusters.addTo(map)
+ const observer=new ResizeObserver(()=>{if(geo.isConnected)map.invalidateSize();else{observer.disconnect();map.remove()}})
+ observer.observe(geo)
 }
 function nav(){
  const u=window.SICIPCentral?.user

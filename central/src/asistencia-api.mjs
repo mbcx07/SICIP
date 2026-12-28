@@ -1,3 +1,4 @@
+import {leerFoto} from './foto-perfil.mjs'
 import {cargarIndicador} from './indicador-ausencias.mjs'
 import {puede,esAdmin} from './accesos.mjs'
 import {displayName} from './domain.mjs'
@@ -52,17 +53,22 @@ async function directorio(db,u,fecha,op,d,assert){
   return {yo,oferta,celular:v.celular||v.telefono||'',firma:yo&&firma(yo)}
  }
  assert(yo?.categoria&&yo.localidad,409,'Se requiere una plaza vigente identificada de base o un contrato de suplente para la fecha solicitada. Revisa tu adscripción con Personal.')
- assert(d.firma===firma(yo)&&d.confirmo===true,409,'Verifica tu categoría y adscripción actuales.')
+ assert(op==='foto'||d.firma===firma(yo)&&d.confirmo===true,409,'Verifica tu categoría y adscripción actuales.')
  if(op==='publicar'){
   assert(d.consentimiento===true&&d.contacto===true&&yo.horario&&yo.dias.length,400,'Confirma el horario, los descansos, el celular y la publicación voluntaria.')
   assert(/^\d{10}$/.test(d.celular)&&typeof d.celular==='string'&&Number.isFinite(d.precio)&&d.precio>=0&&d.precio<1000000,400,'Revisa el celular de 10 dígitos y la cotización en pesos.')
   assert(Array.isArray(d.dias)&&d.dias.length&&d.dias.every(x=>Number.isInteger(x)&&x>=0&&x<=6)&&Array.isArray(d.turnos)&&d.turnos.length&&d.turnos.every(x=>turnos.includes(x)),400,'Elige los días y turnos disponibles.')
-  const datos={firma:firma(yo),dias:d.dias,turnos:d.turnos,celular:d.celular,precio:Math.round(d.precio*100)/100,nota:String(d.nota||'').slice(0,300)}
+  const datos={foto:d.foto===true,firma:firma(yo),dias:d.dias,turnos:d.turnos,celular:d.celular,precio:Math.round(d.precio*100)/100,nota:String(d.nota||'').slice(0,300)}
   await db("INSERT INTO txt_ofertas VALUES(?,?,'TXT-1',?) ON CONFLICT(matricula) DO UPDATE SET datos=excluded.datos,consentimiento=excluded.consentimiento,fecha=excluded.fecha",id,JSON.stringify(datos),new Date().toISOString()).run()
   return {ok:true}
  }
- assert(op==='buscar'&&turnos.includes(d.turno),400,'Indica el turno solicitado.')
+ assert(['buscar','foto'].includes(op)&&turnos.includes(d.turno),400,'Indica el turno solicitado.')
  const ofertas=await lista(db,`SELECT matricula id,datos FROM txt_ofertas WHERE consentimiento='TXT-1' AND matricula<>? AND EXISTS(SELECT 1 FROM json_each(datos,'$.dias') WHERE value=?) AND EXISTS(SELECT 1 FROM json_each(datos,'$.turnos') WHERE value=?)`,id,dia(fecha),d.turno)
+ if(op==='foto'){
+  const oferta=ofertas.find(x=>x.id===d.id&&JSON.parse(x.datos).foto===true)
+  if(!oferta)return []
+  ofertas.splice(0,ofertas.length,oferta)
+ }
  const personas=await perfiles(db,ofertas.map(x=>x.id),cob)
  const ocupados=new Set((await txtDia(db,fecha)).flatMap(t=>[t.titular,t.sustituto]))
  for(const c of await extras(db,fecha))if(coincide({fecha,turno:d.turno,horario:yo.horario},c))ocupados.add(c.suplente)
@@ -74,7 +80,7 @@ async function directorio(db,u,fecha,op,d,assert){
   if(!p||ocupados.has(p.id)||o.firma!==firma(p)||!afin(yo.categoria,p.categoria))continue
   if(d.localidad&&d.localidad!==p.localidad)continue
   if(p.turno==='NOCTURNO'?p.turnoId===d.turno&&!p.dias.includes(dia(fecha)):reglaTurno({turno:turnoTxt(d.turno)},p,fecha))continue
-  resultado.push({id:p.id,nombre:p.nombre,categoria:p.categoria,localidad:p.localidad,unidad:p.unidad,ads:p.ads,celular:o.celular,precio:o.precio,nota:o.nota})
+  resultado.push({id:p.id,nombre:p.nombre,categoria:p.categoria,localidad:p.localidad,unidad:p.unidad,ads:p.ads,celular:o.celular,precio:o.precio,nota:o.nota,dias:o.dias,turnos:o.turnos,foto:o.foto===true})
  }
  return resultado.sort((a,b)=>a.precio-b.precio)
 }
@@ -167,6 +173,14 @@ export async function asistenciaAPI(request,env,{session,body,run,json,assert,ac
  assert(raw?.activo,403,'Cuenta inactiva.')
  const u=cleanUser(raw,auth.matricula),db=(s,...a)=>run(env,s,...a)
  const url=new URL(request.url),modo=url.pathname.split('/').pop()
+ if(modo==='foto'&&request.method==='GET'){
+  const {fecha,turno,id}=Object.fromEntries(url.searchParams)
+  assert(fechaValida(fecha)&&fecha>=hoyLocal()&&id,400,'Fecha o perfil inválido.')
+  const [r]=await directorio(db,u,fecha,'foto',{id,turno},assert)
+  assert(r?.foto,404,'Foto no disponible.')
+  const p=await db('SELECT json FROM personas WHERE corte='+active+' AND matricula=?',id).first()
+  return leerFoto(env,run,account,id,JSON.parse(p?.json||'{}'))
+ }
  assert(request.method==='POST',405,'Acción no permitida.')
  const d=await body(request,6000),fecha=d.fecha||hoyLocal()
  assert(fechaValida(fecha),400,'Fecha inválida.')
