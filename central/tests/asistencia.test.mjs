@@ -29,3 +29,22 @@ test('Semáforo sin duplicar personas',()=>{
  assert.equal(resumen([r,s,r]).color,'amarillo')
  assert.equal(resumen([r,s,r]).cobertura,50)
 })
+
+import {ausenciasDia} from '../src/asistencia-api.mjs'
+import {puedeMonitorear,ACCESOS} from '../src/accesos.mjs'
+test('El permiso estatal de seguimiento es independiente de Control de Faltas',()=>{
+ const u={rol:'AREA_PERSONAL',accesosDefinidos:true,accesos:['personal.faltas']}
+ assert(ACCESOS.includes('seguimiento.ausencias'))
+ assert.equal(puedeMonitorear(u),false)
+ assert.equal(puedeMonitorear({...u,accesos:['seguimiento.ausencias']}),true)
+ assert.equal(puedeMonitorear({...u,rol:'TRABAJADOR',accesos:['seguimiento.ausencias']}),false)
+ assert.equal(puedeMonitorear({rol:'ADMIN'}),true)
+})
+test('Detalle diario separa causas, respeta descansos y conserva el suplente sin duplicar',()=>{
+ const r={id:'A',nombre:'A',trabaja:true,ausente:true,claves:['V'],motivo:'Vacaciones'}
+ const rows=ausenciasDia([r,{...r,cobertura:'Sustitución · X'},{...r,id:'B',claves:['F'],motivo:'Falta'},{...r,id:'C',trabaja:false}])
+ assert.equal(rows.length,2)
+ assert.equal(rows.find(x=>x.id==='A').cobertura,'Sustitución · X')
+ assert.equal(rows.find(x=>x.id==='A').programada,true)
+ assert.equal(rows.find(x=>x.id==='B').programada,false)
+})

@@ -1,7 +1,7 @@
 import {sedes} from './sedes-bcs.mjs'
 import {panelPersonal} from './panel-personal.mjs'
 import {mostrarDocumento} from './documento-visor.mjs'
-import {puede,esAdmin} from './accesos.mjs'
+import {puedeMonitorear,puede,esAdmin} from './accesos.mjs'
 import {contorno} from './asistencia-mapa.mjs'
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;').replaceAll('>','&gt;')
 const turno=['Todos los turnos','Matutino','Vespertino','Nocturno','Móvil','Jornada acumulada']
@@ -49,7 +49,7 @@ function abrir(m,b){
   const data=await post(dir?{op:'perfil'}:{})
   if(n!==seq)return
   if(dir)return directorio(data,out,q,post,run,cargar,f,t)
-  if(!vis)return monitor(data,out,q)
+  if(!vis)return monitor(data,out,q,post,f,t)
   const pendientes=data.personas.filter(x=>!x.ciclo&&!x.motivo)
   const personas=data.personas.filter(x=>x.trabaja||x.motivo)
   const servicios=[...new Set([...personas,...pendientes].map(x=>x.servicio))].sort()
@@ -87,6 +87,22 @@ function imprimir(d,rows,s,t){
  mostrarDocumento('<html><style>body{font:12px Arial}table{border-collapse:collapse;width:100%}th,td{border:1px solid;padding:5px}footer{text-align:center;margin:65px auto 0;border-top:1px solid;width:320px}@page{size:letter landscape}.adi g circle{transition:stroke-width .18s ease}.adi g:hover text,.adi g:focus text{fill:#006345;text-decoration:underline}.adi .aitem{transition:box-shadow .2s}.adi .aitem[aria-pressed=true],.adi .aitem:hover{box-shadow:inset 4px 0 #00745b}.adi button:disabled{opacity:.55;cursor:default}</style><img src="/imss-logo.svg" width="54" style="float:left;margin-right:15px"><h2>Instituto Mexicano del Seguro Social · Reporte diario de ausentismo</h2>OOAD 03 Baja California Sur · '+esc(d.unidad)+' · '+esc(s||'Todos los servicios')+' · '+turno[t||0]+'<p>Reporte del '+mx(d.fecha)+' · Elaboración '+mx(fecha(0))+'</p><table><thead><tr><th>Nombre</th><th>Matrícula</th>'+codes.map(k=>'<th>'+k+'</th>').join('')+'<th>Observaciones</th></tr></thead>'+rows.filter(x=>x.motivo||x.nota||x.cobertura).map(x=>'<tr><td>'+esc(x.nombre)+'</td><td>'+esc(x.id)+'</td>'+codes.map(k=>'<td>'+(x.claves.includes(k)?'X':'')+'</td>').join('')+'<td>'+esc([x.servicio,x.motivo,x.cobertura,x.nota].filter(Boolean).join(' · '))+'</td></tr>').join('')+'</table><p>F Falta · L Licencia · I Incapacidad · C Comisión · B Beca · V Vacaciones · P Pase de entrada o salida</p><footer>'+esc(d.jefe)+'<br>Nombre y firma del jefe de servicio</footer>1A74-009-020 · Procedimiento 1A74-003-034, anexo 8</html>')
 }
 const catalogoCSS=`<style>
+.adi .txtMarket,.adi .txtMarket *{box-sizing:border-box}
+.adi .txtMarket label:has(input[type=checkbox]){display:grid!important;grid-template-columns:20px minmax(0,1fr);align-items:start;gap:10px;text-align:left;line-height:1.45;margin:0;padding:9px 0;cursor:pointer}
+.adi .txtMarket label input[type=checkbox]{display:block;position:static;width:18px!important;height:18px!important;margin:2px 0 0!important;accent-color:#006747}
+.adi .txtMarket .checks,.adi .txtMarket .contacto{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:9px;margin:8px 0 18px}
+.adi .txtMarket details{container-type:inline-size}
+@container (min-width:790px){.adi .txtMarket .checks{grid-template-columns:repeat(7,minmax(0,1fr))}.adi .txtMarket .checks:has(input[name=turnos]){grid-template-columns:repeat(5,minmax(0,1fr))}}
+@container (max-width:789px){.adi .txtMarket .checks{grid-template-columns:repeat(auto-fit,minmax(min(100%,135px),1fr))}}
+.adi .txtMarket .checks label:has(input){font-size:14px;padding:10px 12px;border:1px solid #ccdcd6;border-radius:10px;background:white;align-items:center}
+.adi .txtMarket .checks label:has(input:checked){background:#e6f5ed;border-color:#007451}
+.adi .txtMarket .contacto label,.adi .txtMarket .servicios{display:flex;flex-direction:column;justify-content:flex-end;gap:6px;text-align:left;min-width:0}
+.adi .txtMarket .contacto input,.adi .txtMarket textarea,.adi .txtMarket #filtroTxt{width:100%;margin:0;min-width:0}
+.adi .txtMarket textarea{padding:12px;border-radius:10px;border:1px solid #aac9bb;resize:vertical}
+.adi .txtMarket .ofertasAdmin summary{color:#00543e;padding:6px 0}
+.adi .txtMarket .ofertasAdmin{min-width:0;overflow-wrap:anywhere}
+.adi .txtMarket .offers{min-width:0}
+
 .adi .txtMarket{background:#f4f7f5;padding:clamp(10px,2vw,26px);border-radius:22px}
 .adi .txtMarket .heroTxt{background:radial-gradient(circle at 93% -120%,#b5e5bb55 0 32%,transparent 32% 40%,#92dbbf22 40% 49%,transparent 49%),linear-gradient(115deg,#07372f,#006747);color:white;padding:24px;border-radius:18px}
 .adi .heroTxt h2{font-size:26px;text-align:left;color:white;margin:5px 0}
@@ -109,16 +125,16 @@ const catalogoCSS=`<style>
 .adi .txtMarket #bus{border-radius:24px;padding:12px 25px}
 .adi .txtMarket .placeholder{padding:28px;text-align:center;border:1px dashed #b4cfc2;border-radius:18px}
 </style>`
-function tienda(res,rows,y,f,t){
- if(!rows.length){res.innerHTML='<div class="placeholder">Sin ofertas disponibles. Prueba otra fecha, localidad o turno.</div>';return}
- res.innerHTML='<div class="arow"><h3>'+rows.length+' disponibles · '+mx(f)+' · '+turno[t]+'</h3><select aria-label="Ordenar ofertas"><option value="precio">Menor precio</option><option value="zona">Mi localidad primero</option><option value="nombre">Nombre</option></select></div><div class="offers"></div>'
+function tienda(res,rows,y,f,t,todas=false){
+ if(!rows.length){res.innerHTML=todas?'<div class="placeholder">Sin publicaciones para mostrar.</div>':'<div class="placeholder">Sin ofertas disponibles. Prueba otra fecha, localidad o turno.</div>';return}
+ res.innerHTML='<div class="arow"><h3>'+rows.length+(todas?(rows.length===1?' publicación':' publicaciones'): ' disponibles · '+mx(f)+' · '+turno[t])+'</h3><select aria-label="Ordenar ofertas"><option value="precio">Menor precio</option>'+(todas?'':'<option value="zona">Mi localidad primero</option>')+'<option value="nombre">Nombre</option></select></div><div class="offers"></div>'
  const orden=res.querySelector('select'),cards=res.querySelector('.offers')
  function pintar(){
   cards.innerHTML=[...rows].sort((a,b)=>orden.value==='nombre'?a.nombre.localeCompare(b.nombre,'es'):(orden.value==='zona'?Number(b.localidad===y.localidad)-Number(a.localidad===y.localidad):0)||a.precio-b.precio).map(r=>{
-   const texto='Hola, '+r.nombre+'. Soy '+y.nombre+'. ¿Tienes disponibilidad para cubrirme por TXT el '+mx(f)+' en el turno '+turno[t]+' en '+(y.unidad||y.ads||y.localidad)+(y.unidad||y.ads?', '+y.localidad:'')+'? Encontré tu disponibilidad en SICIP. Gracias.'
+   const texto=todas?'':'Hola, '+r.nombre+'. Soy '+y.nombre+'. ¿Tienes disponibilidad para cubrirme por TXT el '+mx(f)+' en el turno '+turno[t]+' en '+(y.unidad||y.ads||y.localidad)+(y.unidad||y.ads?', '+y.localidad:'')+'? Encontré tu disponibilidad en SICIP. Gracias.'
    const iniciales=esc(r.nombre.split(/\s+/).filter(n=>n.length>2).slice(0,2).map(n=>n[0]).join('').toUpperCase())
-   const foto=r.foto?'<img loading="lazy" referrerpolicy="no-referrer" alt="Foto de '+esc(r.nombre)+'" src="/api/asistencia/foto?'+new URLSearchParams({fecha:f,turno:t,id:r.id})+'">':''
-   return '<article class="offer"><div class="banner"><div class="avatar">'+iniciales+foto+'</div><strong>'+r.precio.toLocaleString('es-MX',{style:'currency',currency:'MXN'})+'</strong><small>MXN por TXT</small></div><h3>'+esc(r.nombre)+'</h3><small>'+esc(r.categoria)+' · '+esc(r.id)+'</small><p>⌖ '+esc(r.localidad)+' · '+esc(r.unidad||r.ads)+'</p><div>'+r.turnos.map(k=>'<span class="tag">'+esc(turno[k])+'</span>').join('')+'</div><div class="week">'+[1,2,3,4,5,6,0].map(i=>'<span aria-label="'+semana[i]+(r.dias.includes(i)?' disponible':' sin oferta')+'" class="'+(r.dias.includes(i)?'on':'')+'">'+semana[i].slice(0,3)+'</span>').join('')+'</div>'+(r.nota?'<p>'+esc(r.nota)+'</p>':'')+'<p>Contacto · '+esc(r.celular)+'</p><a class="wa" target="_blank" rel="noopener noreferrer" href="https://wa.me/52'+esc(r.celular)+'?text='+encodeURIComponent(texto)+'">Solicitar por WhatsApp</a></article>'
+   const foto=r.foto?'<img loading="lazy" referrerpolicy="no-referrer" alt="Foto de '+esc(r.nombre)+'" src="/api/asistencia/foto?'+new URLSearchParams(todas?{vista:'todas',id:r.id}:{fecha:f,turno:t,id:r.id})+'">':''
+   return '<article class="offer"><div class="banner"><div class="avatar">'+iniciales+foto+'</div><strong>'+r.precio.toLocaleString('es-MX',{style:'currency',currency:'MXN'})+'</strong><small>MXN por TXT</small></div><h3>'+esc(r.nombre)+'</h3><small>'+esc(r.categoria)+' · '+esc(r.id)+'</small><p>⌖ '+esc(r.localidad)+' · '+esc(r.unidad||r.ads)+'</p><div>'+r.turnos.map(k=>'<span class="tag">'+esc(turno[k])+'</span>').join('')+'</div><div class="week">'+[1,2,3,4,5,6,0].map(i=>'<span aria-label="'+semana[i]+(r.dias.includes(i)?' disponible':' sin oferta')+'" class="'+(r.dias.includes(i)?'on':'')+'">'+semana[i].slice(0,3)+'</span>').join('')+'</div>'+(r.nota?'<p>'+esc(r.nota)+'</p>':'')+'<p>Contacto · '+esc(r.celular)+'</p>'+(todas?'':'<a class="wa"  target="_blank" rel="noopener noreferrer" href="https://wa.me/52'+esc(r.celular)+'?text='+encodeURIComponent(texto)+'">Solicitar por WhatsApp</a>')+'</article>'
   }).join('')
   cards.querySelectorAll('img').forEach(img=>img.onerror=()=>img.remove())
  }
@@ -127,14 +143,33 @@ function tienda(res,rows,y,f,t){
 function directorio({yo:y,oferta:o,celular,firma},out,q,post,run,cargar,f,t){
  out.innerHTML=catalogoCSS+'<section class="txtMarket"><div class="heroTxt"><small>DIRECTORIO TXT</small><h2>Encuentra quién te cubra</h2>Compara disponibilidad y cotizaciones para el turno que necesitas.</div></section>'
  const market=q('.txtMarket')
+ if(esAdmin(window.SICIPCentral.user)){
+  market.insertAdjacentHTML('beforeend','<details class="ofertasAdmin"><summary>Ver todas las ofertas de TXT</summary><p>Consulta de Administración · Todas las publicaciones, sin filtrar por fecha, turno, categoría ni unidad. La disponibilidad para una fecha se valida en la búsqueda habitual.</p><div class="arow"><input type="search" id="filtroTxt" aria-label="Filtrar publicaciones" placeholder="Nombre, matrícula, categoría, unidad o servicio"><button id="actualizaTxt">Actualizar ofertas</button></div><div id="listaTxt"></div></details>')
+  const box=q('.ofertasAdmin'),filtro=q('#filtroTxt'),lista=q('#listaTxt')
+  const normal=v=>v.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+  let rows=[],version=0
+  const filtrar=()=>tienda(lista,rows.filter(r=>normal([r.nombre,r.id,r.categoria,r.unidad,r.localidad,r.nota].join(' ')).includes(normal(filtro.value.trim()))),null,null,null,true)
+  const cargarTodas=run(async()=>{
+   const actual=++version
+   lista.textContent='Consultando ofertas…'
+   try{
+    const datos=await post({op:'todas'})
+    if(actual===version&&box.open){rows=datos;filtrar()}
+   }catch(e){lista.replaceChildren();throw e}
+  })
+  box.ontoggle=()=>{if(box.open)cargarTodas();else{version++;rows=[];lista.replaceChildren()}}
+  filtro.oninput=filtrar
+  q('#actualizaTxt').onclick=cargarTodas
+ }
  market.insertAdjacentHTML('beforeend',(o?'<button class="danger" id="retira">Retirar mi publicación</button>':''))
  if(o)q('#retira').onclick=run(async()=>{await post({op:'retirar'});await cargar()})
  if(!y){out.insertAdjacentHTML('beforeend','<p>Se requiere plaza de base o contrato de suplente vigente para esta fecha. Verifica tus datos con Personal.</p>');return}
  const checks=(items,key,ids)=>ids.map(i=>'<label><input type="checkbox" name="'+key+'" value="'+i+'" '+(o?.[key].includes(i)?'checked':'')+'> '+items[i]+'</label>').join('')
- market.insertAdjacentHTML('beforeend','<article><h2>'+esc(y.nombre)+' · '+esc(y.id)+'</h2>'+esc([y.categoria,y.unidad,y.ads,y.localidad].join(' · '))+'<p>'+esc(y.turno)+' · '+esc(y.horario)+' · Descansos '+esc(y.dias.map(i=>semana[i]).join(', ')||'por verificar')+'</p><label><input id="conf" type="checkbox"> Confirmo mi categoría y adscripción</label><div class="arow"><select id="loc" aria-label="Localidad"><option value="">Todas las localidades</option>'+opts(Object.keys(coords).sort())+'</select><button id="bus">Buscar disponibilidad</button></div></article><div id="res"><div class="placeholder">Confirma tus datos y busca disponibilidad para ver las ofertas.</div></div><details><summary>¿Quieres que otros trabajadores de SICIP te contacten para solicitarte un TXT?</summary><p>Es voluntario. Puedes retirar tu publicación en cualquier momento. La disponibilidad semanal no autoriza el trámite.</p><label><input type="checkbox" id="ok"> Verifiqué mi horario, descansos y celular</label><div class="arow"><label>Celular <input type="tel" id="cel" maxlength="10" value="'+esc(o?.celular||celular)+'"></label><label>Cotización por TXT en pesos <input id="precio" type="number" min="0" step=".01" value="'+esc(o?.precio)+'"></label></div>Días disponibles<div class="arow">'+checks(semana,'dias',[1,2,3,4,5,6,0])+'</div>Turnos disponibles<div class="arow">'+checks(turno,'turnos',[1,2,3,4,5].map(String))+'</div><textarea id="nota" maxlength="300" placeholder="Observaciones opcionales. Evita datos sensibles.">'+esc(o?.nota)+'</textarea><p><label><input type="checkbox" id="fotoTxt" '+(o?.foto?'checked':'')+'> También autorizo mostrar mi foto de perfil en mis ofertas de TXT. Es opcional.</label></p><p><label><input type="checkbox" id="cons"> Autorizo compartir mi nombre, matrícula, categoría, unidad, adscripción, localidad, celular, disponibilidad, cotización y observaciones con trabajadores de SICIP para gestionar TXT, incluido el contacto por WhatsApp.</label></p><button id="pub">Publicar mi disponibilidad</button></details>')
+ market.insertAdjacentHTML('beforeend','<article><h2>'+esc(y.nombre)+' · '+esc(y.id)+'</h2>'+esc([y.categoria,y.unidad,y.ads,y.localidad].join(' · '))+'<p>'+esc(y.turno)+' · '+esc(y.horario)+' · Descansos '+esc(y.dias.map(i=>semana[i]).join(', ')||'por verificar')+'</p><label><input id="conf" type="checkbox"> Confirmo mi categoría y adscripción</label><div class="arow"><select id="loc" aria-label="Localidad"><option value="">Todas las localidades</option>'+opts(Object.keys(coords).sort())+'</select><button id="bus">Buscar disponibilidad</button></div></article><div id="res"><div class="placeholder">Confirma tus datos y busca disponibilidad para ver las ofertas.</div></div><details><summary>¿Quieres que otros trabajadores de SICIP te contacten para solicitarte un TXT?</summary><p>Es voluntario. Puedes retirar tu publicación en cualquier momento. La disponibilidad semanal no autoriza el trámite.</p><label><input type="checkbox" id="ok"> Verifiqué mi horario, descansos y celular</label><div class="contacto"><label>Celular <input type="tel" id="cel" maxlength="10" value="'+esc(o?.celular||celular)+'"></label><label>Cotización por TXT en pesos <input id="precio" type="number" min="0" step=".01" value="'+esc(o?.precio)+'"></label></div>Días disponibles<div class="checks">'+checks(semana,'dias',[1,2,3,4,5,6,0])+'</div>Turnos disponibles<div class="checks">'+checks(turno,'turnos',[1,2,3,4,5].map(String))+'</div><label class="servicios" for="nota"><b>Observaciones · Servicios con capacitación calificada</b>Indica los servicios para los que tienes capacitación calificada. Evita incluir datos sensibles.<textarea id="nota" rows="3" required maxlength="300" placeholder="Ejemplo: Urgencias y Medicina Interna">'+esc(o?.nota)+'</textarea></label><p><label><input type="checkbox" id="fotoTxt" '+(o?.foto?'checked':'')+'> También autorizo mostrar mi foto de perfil en mis ofertas de TXT. Es opcional.</label></p><p><label><input type="checkbox" id="cons"> Autorizo compartir mi nombre, matrícula, categoría, unidad, adscripción, localidad, celular, disponibilidad, cotización y observaciones con trabajadores de SICIP para gestionar TXT, incluido el contacto por WhatsApp.</label></p><button id="pub">Publicar mi disponibilidad</button></details>')
  const enviar=d=>post({firma,confirmo:q('#conf').checked,...d})
  const values=k=>Array.from(out.querySelectorAll('input[name='+k+']:checked'),x=>x.value)
  q('#pub').onclick=run(async()=>{
+  if(!q('#nota').reportValidity()||!q('#nota').value.trim())throw Error('Indica los servicios para los que tienes capacitación calificada.')
   if(!q('#precio').value)throw Error('Indica tu cotización.')
   await enviar({op:'publicar',foto:q('#fotoTxt').checked,contacto:q('#ok').checked,consentimiento:q('#cons').checked,celular:q('#cel').value,precio:Number(q('#precio').value),nota:q('#nota').value,dias:values('dias').map(Number),turnos:values('turnos')})
   await cargar()
@@ -153,7 +188,7 @@ function directorio({yo:y,oferta:o,celular,firma},out,q,post,run,cargar,f,t){
 }
 const indicadores=r=>'<div class="arow">'+Object.entries({'Plazas':r.plazas,'Esperados':r.esperados,'Ausencias':r.ausencias,'Cubiertas':r.cubiertas,'Sin cubrir':r.pendientes,'Inasistencia':pct(r.indice),'Cobertura':pct(r.cobertura),'Sin jornada vinculada':r.sinRol}).map(([k,v])=>'<div class="akpi '+(k==='Cobertura'?r.color:'')+'">'+k+'<strong>'+v+'</strong></div>').join('')+'</div>'+marca(r)+(r.sinRol?'<p class="jornada-info">Sin jornada vinculada indica que falta el calendario de trabajo y descansos para esa matrícula y plaza. Este dato por sí solo no se cuenta como falta.</p>':'')
 function tablaMetas(i){
- return '<details><summary class="adot '+i.color+'">Ausentismo no programado · '+i.ocupadas+' plazas ocupadas · desde '+mx(i.inicio)+'</summary><div style="overflow:auto"><table><tr><th>Incidencia</th><th>Días</th><th>Porcentaje</th><th>Meta</th></tr>'+i.rubros.map(r=>'<tr class="nivel '+r.color+'"><td class="adot" title="'+alerta[r.color]+'">'+r.nombre+'</td><td>'+r.dias+'</td><td>'+pct(r.valor)+'</td><td>'+pct(r.meta)+'</td></tr>').join('')+'</table></div></details>'
+ return '<details><summary class="adot '+i.color+'">Indicadores quincenales de ausentismo no programado · '+i.ocupadas+' plazas ocupadas · desde '+mx(i.inicio)+'</summary><div style="overflow:auto"><table><tr><th>Incidencia</th><th>Días</th><th>Porcentaje</th><th>Meta</th></tr>'+i.rubros.map(r=>'<tr class="nivel '+r.color+'"><td class="adot" title="'+alerta[r.color]+'">'+r.nombre+'</td><td>'+r.dias+'</td><td>'+pct(r.valor)+'</td><td>'+pct(r.meta)+'</td></tr>').join('')+'</table></div></details>'
 }
 let librerias
 function cartografia(){
@@ -203,19 +238,50 @@ const mapaEstilo=`<style>
 .adi .geoBox .leaflet-attribution-flag{display:none!important}
 @media(max-width:870px){.adi .geoBox{display:block}.adi .geoBox article{max-height:none;margin-top:10px}}
 </style>`
-async function monitor({global:g,unidades:us},out,q){
+async function monitor({global:g,unidades:us},out,q,post,fecha,filtroTurno){
  const sitios=us.filter(x=>sedes[x.clave]?.pos)
  const porClave=new Map(us.map(x=>[x.clave,x]))
  out.innerHTML=mapaEstilo+'<div class="arow"><h2>Red de unidades</h2><input type="search" id="find" placeholder="Buscar por unidad o número" aria-label="Buscar unidad"><button id="all">Vista estatal</button></div><div id="resultU"></div><div class="legend">'+Object.keys(alerta).map(c=>'<b class="adot '+c+'">'+alerta[c]+'</b>').join('')+'</div><div class="geoBox"><div class="geo" role="region" aria-label="Mapa de unidades"></div><article id="detalle" aria-live="polite"></article></div><p style="font-size:13px">Puntos de atención · INEGI, DENUE 2026. Los marcadores con anillo agrupan sedes cercanas. Las unidades sin coordenadas verificadas se consultan por búsqueda.</p><details><summary>Cómo se calcula el semáforo</summary>Ausentismo quincenal al día seleccionado. Días por incidencia ÷ (plazas ocupadas × 15) × 100. Amarillo desde el 80 % de la meta y rojo al superarla. La cobertura diaria se mide por separado. Los registros sin jornada quedan pendientes de validar.</details>'
  const panel=q('#detalle'),geo=q('.geo'),results=q('#resultU')
  let map
+ function secciones(r,clave='',turnoActual=filtroTurno){
+  const tabla=plan=>'<div style="overflow:auto"><table><thead><tr><th>Motivo</th><th>Ausentes</th><th>Con cobertura</th></tr></thead><tbody>'+r.motivos[Number(plan)].map(x=>'<tr><td>'+esc(x.nombre)+'</td><td>'+x.personas+'</td><td>'+x.cubiertas+'</td></tr>').join('')+'</tbody></table></div>'
+  const grupo=(plan,total,cubiertas)=>'<details><summary>Ausentismo '+(plan?'programado':'no programado')+' · '+mx(fecha)+' · '+total+'</summary><p>'+cubiertas+' con cobertura · '+(total-cubiertas)+' sin cubrir</p>'+(total?tabla(plan)+'<button type="button" data-grupo="'+(plan?'plan':'otro')+'" data-key="'+esc(clave)+'" data-turno="'+esc(turnoActual)+'">Ver personas y coberturas</button><p role="alert"></p>':'Sin casos registrados.')+'</details>'
+  return grupo(true,r.programadas,r.cubiertasPlan)+grupo(false,r.ausencias-r.programadas,r.cubiertas-r.cubiertasPlan)+tablaMetas(r.indicador)
+ }
+ panel.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-grupo]')
+  if(!b)return
+  const plan=b.dataset.grupo==='plan',clave=b.dataset.key
+  b.disabled=true
+  const error=b.nextElementSibling
+  error.textContent=''
+  try{
+   const datos=await post({op:'detalle',clave,turno:b.dataset.turno})
+   if(!b.isConnected)return
+   const personas=datos.filter(x=>x.programada===plan)
+   const d=document.createElement('dialog')
+   d.style.cssText='width:min(1080px,95vw);max-height:88vh;border:0;border-radius:16px;padding:20px;color:#153f36'
+   d.innerHTML='<div class="arow"><h2>Ausentismo '+(plan?'programado':'no programado')+'</h2><button type="button" style="margin-left:auto">Cerrar</button></div><p>'+mx(fecha)+' · '+esc(porClave.get(clave)?.nombre||'Estatal')+' · '+esc(turno[Number(b.dataset.turno)]||'Sin turno')+'</p><div class="arow"><input type="search" placeholder="Nombre, matrícula o motivo" aria-label="Filtrar ausentes y suplentes"><select aria-label="Cobertura"><option value="">Toda la lista</option><option value="si">Con cobertura</option><option value="no">Sin cobertura</option></select></div><p data-total></p><div style="overflow:auto;max-height:50vh"><table><thead><tr><th>Persona ausente</th><th>Unidad y servicio</th><th>Motivo</th><th>Quién cubre y modalidad</th></tr></thead><tbody></tbody></table></div>'
+   const input=d.querySelector('input'),sel=d.querySelector('select')
+   const pintar=()=>{
+    const list=personas.filter(x=>(!sel.value||Boolean(x.cobertura)===(sel.value==='si'))&&norm(Object.values(x).join(' ')).includes(norm(input.value.trim())))
+    d.querySelector('[data-total]').textContent=list.length+' de '+personas.length+' personas'
+    d.querySelector('tbody').innerHTML=list.map(x=>'<tr><td>'+esc(x.nombre)+'<br>'+esc(x.id)+' · Plaza '+esc(x.plaza)+'</td><td>'+esc(x.unidad)+'<br>'+esc(x.servicio)+' · '+esc(turno[+x.turno]||'Sin turno')+'</td><td>'+esc(x.motivo)+'</td><td><span class="adot '+(x.cobertura?'verde':'rojo')+'">'+esc(x.cobertura||'Sin cobertura registrada')+'</span></td></tr>').join('')
+   }
+   sel.onchange=input.oninput=pintar
+   d.querySelector('button').onclick=()=>d.close()
+   d.onclose=()=>d.remove()
+   out.append(d);pintar();d.showModal()
+  }catch(err){error.textContent=err.message}finally{b.disabled=false}
+ })
  function estatal(){
-  panel.innerHTML='<small>RESUMEN ESTATAL</small><h2>Baja California Sur</h2><p>Selecciona un punto para consultar la unidad o búscala por nombre.</p>'+indicadores(g)+tablaMetas(g.indicador)
+  panel.innerHTML='<small>RESUMEN ESTATAL</small><h2>Baja California Sur</h2><p>Selecciona un punto para consultar la unidad o búscala por nombre.</p>'+indicadores(g)+secciones(g)
   if(map)map.fitBounds([[22.78,-115.05],[28.12,-109.4]],{padding:[15,15]})
  }
  function detalle(x,zoom=false){
   const a=sedes[x.clave]||{}
-  panel.innerHTML=(a.img?'<img class="fac" src="/sicip-central/mapa-bcs/'+a.img+'" alt="'+esc(x.nombre)+'"><a target="_blank" rel="noopener noreferrer" href="'+esc(a.credito)+'">Fotografía · BCS Noticias ↗</a>':'')+'<h2>'+esc(x.nombre)+'</h2><p>'+esc(a.via||'Ubicación pendiente de verificar')+'</p><b class="adot '+x.indicador.color+'">'+alerta[x.indicador.color]+'</b>'+indicadores(x)+tablaMetas(x.indicador)+x.turnos.map(r=>'<details><summary>'+esc(turno[Number(r.turno)]||'Turno '+r.turno)+' · '+pct(r.cobertura)+' de cobertura</summary>'+indicadores(r)+tablaMetas(r.indicador)+'</details>').join('')
+  panel.innerHTML=(a.img?'<img class="fac" src="/sicip-central/mapa-bcs/'+a.img+'" alt="'+esc(x.nombre)+'">':'')+'<h2>'+esc(x.nombre)+'</h2><p>'+esc(a.via||'Ubicación pendiente de verificar')+'</p><b class="adot '+x.indicador.color+'">'+alerta[x.indicador.color]+'</b>'+indicadores(x)+secciones(x,x.clave)+x.turnos.map(r=>'<details><summary>'+esc(turno[Number(r.turno)]||'Turno '+r.turno)+' · '+pct(r.cobertura)+' de cobertura</summary>'+indicadores(r)+secciones(r,x.clave,r.turno)+'</details>').join('')
   panel.scrollTop=0
   results.replaceChildren()
   if(map&&a.pos){
@@ -259,11 +325,11 @@ function nav(){
  if(!u)return
  for(const [m,sel] of Object.entries({directorio:'[data-worker-pecv-nav]',visita:'[data-coverage-new]',monitor:'[data-central-exams]'})){
   const a=document.querySelector(sel)
-  if(m==='monitor'&&!esAdmin(u)&&!['AREA_PERSONAL','FUERZA_TRABAJO'].includes(u.rol))continue
-  if(!a||document.querySelector('[data-asist="'+m+'"]')||m!=='directorio'&&!esAdmin(u)&&!puede(u,m==='monitor'?'personal.faltas':'jefe.historial'))continue
+  if(m==='monitor'&&!puedeMonitorear(u))continue
+  if(!a||document.querySelector('[data-asist="'+m+'"]')||m!=='directorio'&&!esAdmin(u)&&!puede(u,m==='monitor'?'seguimiento.ausencias':'jefe.historial'))continue
   const b=document.createElement('button')
   b.type='button';b.dataset.asist=m;b.dataset.sicipCustomNav='1';b.dataset.sub='1';b.className=a.className;b.style.cssText=a.style.cssText
-  if(m==='monitor'){delete b.dataset.sub;b.dataset.accessId='personal.faltas'}
+  if(m==='monitor'){delete b.dataset.sub;b.dataset.accessId='seguimiento.ausencias'}
   b.textContent=nombres[m];b.onclick=e=>{e.stopPropagation();abrir(m,b)};a.after(b)
  }
 }

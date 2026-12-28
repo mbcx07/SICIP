@@ -8,7 +8,6 @@ export const sedes={
   ],
   "denue": "174650",
   "via": "5 DE FEBRERO · PUEBLO NUEVO",
-  "credito": "https://www.bcsnoticias.mx/wp-content/uploads/2015/12/imss-la-paz-clinica-1.jpg",
   "img": "36.jpg"
  },
  "QNA-2604719733defc4e": {
@@ -19,7 +18,6 @@ export const sedes={
   ],
   "denue": "180185",
   "via": "MIGUEL HIDALGO Y COSTILLA · LOMAS DEL FARO",
-  "credito": "https://www.bcsnoticias.mx/wp-content/uploads/2019/02/Hospital-General-de-Subzona-con-Medicina-Familiar-26-del-IMSS-CSL.jpg",
   "img": "0.jpg"
  },
  "QNA-5c9c4c06a2ad9381": {
@@ -38,9 +36,7 @@ export const sedes={
    -109.71400394
   ],
   "denue": "168792",
-  "via": "TECNOLOGICO DE LOS CABOS · MONTE REAL",
-  "credito": "https://www.bcsnoticias.mx/wp-content/uploads/2019/04/imss-san-jose-del-cabo-clinica-38.jpg",
-  "img": "32.jpg"
+  "via": "TECNOLOGICO DE LOS CABOS · MONTE REAL"
  },
  "QNA-1851ab1a4568f896": {
   "nombre": "UNIDAD MEDICINA FAM 34",
@@ -50,7 +46,6 @@ export const sedes={
   ],
   "denue": "161434",
   "via": "GENERAL FRANCISCO JOSE MUGICA · EMILIANO ZAPATA",
-  "credito": "https://www.bcsnoticias.mx/wp-content/uploads/2024/10/IMSS-clinica-unidad-medica-familiar-imss-34-la-paz.jpg",
   "img": "17.jpg"
  },
  "MANDO-be042d0e55382f2e": {
@@ -69,7 +64,8 @@ export const sedes={
    -114.04972256
   ],
   "denue": "169340",
-  "via": "EMILIANO ZAPATA · LOMA BONITA"
+  "via": "EMILIANO ZAPATA · LOMA BONITA",
+  "img": "38.jpg"
  },
  "QNA-000d747953eec2c6": {
   "nombre": "HOSP GRAL SUBZONA MF 2",
@@ -100,7 +96,6 @@ export const sedes={
  },
  "QNA-32854ab19d3ecbe0": {
   "nombre": "UNIDAD DE MEDICINA FAMILIAR 40",
-  "credito": "https://www.bcsnoticias.mx/wp-content/uploads/2024/10/clinica-40-imss-la-fuente-la-paz-infraestructura-salud-UMF.jpg",
   "img": "16.jpg"
  },
  "QNA-44895311ef6b4556": {
@@ -218,7 +213,8 @@ export const sedes={
    -111.35411865
   ],
   "denue": "168365",
-  "via": "UGARTE · MISIONEROS"
+  "via": "UGARTE · MISIONEROS",
+  "img": "52.jpg"
  },
  "QNA-c74a74f6b00f0afd": {
   "nombre": "OFNA AUXILIAR NIVEL D",

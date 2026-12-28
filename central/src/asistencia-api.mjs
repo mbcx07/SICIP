@@ -1,6 +1,6 @@
 import {leerFoto} from './foto-perfil.mjs'
 import {cargarIndicador} from './indicador-ausencias.mjs'
-import {puede,esAdmin} from './accesos.mjs'
+import {puedeMonitorear,puede,esAdmin} from './accesos.mjs'
 import {displayName} from './domain.mjs'
 import {extras,coincide,codigo,justificaciones,fechaValida,hoyLocal,coberturasDia,txtDia} from './asistencia-control.mjs'
 import {afin} from './txt-reglas.mjs'
@@ -39,6 +39,16 @@ async function perfiles(db,ids,cob){
 const firma=p=>JSON.stringify([p.plaza,p.horario,p.categoria,p.dias,p.unidad,p.localidad])
 async function directorio(db,u,fecha,op,d,assert){
  const id=u.matricula
+ if(op==='todas'){
+  assert(esAdmin(u),403,'Solo Administración puede consultar todas las ofertas.')
+  const ofertas=await lista(db,`SELECT o.matricula id,o.datos,json_extract(p.json,'$.nombre') nombre
+   FROM txt_ofertas o LEFT JOIN personas p ON p.matricula=o.matricula AND p.corte=${active}
+   WHERE o.consentimiento='TXT-1' ORDER BY o.fecha DESC`)
+  return ofertas.map(({id,nombre,datos})=>{
+   const o=JSON.parse(datos),[,,categoria,,unidad,localidad]=JSON.parse(o.firma)
+   return {id,nombre:displayName(nombre||o.nombre||id),categoria,unidad,localidad,celular:o.celular,precio:o.precio,nota:o.nota,dias:o.dias,turnos:o.turnos,foto:o.foto===true}
+  })
+ }
  if(op==='retirar'){
   await db('DELETE FROM txt_ofertas WHERE matricula=?',id).run()
   return {ok:true}
@@ -58,7 +68,8 @@ async function directorio(db,u,fecha,op,d,assert){
   assert(d.consentimiento===true&&d.contacto===true&&yo.horario&&yo.dias.length,400,'Confirma el horario, los descansos, el celular y la publicación voluntaria.')
   assert(/^\d{10}$/.test(d.celular)&&typeof d.celular==='string'&&Number.isFinite(d.precio)&&d.precio>=0&&d.precio<1000000,400,'Revisa el celular de 10 dígitos y la cotización en pesos.')
   assert(Array.isArray(d.dias)&&d.dias.length&&d.dias.every(x=>Number.isInteger(x)&&x>=0&&x<=6)&&Array.isArray(d.turnos)&&d.turnos.length&&d.turnos.every(x=>turnos.includes(x)),400,'Elige los días y turnos disponibles.')
-  const datos={foto:d.foto===true,firma:firma(yo),dias:d.dias,turnos:d.turnos,celular:d.celular,precio:Math.round(d.precio*100)/100,nota:String(d.nota||'').slice(0,300)}
+  assert(typeof d.nota==='string'&&d.nota.trim()&&d.nota.length<=300,400,'Indica en Observaciones los servicios para los que tienes capacitación calificada.')
+  const datos={nombre:yo.nombre,foto:d.foto===true,firma:firma(yo),dias:d.dias,turnos:d.turnos,celular:d.celular,precio:Math.round(d.precio*100)/100,nota:d.nota.trim()}
   await db("INSERT INTO txt_ofertas VALUES(?,?,'TXT-1',?) ON CONFLICT(matricula) DO UPDATE SET datos=excluded.datos,consentimiento=excluded.consentimiento,fecha=excluded.fecha",id,JSON.stringify(datos),new Date().toISOString()).run()
   return {ok:true}
  }
@@ -84,6 +95,17 @@ async function directorio(db,u,fecha,op,d,assert){
  }
  return resultado.sort((a,b)=>a.precio-b.precio)
 }
+export function ausenciasDia(rows){
+ const personas=new Map()
+ for(const r of rows){
+  if(!r.id||!r.trabaja||!r.ausente)continue
+  const anterior=personas.get(r.id)
+  if(anterior&&(!r.cobertura||anterior.cobertura))continue
+  const programada=r.claves.some(k=>['V','B','C','T'].includes(k))||/maternidad/i.test(r.motivo)
+  personas.set(r.id,{id:r.id,nombre:r.nombre,plaza:r.plaza,unidad:r.unidadNombre||'Sin unidad homologada',turno:r.turno,servicio:r.servicio,motivo:r.motivo,cobertura:r.cobertura,programada})
+ }
+ return [...personas.values()].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'))
+}
 export function resumen(rows){
  const asignadas=new Set(rows.map(x=>x.plaza)).size
  const unicos=new Map()
@@ -96,8 +118,15 @@ export function resumen(rows){
   indice:esperados?100*ausencias/esperados:null,cobertura:ausencias?100*cubiertas/ausencias:null,
   color:!ausencias?'gris':cubiertas===ausencias?'verde':cubiertas?'amarillo':'rojo'}
 }
+const tiposDiarios={
+ '39':'Licencia sin sueldo','71':'Licencia sin sueldo','62':'Licencia con sueldo','64':'Licencia con sueldo','65':'Licencia con sueldo','66':'Licencia con sueldo',
+ '67':'Incapacidad por enfermedad general','67A':'Incapacidad por enfermedad general','67R':'Incapacidad por enfermedad general','68':'Incapacidad por maternidad','69':'Incapacidad por riesgo de trabajo',
+ '72':'Falta injustificada','63':'Vacaciones',PAV:'Permiso a cuenta de vacaciones','87':'Beca','83':'Comisión','84':'Comisión de capacitación','90':'Comisión cláusula 42','90R':'Comisión cláusula 42'
+}
 async function incidencias(db,fecha){
  const eventos=new Map(),agregar=(id,tipo,clave=codigo(tipo))=>{
+  if(Object.hasOwn(tiposDiarios,tipo))tipo=tiposDiarios[tipo]
+  if(!clave)clave=/^falta( injustificada)?$/i.test(tipo)?'F':codigo(tipo)
   if(!clave)return
   if(!eventos.has(id))eventos.set(id,new Map())
   eventos.get(id).set(clave,tipo)
@@ -117,7 +146,7 @@ async function reporte(db,fecha,unidad){
  const txt=await txtDia(db,fecha)
  const nombres=new Map((await lista(db,`SELECT matricula,json_extract(json,'$.nombre') nombre FROM personas WHERE corte=${active} AND matricula IN (SELECT value FROM json_each(?))`,JSON.stringify([...txt.map(t=>t.sustituto),...cob.map(c=>c.suplente)]))).map(x=>[x.matricula,displayName(x.nombre)]))
  const nombresTipo={TIEMPO_EXTRA:'Tiempo extra',CONTRATO:'Sustitución',NIVELACION:'Nivelación',GUARDIA_FESTIVA:'Guardia'}
- const suplencia=(tipo,id)=>tipo+' · '+(nombres.get(id)||id)
+ const suplencia=(tipo,id)=>(tipo||'Cobertura')+' · '+(nombres.has(id)?nombres.get(id)+' ('+id+')':id||'Sin matrícula')
  const roles=new Map()
  for(const x of await lista(db,`SELECT matricula,inicio,fin,rol FROM vacaciones_roles_madre r WHERE carga=(SELECT value FROM settings WHERE key='roles_madre_2027') AND substr(periodo,4,2) NOT IN ('07','08') AND inicio<=? AND fin>=date(?,'-30 days') AND NOT EXISTS (SELECT 1 FROM vacaciones_registros v WHERE v.matricula=r.matricula AND v.estado IN ('AUTORIZADA','CAPTURADA_SIAP','SUSTITUIDA') AND coalesce(json_extract(v.plan,'$.madre.inicio'),json_extract(v.plan,'$.inicio'))=r.inicio) ORDER BY inicio`,fecha,fecha))roles.set(x.matricula,x)
  const ajustes=new Map(),unidadesDepto=new Map()
@@ -157,6 +186,7 @@ async function reporte(db,fecha,unidad){
   r.cobertura=[...new Set([...(t?[suplencia('TXT',t.sustituto)]:[]),...c.map(x=>suplencia(nombresTipo[x.tipo],x.suplente))])].join(' · ')
   for(const x of c)if(x.motivo!=='6TO_Y_7MO'&&x.titular!==x.suplente&&codigo(x.motivo))motivos.set(codigo(x.motivo),x.motivo)
   r.trabaja=!!(r.ciclo?.[(dia(fecha)+6)%7]==='1'||c.some(x=>x.tipo==='GUARDIA_FESTIVA'&&x.titular===x.suplente))
+  if([...motivos.keys()].some(k=>k!=='P'&&k!=='F'))motivos.delete('F')
   r.falta=v?.estado==='F'&&![...motivos.keys()].some(k=>k!=='P')
   if(r.falta)motivos.set('F','Falta')
   r.claves=[...motivos.keys()]
@@ -175,9 +205,15 @@ export async function asistenciaAPI(request,env,{session,body,run,json,assert,ac
  const url=new URL(request.url),modo=url.pathname.split('/').pop()
  if(modo==='foto'&&request.method==='GET'){
   const {fecha,turno,id}=Object.fromEntries(url.searchParams)
+  if(url.searchParams.get('vista')==='todas'){
+   assert(esAdmin(u),403,'Se requiere Administración.')
+   const permiso=await db("SELECT datos FROM txt_ofertas WHERE matricula=? AND consentimiento='TXT-1'",id||'').first()
+   assert(permiso&&JSON.parse(permiso.datos).foto===true,404,'Foto no disponible.')
+  }else{
   assert(fechaValida(fecha)&&fecha>=hoyLocal()&&id,400,'Fecha o perfil inválido.')
   const [r]=await directorio(db,u,fecha,'foto',{id,turno},assert)
   assert(r?.foto,404,'Foto no disponible.')
+  }
   const p=await db('SELECT json FROM personas WHERE corte='+active+' AND matricula=?',id).first()
   return leerFoto(env,run,account,id,JSON.parse(p?.json||'{}'))
  }
@@ -185,21 +221,37 @@ export async function asistenciaAPI(request,env,{session,body,run,json,assert,ac
  const d=await body(request,6000),fecha=d.fecha||hoyLocal()
  assert(fechaValida(fecha),400,'Fecha inválida.')
  if(modo==='directorio'){
-  assert(['perfil','buscar','publicar','retirar'].includes(d.op),400,'Acción inválida.')
+  assert(['perfil','buscar','publicar','retirar','todas'].includes(d.op),400,'Acción inválida.')
   if(d.op==='buscar'||d.op==='publicar')assert(fecha>=hoyLocal(),400,'Selecciona hoy o una fecha futura.')
   return json(await directorio(db,u,fecha,d.op,d,assert))
  }
  const admin=esAdmin(u),personal=['AREA_PERSONAL','FUERZA_TRABAJO'].includes(u.rol)
  const monitor=modo==='monitor'
  assert(monitor||modo==='visita',404,'Módulo no disponible.')
- assert(admin||(monitor?personal&&puede(u,'personal.faltas'):(personal||u.rol==='JEFE_SERVICIO')&&puede(u,'jefe.historial')),403,'No tienes acceso al reporte solicitado.')
+ assert(admin||(monitor?puedeMonitorear(u):(personal||u.rol==='JEFE_SERVICIO')&&puede(u,'jefe.historial')),403,'No tienes acceso al reporte solicitado.')
  const propia=await db('SELECT unidad FROM personal_unidades p JOIN unidades_servicio s ON s.clave=p.unidad AND s.activo=1 WHERE matricula=?',u.matricula).first()
  const unidad=monitor?'':admin&&d.unidad?d.unidad:propia?.unidad
  if(!monitor)assert(unidad,409,'Falta asignar tu unidad en Personal.')
  const grupos=await reporte(db,fecha,unidad)
  const filtrar=rows=>rows.filter(x=>!d.turno||d.turno===x.turno)
  if(monitor){
-  const indicador=await cargarIndicador(db,fecha),metricas=rows=>({...resumen(rows),indicador:indicador(rows)})
+  if(d.op==='detalle'){
+   const rows=filtrar(grupos.filter(g=>!d.clave||g.clave===d.clave).flatMap(g=>g.rows))
+   return json(ausenciasDia(rows))
+  }
+  const indicador=await cargarIndicador(db,fecha),metricas=rows=>{
+   const datos=resumen(rows)
+   const listaDia=ausenciasDia(rows),plan=listaDia.filter(x=>x.programada)
+   const motivos=[new Map(),new Map()]
+   for(const x of listaDia){
+    const items=motivos[Number(x.programada)]
+    const item=items.get(x.motivo)||{nombre:x.motivo,personas:0,cubiertas:0}
+    item.personas++
+    if(x.cobertura)item.cubiertas++
+    items.set(x.motivo,item)
+   }
+   return {...datos,motivos:motivos.map(m=>[...m.values()]),programadas:plan.length,cubiertasPlan:plan.filter(x=>x.cobertura).length,indicador:indicador(rows)}
+  }
   const general=filtrar(grupos.flatMap(x=>x.rows))
   return json({global:metricas(general),unidades:grupos.map(({rows,...g})=>{
    const list=filtrar(rows)
