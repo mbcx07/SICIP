@@ -21,7 +21,7 @@ function menuGestor(central){
   panel.dataset.sicipModulePanel='permisos-unidad'
   panel.innerHTML=`<header class="coverage-head"><div><p>Administrador especial</p><h1>Asignar permisos de mi unidad</h1></div></header>
   <form class="coverage-card"><label>Matrícula del trabajador<input name="matricula" required maxlength="40" autocomplete="off"></label>
-  <div class="coverage-actions"><button class="primary">Consultar permisos</button></div></form>
+  <div class="coverage-actions"><button type="submit" class="primary">Consultar permisos</button></div></form>
   <div data-editor></div><p role="status" aria-live="polite"></p>`
   window.SICIPModuleHost.mount(panel,boton)
   const form=panel.querySelector('form'),editor=panel.querySelector('[data-editor]'),status=panel.querySelector('[role=status]')
@@ -41,7 +41,7 @@ function menuGestor(central){
      const lista=m.hijos.filter(h=>operativos.includes(h.id))
      return lista.length?`<fieldset class="admin-access-group"><legend>${m.nombre}</legend>
      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:10px">${lista.map(h=>`<label style="display:flex;align-items:center;gap:8px"><input style="width:18px;height:18px" type="checkbox" value="${h.id}" ${c.accesos.includes(h.id)?'checked':''}>${h.nombre}</label>`).join('')}</div></fieldset>`:''
-    }).join('')}<div class="coverage-actions"><button class="primary">Guardar permisos</button></div></form>`
+    }).join('')}<div class="coverage-actions"><button type="submit" class="primary">Guardar permisos</button></div></form>`
     editor.querySelector('h2').textContent=c.nombre+' · '+c.matricula
     editor.querySelector('p').textContent=c.unidad
     let key=crypto.randomUUID()

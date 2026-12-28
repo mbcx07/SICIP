@@ -6,7 +6,7 @@ import {iniciarOrdenMenu,mountOrdenMenu} from './menu-orden-client.mjs';
 import {mountCatalogoRecepcion,mountSupervisionCalculos} from './admin-catalogos-client.mjs';
 import {mountUnidadesAdmin,iniciarUnidades,filtrarDocumentos} from './unidades-client.mjs';
 import {mountCuentaPersonal} from './admin-personal-client.mjs';
-import {iniciarAccesos} from './accesos-client.mjs';
+import {iniciarAccesos} from './accesos-client.mjs?v=20261228-gestor';
 import {puede} from './accesos.mjs';
 import {TC,tcKey,searchKey,legacyPerson,legacyPlaza,displayName,categoriaMedica} from './domain.mjs';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

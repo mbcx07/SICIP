@@ -14,7 +14,7 @@ if (ROOT/'public/examenes').exists():
 for name in ['draft-bcs-client.mjs','draft-admin-client.mjs','trabajador-search-client.mjs','campana25n-client.mjs','campana25n-domain.mjs','inicio-render.mjs','draft-enfermeria-client.mjs','cuadro-perfil-client.mjs','convocatorias-client.mjs','session-client.mjs','client.mjs','domain.mjs','bootstrap.js','normalize-worker.js','admin-personal-client.mjs','accesos.mjs','accesos-client.mjs','unidades-client.mjs','inicio-client.mjs','admin-catalogos-client.mjs','firmantes-client.mjs','tarjeton-client.mjs','portal-asistencia.mjs','documento-visor.mjs','foto-client.mjs','menu-orden-client.mjs']:shutil.copy2(ROOT/'src'/name,public/name)
 subprocess.run(['node',str(ROOT/'scripts/patch-bundle.mjs'),str(a.out/'assets/index-C_U711P-.js')],check=True)
 for html in [a.out/'index.html',a.out/'pases/index.html',a.out/'fuerza-trabajo/calculadora-nivelacion.html']:
- s=html.read_text();tag='<script src="/sicip-central/bootstrap.js?v=20261228-txt-oferta"></script><link rel="stylesheet" href="/sicip-central/trabajador-search.css?v=20261201-draft-bcs-modulo"><link rel="stylesheet" href="/sicip-central/central.css?v=20261201-draft-bcs-modulo">'
+ s=html.read_text();tag='<script src="/sicip-central/bootstrap.js?v=20261228-gestor"></script><link rel="stylesheet" href="/sicip-central/trabajador-search.css?v=20261201-draft-bcs-modulo"><link rel="stylesheet" href="/sicip-central/central.css?v=20261201-draft-bcs-modulo">'
  s=s.replace('<head>','<head>'+tag,1) if '<head>' in s else s.replace('<head\n','<head\n'+tag,1)
  s=re.sub(r'(?<!bootstrap\.js)\?v=[A-Za-z0-9_-]+','?v=20261201-draft-bcs-modulo',s);html.write_text(s)
 # The calculator must not prefer a hardcoded 2026003 payroll over the active cut.
