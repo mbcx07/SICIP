@@ -120,7 +120,7 @@ const catalogoCSS=`<style>
 .adi .week span{border-radius:10px;padding:7px 0;text-align:center;flex:1;font-size:12px;background:#f0f2f2;color:#596c65}
 .adi .week span.on{background:#006a4d;color:white;font-weight:bold}
 .adi .offer .wa{display:block;text-align:center;border-radius:25px;background:#063f33;color:white;padding:13px;margin-top:auto}
-.adi .offer .weekTitle{margin-top:12px;font-size:14px}
+.adi .offer .weekTitle,.adi .offer p.offerField{margin:6px 0;font-size:14px;text-align:left}.adi .offer p.offerField b{font-weight:700;color:#113c30}.adi .offer p.offerField:last-of-type{margin-bottom:16px;white-space:pre-wrap}
 .adi .txtMarket article.offer a.wa{position:static;cursor:pointer}
 .adi .offer .wa::after{content:"";position:absolute;inset:0;z-index:2;border-radius:20px}
 .adi .offer .wa:focus-visible::after{outline:3px solid #007651;outline-offset:-4px}
@@ -138,7 +138,7 @@ function tienda(res,rows,y,f,t,todas=false){
    const consulta=new URLSearchParams(todas?{vista:'todas',id:r.id}:{fecha:f,turno:t,id:r.id})
    const iniciales=esc(r.nombre.split(/\s+/).filter(n=>n.length>2).slice(0,2).map(n=>n[0]).join('').toUpperCase())
    const foto=r.foto?'<img loading="lazy" referrerpolicy="no-referrer" alt="Foto de '+esc(r.nombre)+'" src="/api/asistencia/foto?'+consulta+'">':''
-   return '<article class="offer"><div class="banner"><div class="avatar">'+iniciales+foto+'</div><strong>'+r.precio.toLocaleString('es-MX',{style:'currency',currency:'MXN'})+'</strong><small>MXN por TXT</small></div><h3>'+esc(r.nombre)+'</h3><small>'+esc(r.categoria)+' · '+esc(r.id)+'</small><p>⌖ '+esc(r.localidad)+' · '+esc(r.unidad||r.ads)+'</p><b class="weekTitle">Turno disponible</b><div>'+r.turnos.map(k=>'<span class="tag">'+esc(turno[k])+'</span>').join('')+'</div><b class="weekTitle">Días disponibles para hacer TXT</b><div class="week">'+[1,2,3,4,5,6,0].map(i=>'<span aria-label="'+semana[i]+(r.dias.includes(i)?' disponible':' sin oferta')+'" class="'+(r.dias.includes(i)?'on':'')+'">'+semana[i].slice(0,3)+'</span>').join('')+'</div><b class="weekTitle">Experiencia</b><p>'+esc(r.nota||'Sin información')+'</p><a class="wa" aria-label="Solicitar TXT por WhatsApp a '+esc(r.nombre)+'" rel="noreferrer" href="/api/asistencia/contacto?'+consulta+'">Solicitar por WhatsApp</a></article>'
+   return '<article class="offer"><div class="banner"><div class="avatar">'+iniciales+foto+'</div><strong>'+r.precio.toLocaleString('es-MX',{style:'currency',currency:'MXN'})+'</strong><small>MXN por TXT</small></div><h3>'+esc(r.nombre)+'</h3><small>'+esc(r.categoria)+' · '+esc(r.id)+'</small><p>⌖ '+esc(r.localidad)+' · '+esc(r.unidad||r.ads)+'</p><p class="offerField"><b>Turnos disponibles:</b> '+r.turnos.map(k=>esc(turno[k])).join(', ')+'</p><b class="weekTitle">Días disponibles para hacer TXT</b><div class="week">'+[1,2,3,4,5,6,0].map(i=>'<span aria-label="'+semana[i]+(r.dias.includes(i)?' disponible':' sin oferta')+'" class="'+(r.dias.includes(i)?'on':'')+'">'+semana[i].slice(0,3)+'</span>').join('')+'</div><p class="offerField"><b>Experiencia:</b> '+esc(r.nota||'Sin información')+'</p><a class="wa" aria-label="Solicitar TXT por WhatsApp a '+esc(r.nombre)+'" rel="noreferrer" href="/api/asistencia/contacto?'+consulta+'">Solicitar por WhatsApp</a></article>'
   }).join('')
   cards.querySelectorAll('img').forEach(img=>img.onerror=()=>img.remove())
  }
