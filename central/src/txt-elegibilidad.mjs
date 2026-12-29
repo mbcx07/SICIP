@@ -23,3 +23,13 @@ export function reglaTurno(a,b,f,{descansa=false,velada=false,fijo=''}={}){
  }else if(a?.turno===b.turno&&!libre)return 'El mismo turno solo procede en descanso del sustituto (inciso E).'
  return ''
 }
+
+// Solo es justificable la coincidencia de turnos del padrón sin nivelación vigente.
+export function bloqueoJustificable(a,b,f,d){
+ if(!a?.turno||a.turno!==b?.turno||a.nivelacion||b.nivelacion)return false
+ return !!reglaTurno(a,b,f,d)&&!reglaTurno(null,b,f,d)
+}
+export function validarTurnoTxt(a,b,f,d){
+ if(d.excepcionTurno?.trim()&&bloqueoJustificable(a,b,f,d))return ''
+ return reglaTurno(a,b,f,d)
+}

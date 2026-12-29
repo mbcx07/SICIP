@@ -1,5 +1,5 @@
 import {convenioTxt} from './txt-convenio-client.mjs'
-import {impedimentoTxt,reglaTurno,diasTxt} from './txt-elegibilidad.mjs'
+import {impedimentoTxt,reglaTurno,bloqueoJustificable,diasTxt} from './txt-elegibilidad.mjs'
 import {sugerirTraslape} from './txt-horarios.mjs'
 import {panelPersonal} from './panel-personal.mjs'
 import {modal} from './recepcion-edit-client.mjs'
@@ -80,6 +80,11 @@ window.SICIPTXT=button=>{
  <p data-bloqueo role="alert" style="color:#a21821;font-weight:bold"></p>
  <section class="coverage-card"><label>Fecha de sustitución<input type="date" name="DIATXT" required></label>
  <small>Al elegir a la persona se sugiere el siguiente día hábil. Revisa la fecha y los datos de ambas plazas antes de imprimir.</small></section><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:10px">${roles.map(persona).join('')}</div>
+ <section class="coverage-card" data-excepcion-turno hidden>
+ <strong style="color:#962030">Bloqueo por coincidencia de turno</strong>
+ <p>No se encontró una solicitud de nivelación para este día. Si el turno real es distinto, explica el cambio y verifica los minutos de traslape de los horarios efectivos.</p>
+ <label>Justificación para liberar el bloqueo<textarea name="excepcionTurno" minlength="10" maxlength="1000" disabled></textarea></label>
+ </section>
  <section class="coverage-card"><h3>Datos de la sustitución</h3>
 
  <label>Motivo del trámite administrativo<select name="MOTIVOTXT" required>${options(catalogo.MOTIVOTXT)}</select></label>
@@ -131,11 +136,20 @@ window.SICIPTXT=button=>{
   if(noche)f.descansa.checked=false
   f.fijo.disabled=b?.fijo!=null
   if(f.fijo.disabled)f.fijo.value=b.fijo
-  const bloqueo=impedimentoTxt(a,b)||reglaTurno(a,b,f.DIATXT.value,{descansa:f.descansa.checked,velada:f.velada.checked,fijo:f.fijo.value})
+  const condiciones={descansa:f.descansa.checked,velada:f.velada.checked,fijo:f.fijo.value}
+  const impedimento=impedimentoTxt(a,b)
+  const excepcion=!impedimento&&bloqueoJustificable(a,b,f.DIATXT.value,condiciones)
+  const campo=f.excepcionTurno
+  $('[data-excepcion-turno]').hidden=!excepcion
+  campo.disabled=!excepcion
+  campo.required=excepcion
+  if(!excepcion)campo.value=''
+  const bloqueo=impedimento||(excepcion?(campo.value.trim().length<10?'Mismo turno. Completa la justificación de al menos 10 caracteres para continuar.':''):reglaTurno(a,b,f.DIATXT.value,condiciones))
   for(const el of form.querySelectorAll('[data-bloqueo]'))el.textContent=bloqueo
   form.querySelector('button.primary').disabled=!!bloqueo
   return bloqueo
  }
+ f.excepcionTurno.oninput=revisar
  const firmantes=['RESPSERV','JEFEPERS','REPSIND']
  function actualizar(){
   revisar()
@@ -157,6 +171,10 @@ window.SICIPTXT=button=>{
    if(rechazo)info.textContent=rechazo
    info.style.color=rechazo||role==='TITULAR'&&(libre||a.faltas>1)?'#b42318':'#00543c'
   }
+  if(!f.excepcionTurno.disabled){
+   if(!f.excepcionTurno.value)f.traslape.value=''
+   return
+  }
   f.traslape.value=datos.TITULAR&&datos.SUST?sugerirTraslape(f.HORTITULAR.value,f.HORSUST.value,f.descansa.checked||(f.velada.checked&&f.TURNSUST.value==='NOCTURNO'&&f.TURNTITULAR.value==='NOCTURNO')):''
  }
  for(const role of roles){
@@ -166,13 +184,15 @@ window.SICIPTXT=button=>{
    const t=++n
    cargando.delete(role)
    delete datos[role]
+   f.excepcionTurno.value=''
+   revisar()
    if(!numero)plaza.replaceChildren()
    if(!fechaNueva){
     for(const k of ['verificado','asistencia','sancion','retiro','certifica','autonoma','contratoExterno'])f[k].checked=false
     if(role==='SUST')f.jornadas.value=''
    }
    info.textContent=''
-   f['TURN'+role].disabled=false
+   f['TURN'+role].disabled=f['HOR'+role].disabled=false
    f['CICLO'+role].value=''
    f['HOR'+role].querySelector('[data-auto]')?.remove()
    for(const [,k] of campos.slice(2))f[clave(k,role)].value=''
@@ -191,6 +211,7 @@ window.SICIPTXT=button=>{
     const a=await api('?'+new URLSearchParams({persona:p.matricula,fecha:f.DIATXT.value,rol:role,plaza:numero}))
     if(n!==t)return
     if(!f.DIATXT.value&&a.fecha)f.DIATXT.value=a.fecha
+    if(fechaNueva&&!a.plazas)plaza.replaceChildren()
     if(a.plazas){
      plaza.innerHTML='<label>Plaza a utilizar<select required><option value="">Selecciona…</option></select></label>'
      const select=plaza.querySelector('select')
@@ -206,6 +227,8 @@ window.SICIPTXT=button=>{
     }
     for(const [k,v] of Object.entries({CAT:a.categoria,ADS:a.adscripcion,DESC:a.descanso,TURN:a.turno,HOR:a.horario,JORN:a.jornada,CICLO:a.ciclo}))f[clave(k,role)].value=v||''
     f['TURN'+role].disabled=!!a.turno
+    f['HOR'+role].disabled=!!(a.nivelacion&&a.horario)
+    f[clave('ADS',role)].readOnly=!!a.nivelacion
     f['CAT'+role].readOnly=true
     if(role==='TITULAR'){
      if(a.tc===8&&a.ingreso&&a.fecha){
@@ -234,7 +257,7 @@ window.SICIPTXT=button=>{
  f.DIATXT.onchange=()=>{
   for(const k of ['verificado','asistencia','sancion','retiro','contratoExterno'])f[k].checked=false
   f.jornadas.value=''
-  for(const role of roles)if(pick[role].selected)recargar[role](pick[role].selected,$('[data-plaza='+role+'] select')?.value||'',true)
+  for(const role of roles)if(pick[role].selected)recargar[role](pick[role].selected,'',true)
  }
  async function load(more=false){
   const t=++seq
@@ -247,7 +270,7 @@ window.SICIPTXT=button=>{
    $('[data-more]').hidden=list.length<50
    d.querySelectorAll('[data-evidence]').forEach(b=>b.onclick=()=>{
     const r=rows[b.dataset.evidence]
-    modal('Supervisión · TXT-'+r.FOLIO,`<p>Registro de ${esc(r.emisor)} · ${esc(r.registrado)}</p><b>${esc(r.MOTIVOTXT)}</b><p>${esc(r.JUSTIFICA)}</p><p>${esc(r.soporte)} · ${esc(r.regla)} · ${esc(r.fundamento)}</p><img style="max-width:100%" alt="Captura del error nacional" src="/api/txt?evidencia=${r.FOLIO}">`)
+    modal('Supervisión · TXT-'+r.FOLIO,`<p>Registro de ${esc(r.emisor)} · ${esc(r.registrado)}</p><b>${esc(r.MOTIVOTXT)}</b><p>${esc(r.JUSTIFICA)}</p>${r.excepcionTurno?'<p><b>Justificación por mismo turno</b></p><p>'+esc(r.excepcionTurno)+'</p>':''}<p>${esc(r.soporte)} · ${esc(r.regla)} · ${esc(r.fundamento)}</p><img style="max-width:100%" alt="Captura del error nacional" src="/api/txt?evidencia=${r.FOLIO}">`)
    })
    d.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>imprimir(rows[b.dataset.copy]))
    d.querySelectorAll('[data-void]').forEach(b=>b.onclick=()=>{
@@ -275,6 +298,7 @@ window.SICIPTXT=button=>{
    if(!datos[role])return msg('Verifica la plaza de ambos trabajadores.')
    data['TURN'+role]=datos[role].turno||f['TURN'+role].value
    data['PLAZA'+role]=datos[role].plaza
+   data['HOR'+role]=f['HOR'+role].value
    data['MAT'+role]=pick[role].selected.matricula
   }
   const b=form.querySelector('button.primary');b.disabled=true

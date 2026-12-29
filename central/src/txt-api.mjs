@@ -1,6 +1,7 @@
+import {nivelacionTxt} from './txt-nivelacion.mjs'
 import {validarDiaTxt} from './asistencia-control.mjs'
 import {validarSemana} from './txt-semana.mjs'
-import {turnoTxt,impedimentoTxt} from './txt-elegibilidad.mjs'
+import {turnoTxt,impedimentoTxt,bloqueoJustificable} from './txt-elegibilidad.mjs'
 import {validarTxt,validarPadron,siguienteTxt,ausenciasTxt} from './txt-reglas.mjs'
 import {puede,esAdmin} from './accesos.mjs'
 import {jornadaPersonal,jornadaPersonalPorPlaza} from './personal-jornadas.mjs'
@@ -33,7 +34,9 @@ export async function txtAPI(request,env,{session,account,cleanUser,run,assert,b
   const tc=Number(p.tipo_contratacion_codigo??p.tipo_contratacion_clave)
   const contratos=tc===8&&fecha?(await db(`SELECT payload FROM contrataciones WHERE estado IN ('ENVIADA','AUTORIZADA','RECIBIDA','PAGADA') AND json_extract(payload,'$.tipo')='CONTRATO' AND json_extract(payload,'$.suplente')=? AND json_extract(payload,'$.inicio')<=? AND json_extract(payload,'$.fin')>=? LIMIT 2`,id,fecha,fecha).all()).results:[]
   const contrato=contratos.length===1?JSON.parse(contratos[0].payload):null
+  const nivel=tc===2?await nivelacionTxt(db,id,fecha,r.corte,assert):null
   const lista=(await db('SELECT departamento,json,plaza FROM plazas WHERE corte=? AND ocupante=? ORDER BY plaza',r.corte,id).all()).results
+  if(nivel)lista.splice(0,lista.length,nivel.z)
   if(contrato?.plaza){
    const destino=await db('SELECT departamento,json,plaza FROM plazas WHERE corte=? AND plaza=?',r.corte,contrato.plaza).first()
    if(destino)lista.splice(0,lista.length,destino)
@@ -45,15 +48,15 @@ export async function txtAPI(request,env,{session,account,cleanUser,run,assert,b
   const z=lista.find(z=>z.plaza===numero)||lista[0]
   assert(!numero||numero===z?.plaza,409,'La plaza cambió. Vuelve a seleccionar al trabajador.')
   const plaza=JSON.parse(z?.json||'{}')
-  const jornada=lista.length>1?await jornadaPersonalPorPlaza(env,run,id,r.corte,z.plaza):await jornadaPersonal(env,run,id,r.corte,z?.plaza||'')
-  const dias=contrato?.descansos_titular??jornada?.payload?.descansos?.map(n=>(n+1)%7)
+  const jornada=nivel?null:lista.length>1?await jornadaPersonalPorPlaza(env,run,id,r.corte,z.plaza):await jornadaPersonal(env,run,id,r.corte,z?.plaza||'')
+  const dias=nivel?.dias??contrato?.descansos_titular??jornada?.payload?.descansos?.map(n=>(n+1)%7)
   const turno=turnoTxt(plaza.turno_codigo)
   const ciclo=({2:'O',4:'D',5:'F'})[dias?.length]
   const categoria=String((tc===8?p.categoria_padron:plaza.categoria)||p.categoria_padron||plaza.categoria||p.puesto_padron||'').trim()
-  const horario=String(contrato?.horario||plaza.horario||'').trim()
+  const horario=String(nivel?.horario||contrato?.horario||plaza.horario||'').trim()
   const j=categoria.match(/(?:^|\s)(65|80)$/)
   const adscripcion=z?.departamento||p.departamento_padron||p.departamento||''
-  const perfil={turno,ciclo,dias,fijo:jornada?.payload?.descanso_fijo,ingreso:p.fecha_ingreso,corte:r.corte,activo:Number(p.status_codigo)===1,tc,nombre:displayName(p.nombre),categoria,adscripcion,horario,jornada:j?.[1]||'',plaza:z?.plaza||'',fecha,contrato:!!contrato,
+  const perfil={nivelacion:nivel?.solicitud,turno,ciclo,dias,fijo:jornada?.payload?.descanso_fijo,ingreso:p.fecha_ingreso,corte:r.corte,activo:Number(p.status_codigo)===1,tc,nombre:displayName(p.nombre),categoria,adscripcion,horario,jornada:j?.[1]||'',plaza:z?.plaza||'',fecha,contrato:!!contrato,
    descanso:[1,2,3,4,5,6,0].filter(n=>dias?.includes(n)).map(n=>['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][n]).join(' y ')}
   if(rol==='TITULAR'){
    if(adscripcion){
@@ -117,6 +120,13 @@ export async function txtAPI(request,env,{session,account,cleanUser,run,assert,b
  for(const role of ['TITULAR','SUST']){
   const id=d['MAT'+role],p=await persona(id,d['PLAZA'+role],d.DIATXT)
   data['PLAZA'+role]=p.plaza
+  if(p.nivelacion){
+   data['nivelacion'+role]=p.nivelacion
+   assert(!p.horario||p.horario===d['HOR'+role],409,'Verifica el horario de la nivelación.')
+   d[role==='TITULAR'?'ADSCTITULAR':'ADSSUST']=p.adscripcion
+   if(p.jornada)d['JORN'+role]=p.jornada
+   if(p.descanso)d['DESC'+role]=p.descanso
+  }
   personas.push(p)
   assert(p.categoria&&p.categoria===d['CAT'+role]?.trim(),400,'La categoría debe coincidir con el padrón.')
   data['MAT'+role]=id;data['NOM'+role]=p.nombre
@@ -146,6 +156,11 @@ export async function txtAPI(request,env,{session,account,cleanUser,run,assert,b
  const filas=locales.results.map(r=>JSON.parse(r.datos))
  const bloqueo=impedimentoTxt(...personas)
  assert(!bloqueo,400,bloqueo)
+ if(bloqueoJustificable(...personas,data.DIATXT,data)){
+  const motivo=typeof d.excepcionTurno==='string'?d.excepcionTurno.trim():''
+  assert(motivo.length>=10&&motivo.length<=1000,400,'Bloqueo por mismo turno. Justifica el cambio de turno y el horario efectivo.')
+  data.excepcionTurno=motivo
+ }
  validarTxt(data,fecha,filas,assert)
  await validarPadron(db,personas,data,assert)
  await validarDiaTxt(db,data,assert)

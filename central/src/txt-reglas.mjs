@@ -1,4 +1,4 @@
-import {reglaTurno} from './txt-elegibilidad.mjs'
+import {validarTurnoTxt} from './txt-elegibilidad.mjs'
 import {diasInhabilesRecepcion} from './recordatorios-quincena.mjs'
 import {revisarEscalafon,claveEscalafon} from './nivelacion-escalafones.mjs'
 import {consulta} from './cobertura-consulta.mjs'
@@ -38,12 +38,12 @@ export function validarTxt(d,hoy,filas,assert){
  assert(previo(f)===hoy,400,'El convenio exige presentación el día hábil previo. Para esta fecha corresponde el '+previo(f)+'.')
  const semana=Date.parse(f)-((dow(f)+6)%7)*dia
  for(const role of ['TITULAR','SUST'])assert(topes(f)[d['CICLO'+role]],400,'Revisa la frecuencia de ambas personas.')
- const bloqueo=reglaTurno({turno:d.TURNTITULAR},{turno:d.TURNSUST,ciclo:d.CICLOSUST},f,d)
+ const bloqueo=validarTurnoTxt({turno:d.TURNTITULAR},{turno:d.TURNSUST,ciclo:d.CICLOSUST},f,d)
  assert(!bloqueo,400,bloqueo)
  if(d.descansa)assert(!filas.some(r=>r.MATSUST===d.MATSUST&&r.descansa&&Date.parse(r.DIATXT)>=semana&&Date.parse(r.DIATXT)<semana+7*dia),409,'El sustituto ya usó un descanso de esta semana.')
  const a=tramo(d.HORTITULAR),b=tramo(d.HORSUST)
  if(!d.descansa&&!(d.TURNSUST==='NOCTURNO'&&d.TURNTITULAR==='NOCTURNO'&&d.velada)){
-  const real=minutos(a,b)
+  const real=d.excepcionTurno?0:minutos(a,b)
   if(!a||!b)assert(d.fundamento,400,'Horario especial. Describe la revisión de entrada, salida y traslape en el campo de referencia.')
   assert(Number.isInteger(d.traslape)&&d.traslape>=real,400,'Verifica el traslape de horarios. Se detectaron '+real+' minutos.')
   const max=/ENFERM|AUXDEENF|ENFESPEC/.test(normal(d.CATSUST))?60:30
@@ -56,7 +56,7 @@ export function validarTxt(d,hoy,filas,assert){
 }
 export async function validarPadron(db,personas,d,assert){
  const fecha=d.DIATXT
- const rechazo=reglaTurno(...personas,fecha,d)
+ const rechazo=validarTurnoTxt(...personas,fecha,d)
  assert(!rechazo,400,rechazo)
  const regla=afin(d.CATITULAR,d.CATSUST)||(d.autonoma?'Categorías autónomas acreditadas':'')
  const base=personas.every(p=>p.tc===2)

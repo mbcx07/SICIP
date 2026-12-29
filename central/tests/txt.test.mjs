@@ -171,3 +171,33 @@ test('TXT histórico exige suplente distinto antes de generar el oficio',async()
  assert.equal((await editar(desk)).status,200)
  assert.equal((await envio(2)).status,200)
 })
+
+test('Nivelación TXT usa únicamente los días activos y la plaza de quien nivela',async()=>{
+ const {nivelacionTxt}=await import('../src/txt-nivelacion.mjs')
+ const db=(q,...args)=>DB.prepare(q).bind(...args)
+ const corte=(await db("SELECT value FROM settings WHERE key='active'").first()).value
+ const check=(v,status,msg)=>assert.ok(v,msg)
+ const datos={tipo:'NIVELACION',titular:'AAA',suplente:'BBB',plaza:'103',inicio:'2026-12-10',fin:'2026-12-11',descansos_titular:[6,0]}
+ await db("INSERT INTO plazas(corte,plaza,departamento,json) VALUES(?,'103','DEP',?)",corte,JSON.stringify({turno_codigo:'2',categoria:'CATEGORIA 80',horario:'15.00 A 23.00'})).run()
+ await db(`INSERT INTO contrataciones(uuid,request_key,creator,corte,quincena,estado,version,created_at,updated_at,payload,snapshot,plan)
+ VALUES('nivel-txt','n1','AAA',?,'2026023','ENVIADA',1,'a','a',?,'{}',?)`,corte,JSON.stringify(datos),JSON.stringify({dias:[{fecha:datos.inicio,cubrir:true},{fecha:datos.fin,cubrir:false}]})).run()
+ const get=(id,f)=>nivelacionTxt(db,id,f,corte,check)
+ const v=await get('BBB',datos.inicio)
+ assert.equal(v.turno,'VESPERTINO')
+ assert.equal(v.z.plaza,'103')
+ assert.deepEqual(v.dias,[6,0])
+ assert.equal(await get('AAA',datos.inicio),null)
+ assert.equal(await get('BBB',datos.fin),null)
+ assert.equal(await get('BBB','2026-12-12'),null)
+ await db("UPDATE contrataciones SET estado='CANCELADA' WHERE uuid='nivel-txt'").run()
+ assert.equal(await get('BBB',datos.inicio),null)
+})
+
+test('La justificación solo libera turno coincidente sin nivelación ni restricciones adicionales',async()=>{
+ const {validarTurnoTxt}=await import('../src/txt-elegibilidad.mjs')
+ const a={turno:'MATUTINO',dias:[0,6]},n={turno:'NOCTURNO',fijo:2},d={excepcionTurno:'Cambio a vespertino según rol'},f='2026-12-22'
+ assert.match(validarTurnoTxt(a,a,f,{}),/mismo turno/)
+ assert.equal(validarTurnoTxt(a,a,f,d),'')
+ assert.match(validarTurnoTxt(a,{...a,nivelacion:100},f,d),/mismo turno/)
+ assert.match(validarTurnoTxt(n,n,f,d),/descanso semanal fijo/)
+})

@@ -1,7 +1,8 @@
+import {nivelacionTxt} from './txt-nivelacion.mjs'
 import {validarDiaTxt} from './asistencia-control.mjs'
 import {jornadaPersonal} from './personal-jornadas.mjs'
 import {validarSemana} from './txt-semana.mjs'
-import {turnoTxt,impedimentoTxt,reglaTurno} from './txt-elegibilidad.mjs'
+import {turnoTxt,impedimentoTxt,validarTurnoTxt} from './txt-elegibilidad.mjs'
 import {topes} from './txt-reglas.mjs'
 import {displayName} from './domain.mjs'
 import {esAdmin} from './accesos.mjs'
@@ -19,7 +20,7 @@ export async function contador(db,id,f,ciclo){
  const filas=(await db('SELECT folio,fecha,titular FROM '+registros+' WHERE '+filtro+' ORDER BY fecha',...rango(f,id)).all()).results
  return {id,ciclo,tope:topes(f)[ciclo],total:new Set(filas.map(r=>r.fecha)).size,folios:filas.map(r=>({folio:r.folio,fecha:r.fecha,rol:r.titular===id?'Sustituido':'Sustituto'}))}
 }
-async function verificarParticipantes(db,t,assert){
+async function verificarParticipantes(db,t,assert,administrativo=false){
  const perfiles=[]
  for(const rol of ['TITULAR','SUST']){
   const id=t['MAT'+rol],fecha=t.DIATXT
@@ -29,6 +30,15 @@ async function verificarParticipantes(db,t,assert){
   const rechazo=impedimentoTxt(rol==='TITULAR'?{tc}:null,rol==='SUST'?{tc}:null)
   assert(!rechazo,400,rechazo)
   let plaza=t['PLAZA'+rol]
+  const nivel=administrativo&&tc===2?await nivelacionTxt(db,id,fecha,r.corte,assert):null
+  if(administrativo){
+   assert((t['nivelacion'+rol]||null)===(nivel?.solicitud||null),409,'La nivelación cambió. Verifica la cédula antes de recibirla.')
+   if(nivel){
+    assert(plaza===nivel.z.plaza&&t['TURN'+rol]===nivel.turno&&(!nivel.horario||nivel.horario===t['HOR'+rol]),409,'La plaza o el turno de nivelación cambió. Verifica el TXT.')
+    perfiles.push({turno:nivel.turno,tc,dias:nivel.dias,ciclo:t['CICLO'+rol],nivelacion:nivel.solicitud})
+    continue
+   }
+  }
   let contrato
   if(tc===8){
    const contratos=await db(`SELECT payload,json_extract(payload,'$.plaza') plaza FROM contrataciones
@@ -45,7 +55,7 @@ async function verificarParticipantes(db,t,assert){
   perfiles.push({turno,tc,dias,fijo:j?.descanso_fijo,ciclo:t['CICLO'+rol]})
  }
  const [a,b]=perfiles
- const bloqueo=impedimentoTxt(a,b)||reglaTurno(a,b,t.DIATXT,t)
+ const bloqueo=impedimentoTxt(a,b)||validarTurnoTxt(a,b,t.DIATXT,t)
  t.descansa=b.turno!=='NOCTURNO'&&!!b.dias?.includes(new Date(t.DIATXT).getUTCDay())
  assert(!bloqueo,400,bloqueo)
  assert(perfiles.every(p=>p.turno),400,'No se pudo verificar el turno de ambas plazas. Revisa el padrón antes de recibir el TXT.')
@@ -58,7 +68,7 @@ export async function fichaTxt(db,folio,assert){
  if(!r)return null
  assert(!r.cancelacion&&!(await db('SELECT cancelado FROM txt_control WHERE folio=?',folio).first())?.cancelado,409,'TXT cancelado. No procede su recepción.')
  const t=JSON.parse(r.datos),f=t.DIATXT
- const incompatibles=await verificarParticipantes(db,t,assert)
+ const incompatibles=await verificarParticipantes(db,t,assert,!nacional)
  const control=await Promise.all([contador(db,t.MATTITULAR,f,t.CICLOTITULAR),contador(db,t.MATSUST,f,t.CICLOSUST)])
  return {folio,incompatibles,tipo:nacional?'TXT nacional':'TXT Administrativo',registro:folio,matricula:t.MATTITULAR,nombre:t.NOMTITULAR,inicio:f,fin:f,estado:'VIGENTE',control}
 }
