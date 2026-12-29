@@ -20,7 +20,7 @@ export const esAdmin=u=>['ADMIN','ADMINISTRADOR'].includes(u?.rol);
 export function puede(u,...ids){const a=accesosCuenta(u);return esAdmin(u)||!a.accesosDefinidos||ids.some(id=>a.accesos.includes(id)||id==='personal.herramientas.nivelacion'&&a.accesos.includes('herramientas.nivelacion'));}
 export function permisosHeredados(ids){return [...new Set(MODULOS.flatMap(m=>m.hijos).filter(x=>ids.includes(x.id)).map(x=>x.heredado))];}
 export function validarRuta(u,path){u={...u,...accesosCuenta(u)};if(esAdmin(u)||!u?.accesosDefinidos)return true;
- if(path==='/api/licencias')return true;
+ if(path==='/api/licencias'||path==='/api/omisiones'||path==='/api/normativas/1a74-003-034-27c85569bed4/archivo')return true;
  if(path==='/api/txt')return puede(u,'personal.txt');
  if(path.startsWith('/api/confianza/'))return puede(u,'personal.confianza');
  if(path.startsWith('/api/disposiciones/'))return puede(u,'personal.disposiciones');

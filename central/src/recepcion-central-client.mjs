@@ -1,3 +1,4 @@
+import './omisiones-client.mjs'
 import './licencias-client.mjs'
 import './dotacion-client.mjs';
 import './txt-client.mjs';

@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS omisiones_sicip(
+ id INTEGER PRIMARY KEY AUTOINCREMENT,
+ matricula TEXT NOT NULL, dia TEXT NOT NULL, tipo TEXT NOT NULL,
+ fecha TEXT NOT NULL, datos TEXT NOT NULL,
+ UNIQUE(matricula,dia,tipo)
+);

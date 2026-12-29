@@ -64,4 +64,4 @@ p=out/'sicip-workflows-v524.js';s=p.read_text();s=s.replace("function canJefe(u)
 
 # Respect explicit accessible names of the menu, profile and notification controls.
 p=out/'sicip-audit-fixes.js';s=p.read_text().replace("if(el.closest('header')) label='Abrir menú o acción de encabezado';","if(el.closest('header')&&!el.hasAttribute('aria-label')&&!el.title) label='Acción de encabezado';");p.write_text(s)
-change('sicip-pases-module.js',"panel.appendChild(makeSub('pases-personal',","panel.appendChild(makeSub('licencias','📄','Solicitar licencia',function(sub){window.SICIPLicencias(sub)}));panel.appendChild(makeSub('pases-personal',")
+change('sicip-pases-module.js',"panel.appendChild(makeSub('pases-personal',","panel.appendChild(makeSub('omisiones','🕘','Omisión de entrada o salida',function(sub){window.SICIPOmisiones(sub)}));panel.appendChild(makeSub('licencias','📄','Solicitar licencia',function(sub){window.SICIPLicencias(sub)}));panel.appendChild(makeSub('pases-personal',")

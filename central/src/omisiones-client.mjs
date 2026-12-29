@@ -1,0 +1,80 @@
+import {panelPersonal} from './panel-personal.mjs'
+import {mostrarDocumento} from './documento-visor.mjs'
+const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
+const fecha=f=>f.split('-').reverse().join('/')
+const api=d=>window.SICIPCentral.api('/api/omisiones',d?{method:'POST',body:JSON.stringify(d)}:{})
+function imprimir(r){
+ const qr=window.qrcode(0,'M');qr.addData(r.folio);qr.make()
+ const stat=r.regimen==='ESTATUTO'
+ const leyenda=stat?'Los trabajadores registrarán personalmente su hora de entrada y salida en apego al Artículo 8, Fracción VI del Estatuto de Trabajadores de Confianza “A”, se justifica la omisión de registro de':'El trabajador debe registrar asistencia en apego al art. 21 del RIT. Por excepción y conforme al art. 28 del RIT, se justifica la omisión del registro de'
+ const campo=(l,v)=>esc(l)+' <b>'+esc(v)+'</b>'
+ mostrarDocumento(`<!doctype html><html lang="es"><head><style>@page{size:letter portrait;margin:14mm}body{font:13px Arial;color:black;margin:0}section{border:1px solid;padding:12px}header,div,footer{display:flex;gap:12px;align-items:center;margin-bottom:14px}strong{text-align:center;width:43%;margin-left:auto}b{flex:1;border-bottom:1px solid;font-size:12px;text-align:center;overflow-wrap:anywhere}div b:first-of-type{flex:2}p{line-height:1.6;overflow-wrap:anywhere}article{border-top:1px solid;display:flex;text-align:center;gap:16px;padding-top:8px}span{flex:1}hr{border:none;border-top:1px solid;margin-top:65px}footer{justify-content:space-between;font-size:12px}svg{width:24mm;height:24mm}</style></head><body>
+ <section><header><img src="/imss-logo.svg" width="45"> DIRECCIÓN DE ADMINISTRACIÓN<strong>JUSTIFICACIÓN POR OMISIÓN DE REGISTRO${stat?' PARA ESTATUTO DE TRABAJADORES DE CONFIANZA “A”':''}</strong></header>
+ <div>${campo('OOAD','03 Baja California Sur')}${campo('Folio',r.folio)}</div><div>${campo('Dependencia',r.dependencia)}</div>
+ <div>${campo('México,','Baja California Sur, '+new Date(r.fecha+'T12:00:00Z').toLocaleDateString('es-MX',{dateStyle:'long',timeZone:'UTC'}))}</div>
+ <div>${campo('C.',r.nombre)}${campo('Turno',r.turno)}</div><div>${campo('Categoría',r.categoria)}${campo('Matrícula',r.matricula)}</div><div>${campo('Adscripción',r.adscripcion)}${campo('Horario',r.horario)}</div>
+ <p>${leyenda} &nbsp; Entrada ( ${r.registro==='Entrada'?'X':'&nbsp;'} ) &nbsp; Salida ( ${r.registro==='Salida'?'X':'&nbsp;'} ) &nbsp; correspondiente al día <b>${fecha(r.inicio)}</b></p>
+ <p>Motivo de la omisión &nbsp; ${esc(r.motivo)}</p>
+ <article><span>Solicita<hr>Trabajadora/Trabajador</span><span>Certifica<hr>Jefe del Servicio</span><span>Autoriza<hr>Jefe de la Dependencia</span></article></section>
+ <footer>${qr.createSvgTag(4,16)}${r.formato}</footer></body></html>`,{titulo:r.folio+' · '+r.formato})
+}
+window.SICIPOmisiones=async button=>{
+ const campos={dependencia:'Dependencia o unidad',adscripcion:'Adscripción',categoria:'Categoría',turno:'Turno',horario:'Horario'}
+ const d=panelPersonal('omisiones',button,'Omisión de entrada o salida',`
+ <style>.omi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:14px}.omi-grid label{display:grid;gap:5px;min-width:0}.omi-grid :is(input,select,textarea){box-sizing:border-box;width:100%;min-width:0}.omi-grid textarea{min-height:72px}.omi-wide{grid-column:1/-1}.omi-item{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 0;border-top:1px solid #cadcd6}</style>
+ <form class="coverage-card" hidden><h3 data-nombre></h3>
+ <div class="omi-grid"><label>Plaza<select name="plaza"></select></label>
+ ${Object.entries(campos).map(([k,l])=>'<label>'+l+'<input required name="'+k+'"></label>').join('')}
+ <label>Fecha del registro omitido<input type="date" name="dia" required></label>
+ <label>¿Qué registro omitiste?<select name="tipo" required><option value="">Selecciona…</option><option>Entrada</option><option>Salida</option><option value="Ambas">Entrada y salida · dos formatos</option></select></label>
+ <label class="omi-wide">Motivo de la omisión<textarea required maxlength="240" name="motivo"></textarea></label></div>
+ <p data-regla></p><p>Justifica la salida en la misma quincena. Imprime y firma cada formato, recaba la certificación de tu jefe de servicio y la autorización del jefe de la dependencia. Entrega el original a Personal.</p>
+ <button type="submit">Generar solicitud</button></form>
+ <p role="status">Consultando tu plaza…</p>
+ <a href="/sicip-central/manuales/omision-de-registro.pdf" target="_blank" rel="noopener">Manual de usuario</a> · <a href="/api/normativas/1a74-003-034-27c85569bed4/archivo#page=16" target="_blank" rel="noopener">Procedimiento APS 1A74-003-034 · 5.2.10 a 5.2.18 y anexos 9 y 10</a>
+ <section class="coverage-card"><h3>Mis solicitudes</h3><p>La recepción acredita la entrega a Personal. La justificación en SIAP-APS requiere autorización.</p><div data-list></div></section>`)
+ d.querySelector('.pm-eyebrow').textContent='Solicitudes personales'
+ const q=s=>d.querySelector(s),form=q('form'),f=form.elements,status=q('[role=status]'),btn=q('button[type=submit]')
+ function listar(rows){
+  const list=q('[data-list]')
+  list.textContent=rows.length?'':'Sin solicitudes registradas.'
+  for(const r of rows){
+   const row=document.createElement('div')
+   row.className='omi-item'
+   row.innerHTML='<span>'+esc([r.folio,r.tipo,fecha(r.inicio),r.recibido?'Recibida en Personal':'Pendiente de entrega'].join(' · '))+'</span><button>Ver e imprimir</button>'
+   row.querySelector('button').onclick=()=>imprimir(r)
+   list.append(row)
+  }
+ }
+ try{
+  const {perfiles,hoy,registros}=await api()
+  listar(registros)
+  if(!perfiles.length)throw Error('Consulta a Personal para actualizar tu matrícula.')
+  f.dia.max=f.dia.value=hoy
+  perfiles.forEach(p=>f.plaza.add(new Option(p.plaza||'Datos del padrón',p.plaza)))
+  f.plaza.onchange=()=>{
+   const p=perfiles[f.plaza.selectedIndex]
+   q('[data-nombre]').textContent=[p.nombre,p.matricula,p.formato].join(' · ')
+   for(const k in campos)f[k].value=p[k]||''
+   f.categoria.readOnly=!!p.categoria
+   btn.disabled=!p.formato
+   status.textContent=p.formato?'':'Personal debe verificar tu régimen antes de continuar.'
+   q('[data-regla]').textContent=p.regimen==='CCT'?'CCT · La entrada sin justificar se registra como falta (723). Con certificación aplica la clave 95, sin estímulo de puntualidad y solo para asistencia (032). Salida sin registro (SS).':'Estatuto de Confianza A · La entrada sin justificar se registra como falta (E74). La justificación excepcional (E81) solo acredita la jornada. Salida sin registro (ES2).'
+  }
+  f.plaza.onchange()
+  form.hidden=false
+  form.onsubmit=async e=>{
+   e.preventDefault()
+   const data=Object.fromEntries(new FormData(form))
+   btn.disabled=f.plaza.disabled=true
+   status.textContent='Guardando…'
+   try{
+    const result=await api(data)
+    listar(result.registros)
+    status.textContent='Revisa e imprime '+result.folios.join(' y ')+'. Si ya existía un folio, se conserva el original.'
+    q('[data-list]').scrollIntoView({block:'nearest'})
+   }catch(e){status.textContent=e.message}
+   finally{btn.disabled=f.plaza.disabled=false}
+  }
+ }catch(e){status.textContent=e.message}
+}
