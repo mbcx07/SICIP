@@ -57,7 +57,7 @@ test('Visita diaria excluye residentes médicos y conserva otros puestos y perso
  assert.equal(participaEnVisita({id:''}),false)
 })
 
-test('Una solicitud enviada reserva disponibilidad sin confirmar cobertura en visita',async()=>{
+test('La visita incluye coberturas enviadas y recibidas y excluye canceladas',async()=>{
  const {DatabaseSync}=await import('node:sqlite')
  const sql=new DatabaseSync(':memory:')
  sql.exec('CREATE TABLE contrataciones(estado TEXT,payload TEXT,plan TEXT)')
@@ -66,9 +66,11 @@ test('Una solicitud enviada reserva disponibilidad sin confirmar cobertura en vi
  const datos={inicio:fecha,fin:fecha,titular:'A',suplente:'B',plaza:'123',motivo:'VACACIONES'}
  sql.prepare("INSERT INTO contrataciones VALUES ('ENVIADA',?,'{}')").run(JSON.stringify(datos))
  assert.equal((await coberturasDia(db,fecha)).length,1)
- assert.deepEqual(await coberturasDia(db,fecha,{confirmadas:true}),[])
+ assert.deepEqual(suplenciasDePlaza(await coberturasDia(db,fecha),plaza),[datos])
+ sql.exec("UPDATE contrataciones SET estado='CANCELADA'")
+ assert.deepEqual(await coberturasDia(db,fecha),[])
  sql.exec("UPDATE contrataciones SET estado='RECIBIDA'")
- const rows=await coberturasDia(db,fecha,{confirmadas:true})
+ const rows=await coberturasDia(db,fecha)
  assert.deepEqual(suplenciasDePlaza(rows,plaza),[datos])
  assert.deepEqual(suplenciasDePlaza(rows,{...plaza,plaza:'456'}),[])
  assert.deepEqual(suplenciasDePlaza([{...datos,suplente:'A'}],plaza),[])

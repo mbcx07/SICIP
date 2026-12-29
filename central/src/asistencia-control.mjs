@@ -30,10 +30,8 @@ export async function verificarFalta(db,mat,f,assert){
  if(docs.some(r=>'ILCVB'.split('').includes(codigo(r.tipo))))return
  assert(false,409,'Tu jefe inmediato registró una falta el '+f+'. Solicita que revise y desbloquee la falta antes de tramitar un pase de entrada o un TXT.')
 }
-// Una solicitud enviada reserva disponibilidad, pero aún no confirma cobertura.
-export async function coberturasDia(db,f,{confirmadas=false}={}){
- const estados=confirmadas?"estado IN ('AUTORIZADA','RECIBIDA','PAGADA')":vigente
- const rows=await db(`SELECT payload,plan FROM contrataciones WHERE ${estados} AND json_extract(payload,'$.inicio')<=? AND json_extract(payload,'$.fin')>=?`,f,f).all()
+export async function coberturasDia(db,f){
+ const rows=await db(`SELECT payload,plan FROM contrataciones WHERE ${vigente} AND json_extract(payload,'$.inicio')<=? AND json_extract(payload,'$.fin')>=?`,f,f).all()
  return rows.results.flatMap(r=>{
   const dias=JSON.parse(r.plan)?.dias
   return !dias?.length||dias.some(x=>x.fecha===f&&x.cubrir!==false)?[JSON.parse(r.payload)]:[]

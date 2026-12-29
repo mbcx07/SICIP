@@ -154,7 +154,7 @@ async function reporte(db,fecha,unidad){
  const unidades=await lista(db,'SELECT clave,nombre FROM unidades_servicio WHERE activo=1'+(unidad?' AND clave=?':''),...(unidad?[unidad]:[]))
  const eventos=await incidencias(db,fecha)
  const visitas=new Map((await lista(db,`SELECT v.* FROM visita_diaria v WHERE fecha=? AND id IN (SELECT max(id) FROM visita_diaria WHERE fecha=? GROUP BY matricula,plaza)`,fecha,fecha)).map(v=>[v.matricula+'-'+v.plaza,v]))
- const cob=await coberturasDia(db,fecha,{confirmadas:true})
+ const cob=await coberturasDia(db,fecha)
  const txt=await txtDia(db,fecha)
  const nombres=new Map((await lista(db,`SELECT matricula,json_extract(json,'$.nombre') nombre FROM personas WHERE corte=${active} AND matricula IN (SELECT value FROM json_each(?))`,JSON.stringify([...txt.map(t=>t.sustituto),...cob.map(c=>c.suplente)]))).map(x=>[x.matricula,displayName(x.nombre)]))
  const nombresTipo={TIEMPO_EXTRA:'Tiempo extra',CONTRATO:'Sustitución',NIVELACION:'Nivelación',GUARDIA_FESTIVA:'Guardia'}
@@ -198,8 +198,11 @@ async function reporte(db,fecha,unidad){
    const real=ajustes.get(k)
    if(real.inicio<=fecha&&fecha<=real.fin&&!motivos.has('V'))motivos.set('V','Vacaciones programadas')
   }
-  // La causa de una solicitud no acredita la ausencia del titular.
   const asignadas=suplenciasDePlaza(c,r)
+  for(const x of asignadas){
+   const clave=codigo(x.motivo)
+   if(clave&&!motivos.has(clave))motivos.set(clave,x.motivo+' (según solicitud de cobertura)')
+  }
   if(unidad)r.suplencias=asignadas.map(x=>({id:x.suplente,nombre:nombres.get(x.suplente)||x.suplente,tipo:nombresTipo[x.tipo]||'Cobertura'}))
   r.cobertura=[...new Set([...(t?[suplencia('TXT',t.sustituto)]:[]),...asignadas.map(x=>suplencia(nombresTipo[x.tipo],x.suplente))])].join(' · ')
   r.trabaja=!!(r.ciclo?.[(dia(fecha)+6)%7]==='1'||c.some(x=>x.tipo==='GUARDIA_FESTIVA'&&x.titular===x.suplente))
@@ -298,7 +301,7 @@ export async function asistenciaAPI(request,env,{session,body,run,json,assert,ac
   let id=x.id
   if(d.tipo==='txt')id=(await txtDia(db,fecha)).find(t=>t.titular===x.id)?.sustituto
   if(d.tipo==='suplente'){
-   const cob=await coberturasDia(db,fecha,{confirmadas:true})
+   const cob=await coberturasDia(db,fecha)
    id=suplenciasDePlaza(cob,x).find(c=>c.suplente===d.suplente)?.suplente
   }
   assert(id,404,'No se encontró la cobertura.')
