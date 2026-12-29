@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {coincide,validarExtra,validarDiaTxt} from '../src/asistencia-control.mjs'
-import {resumen,participaEnVisita} from '../src/asistencia-api.mjs'
+import {coberturasDia,coincide,validarExtra,validarDiaTxt} from '../src/asistencia-control.mjs'
+import {suplenciasDePlaza,resumen,participaEnVisita} from '../src/asistencia-api.mjs'
 const fecha='2026-12-28',j=(horario,turno,fechaDia=fecha)=>({horario,turno,fecha:fechaDia})
 test('Turnos, límites contiguos y salida nocturna',()=>{
  for(const [a,b,result] of [
@@ -55,4 +55,22 @@ test('Visita diaria excluye residentes médicos y conserva otros puestos y perso
  for(const categoria of ['RESIDENTE CONSTRUCCIONES E1','INTERNO DE PREGRADO 80','PAS ENFERMERIA B SS 80'])
   assert.equal(participaEnVisita({id:'X',categoria}),true)
  assert.equal(participaEnVisita({id:''}),false)
+})
+
+test('Una solicitud enviada reserva disponibilidad sin confirmar cobertura en visita',async()=>{
+ const {DatabaseSync}=await import('node:sqlite')
+ const sql=new DatabaseSync(':memory:')
+ sql.exec('CREATE TABLE contrataciones(estado TEXT,payload TEXT,plan TEXT)')
+ const db=(query,...args)=>({all:()=>({results:sql.prepare(query).all(...args)})})
+ const plaza={id:'A',plaza:'123'}
+ const datos={inicio:fecha,fin:fecha,titular:'A',suplente:'B',plaza:'123',motivo:'VACACIONES'}
+ sql.prepare("INSERT INTO contrataciones VALUES ('ENVIADA',?,'{}')").run(JSON.stringify(datos))
+ assert.equal((await coberturasDia(db,fecha)).length,1)
+ assert.deepEqual(await coberturasDia(db,fecha,{confirmadas:true}),[])
+ sql.exec("UPDATE contrataciones SET estado='RECIBIDA'")
+ const rows=await coberturasDia(db,fecha,{confirmadas:true})
+ assert.deepEqual(suplenciasDePlaza(rows,plaza),[datos])
+ assert.deepEqual(suplenciasDePlaza(rows,{...plaza,plaza:'456'}),[])
+ assert.deepEqual(suplenciasDePlaza([{...datos,suplente:'A'}],plaza),[])
+ sql.close()
 })

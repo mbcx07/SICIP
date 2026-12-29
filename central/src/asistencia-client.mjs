@@ -33,8 +33,15 @@ const style=`<style>
 .visita-diaria summary b.falta{color:#a41c32}
 .visita-diaria .ficha{border-top:1px solid #cddfd9;margin-top:12px;padding-top:12px}
 .visita-diaria .vpersona{display:flex;align-items:center;gap:12px;background:#eef7f3;padding:10px;border-radius:12px}
-.visita-diaria .vpersona>div{position:relative;flex:0 0 78px;height:90px;border-radius:10px;overflow:hidden;background:#cde6dc;display:grid;place-items:center;font-size:26px}
-.visita-diaria .vpersona img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.visita-diaria .vpersona>div{position:relative;flex:0 0 104px;width:104px;height:124px;border-radius:10px;overflow:hidden;background:#cde6dc;display:grid;place-items:center;font-size:26px}
+.visita-diaria .vpersona img{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:contain!important;background:#eef7f3}
+.visita-diaria .vpersona[data-foto]{cursor:zoom-in}
+.visita-diaria .vpersona[data-foto]:focus-visible{outline:3px solid #00604b}
+.visita-diaria .vpersona+ .vpersona{margin-top:10px}
+dialog.foto-visita{padding:14px;width:min(94vw,560px);max-height:94dvh;border:0;border-radius:14px;text-align:center;color:#104339}
+dialog.foto-visita::backdrop{background:#071e1bcc}
+dialog.foto-visita img{display:block;width:100%!important;height:auto!important;max-height:70dvh;object-fit:contain!important;margin:10px auto}
+dialog.foto-visita button{background:#00604b;color:white;padding:12px 24px;border:0;border-radius:9px}
 .visita-diaria .vpersona section{min-width:0;font-size:14px}
 @media(max-width:680px){
  .adi.visita-diaria .arow,.adi.visita-diaria article{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
@@ -123,14 +130,37 @@ function abrir(m,b){
     if(!el.open||ficha.childElementCount)return
     function perfil(persona,tipo,rol){
      const params=new URLSearchParams({fecha:f,unidad,id:r.id,plaza:r.plaza,tipo})
-     return `<div class="vpersona"><div><span>${esc(persona.nombre.slice(0,1))}</span><img alt="Foto de ${esc(persona.nombre)}" src="/api/asistencia/foto-visita?${esc(params)}"></div><section>${rol}<br><strong>${esc(persona.nombre)}</strong><br>${esc(persona.id)}</section></div>`
+     if(tipo==='suplente')params.set('suplente',persona.id)
+     return `<div class="vpersona"><div><span>${esc(persona.nombre.slice(0,1))}</span><img alt="Foto de ${esc(persona.nombre)}" src="/api/asistencia/foto-visita?${esc(params)}"></div><section>${esc(rol)}<br><strong>${esc(persona.nombre)}</strong><br>${esc(persona.id)}<br><small>Cargando foto…</small></section></div>`
     }
     ficha.innerHTML=perfil(r,'titular','Titular')+
      '<p>'+esc([turno[r.turno],r.horario,r.servicio].filter(Boolean).join(' · '))+'</p><p><strong>'+esc(f.split('-').reverse().join('/'))+'</strong> · '+esc(situacion(r))+'</p>'+
      (r.txt?perfil(r.txt,'txt','Cubre por TXT'):'')+
-     (r.cobertura&&(!r.txt||r.cobertura.includes(') · '))?'<p>'+esc(r.cobertura)+'</p>':'')+
+     (r.suplencias||[]).map(s=>perfil(s,'suplente',s.tipo)).join('')+
      (r.nota?'<p>Observaciones · '+esc(r.nota)+'</p>':'')
-    ficha.querySelectorAll('img').forEach(img=>img.onerror=()=>img.remove())
+    ficha.querySelectorAll('img').forEach(img=>{
+     const tarjeta=img.closest('.vpersona'),aviso=tarjeta.querySelector('small')
+     function mostrar(){
+      const modal=document.createElement('dialog')
+      modal.className='foto-visita'
+      modal.setAttribute('aria-label',img.alt)
+      const cerrar=document.createElement('button')
+      cerrar.textContent='Cerrar';cerrar.onclick=()=>modal.close()
+      modal.append(img.alt,img.cloneNode(),cerrar)
+      modal.onclose=()=>modal.remove()
+      modal.onclick=e=>{if(e.target===modal)modal.close()}
+      document.body.append(modal);modal.showModal()
+     }
+     function listo(){
+      if(!img.naturalWidth){img.remove();aviso.textContent='Foto no disponible';return}
+      tarjeta.dataset.foto='';tarjeta.tabIndex=0;tarjeta.setAttribute('role','button')
+      aviso.textContent='Ampliar foto'
+      tarjeta.onclick=mostrar
+      tarjeta.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();mostrar()}}
+     }
+     if(img.complete)listo()
+     else img.onload=img.onerror=listo
+    })
    })
    if(elegido&&list.length)q('#alist details').open=true
    out.querySelectorAll('[data-e]').forEach(btn=>btn.onclick=run(async()=>{
