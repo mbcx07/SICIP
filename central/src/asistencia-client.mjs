@@ -1,3 +1,4 @@
+import {vincularBusquedaTrabajador} from './trabajador-search-client.mjs'
 import {sedes} from './sedes-bcs.mjs'
 import {panelPersonal} from './panel-personal.mjs'
 import {mostrarDocumento} from './documento-visor.mjs'
@@ -58,7 +59,7 @@ function abrir(m,b){
   q('#at').value=hora<7||hora>=21?'3':hora<14?'1':'2'
   q('.adi').classList.add('visita-diaria')
  }
- let busqueda=''
+ let elegido=null
  let seq=0,servicio='',unidad=''
  const run=fn=>async()=>{error.textContent='';try{await fn()}catch(e){error.textContent=e.message;error.scrollIntoView({block:'nearest'})}}
  const cargar=run(async()=>{
@@ -73,40 +74,49 @@ function abrir(m,b){
    select.add(new Option("Selecciona la unidad",""))
    for(const x of contexto.unidades)select.add(new Option(x.nombre,x.clave))
    select.value=unidad=contexto.unidad
-   select.onchange=()=>{unidad=select.value;cargar()};q("#at").after(select)
+   select.onchange=()=>{elegido=null;q('#volverLista').hidden=true;q('#abus').value='';unidad=select.value;cargar()};q("#at").after(select)
   }
-  if(vis&&q("#aunidad")&&!unidad){out.textContent="Elige una unidad para consultar la lista.";return}
-  const data=await post(dir?{op:'perfil'}:{})
+  if(vis&&q("#aunidad")&&!unidad){out.textContent="Busca a un trabajador o elige una unidad para consultar la lista.";return}
+  const data=await post(dir?{op:'perfil'}:vis&&elegido?{turno:''}:{})
   if(n!==seq)return
   if(dir)return directorio(data,out,q,post,run,cargar,f,t)
   if(!vis)return monitor(data,out,q,post,f,t)
-  const pendientes=data.personas.filter(x=>!x.ciclo&&!x.motivo)
-  const personas=data.personas.filter(x=>x.trabaja||x.motivo)
+  const delTurno=data.personas.filter(r=>!t||r.turno===t)
+  const pendientes=delTurno.filter(x=>!x.ciclo&&!x.motivo)
+  const personas=delTurno.filter(x=>x.trabaja||x.motivo)
   const servicios=[...new Set([...personas,...pendientes].map(x=>x.servicio))].sort()
-  out.innerHTML='<h2>'+esc(data.unidad)+'</h2><div class="arow"><select aria-label="Servicio" id="as"><option value="">Todos los servicios</option>'+opts(servicios)+'</select><input id="abus" placeholder="Nombre, matrícula o plaza"></div><div id="alist"></div>'+(pendientes.length?'<details><summary>'+pendientes.length+' plazas sin calendario de trabajo y descansos</summary><p>SICIP no encontró los días de trabajo y descanso para esta matrícula y plaza en el corte actual. El turno por sí solo no indica si correspondía trabajar ese día. Estos casos no se cuentan como faltas.</p><div id="sinrol"></div></details>':'')
+  out.innerHTML='<h2>'+esc(data.unidad)+'</h2><div class="arow"><select aria-label="Servicio" id="as"><option value="">Todos los servicios</option>'+opts(servicios)+'</select></div><div id="alist"></div>'+(pendientes.length?'<details><summary>'+pendientes.length+' plazas sin calendario de trabajo y descansos</summary><p>SICIP no encontró los días de trabajo y descanso para esta matrícula y plaza en el corte actual. El turno por sí solo no indica si correspondía trabajar ese día. Estos casos no se cuentan como faltas.</p><div id="sinrol"></div></details>':'')
   if(servicios.includes(servicio))q('#as').value=servicio
-  q('#abus').value=busqueda
   function pintar(){
-   busqueda=q('#abus').value
    servicio=q('#as').value
    if(q('#sinrol')){
     const sin=pendientes.filter(r=>!servicio||r.servicio===servicio)
-    q('#sinrol').parentElement.hidden=!sin.length
+    q('#sinrol').parentElement.hidden=!!elegido||!sin.length
     q('#sinrol').previousElementSibling.previousElementSibling.textContent=sin.length+' plazas sin calendario de trabajo y descansos'
     q('#sinrol').innerHTML=sin.map(r=>'<p>'+esc([r.nombre,r.id,r.plaza,r.categoria,r.servicio].join(' · '))+'</p>').join('')
    }
    const rows=personas.filter(x=>!servicio||x.servicio===servicio)
-   const list=rows.filter(x=>(x.nombre+' '+x.id+' '+x.plaza).toLowerCase().includes(q('#abus').value.toLowerCase()))
+   const list=elegido?data.personas.filter(r=>r.id===elegido.matricula&&r.plaza===elegido.plaza):rows
+   function situacion(r){
+    const motivos=[]
+    if(t&&r.turno!==t)motivos.push(turno[r.turno]?'Turno asignado '+turno[r.turno].toLowerCase()+'. La consulta es del turno '+turno[t].toLowerCase()+'.':'Sin turno identificado.')
+    if(!r.trabaja){
+     if(r.ciclo)motivos.push('Descanso programado el '+semana[new Date(f+'T12:00:00Z').getUTCDay()].toLowerCase()+' según el calendario de la plaza.')
+     else motivos.push('Sin calendario de trabajo y descansos. No se puede confirmar si le corresponde trabajar.')
+    }
+    if(r.motivo)motivos.push(r.motivo)
+    return motivos.join(' ')||'Sin ausencia'
+   }
    q('#aim').disabled=false
    q('#aim').onclick=()=>imprimir(data,rows,servicio,t)
-   q('#alist').innerHTML='<p>'+list.length+(list.length===1?' registro':' registros')+' · Selecciona un nombre para ver el detalle. La impresión incluye todas las incidencias del servicio y turno seleccionados.</p>'+list.map((r,i)=>`
+   q('#alist').innerHTML='<p>'+(elegido?(list.length?'Consulta individual':'Plaza no disponible'):list.length+(list.length===1?' registro':' registros'))+' · La impresión incluye las incidencias del servicio y turno seleccionados.</p>'+list.map((r,i)=>`
     <article data-i="${i}">
      <details><summary><strong>${esc(r.nombre)}</strong>
       <span>${esc(r.id+' · Plaza '+r.plaza+' · '+r.categoria)}</span>
       <span>${esc([r.servicio,r.horario].filter(Boolean).join(' · '))}</span>
-      <b class="${r.falta?'falta':''}">${esc(r.motivo||'Sin ausencia')}</b>
+      <b class="${r.falta?'falta':''}">${esc(situacion(r))}</b>
      </summary><div class="ficha"></div></details>
-     ${r.falta?'<button data-e="RETIRO">Retirar falta</button>':r.trabaja&&!r.motivo&&r.id!==window.SICIPCentral.user.matricula?'<button class="danger" data-e="F">Falta</button>':''}
+     ${t&&r.turno!==t?'':r.falta?'<button data-e="RETIRO">Retirar falta</button>':r.trabaja&&!r.motivo&&r.id!==window.SICIPCentral.user.matricula?'<button class="danger" data-e="F">Falta</button>':''}
     </article>`).join('')
    q('#alist').querySelectorAll('details').forEach((el,i)=>el.ontoggle=()=>{
     const ficha=el.querySelector('.ficha'),r=list[i]
@@ -116,12 +126,13 @@ function abrir(m,b){
      return `<div class="vpersona"><div><span>${esc(persona.nombre.slice(0,1))}</span><img alt="Foto de ${esc(persona.nombre)}" src="/api/asistencia/foto-visita?${esc(params)}"></div><section>${rol}<br><strong>${esc(persona.nombre)}</strong><br>${esc(persona.id)}</section></div>`
     }
     ficha.innerHTML=perfil(r,'titular','Titular')+
-     '<p>'+esc([turno[r.turno],r.horario,r.servicio].filter(Boolean).join(' · '))+'</p><p><strong>'+esc(f.split('-').reverse().join('/'))+'</strong> · '+esc(r.motivo||'Sin ausencias registradas')+'</p>'+
+     '<p>'+esc([turno[r.turno],r.horario,r.servicio].filter(Boolean).join(' · '))+'</p><p><strong>'+esc(f.split('-').reverse().join('/'))+'</strong> · '+esc(situacion(r))+'</p>'+
      (r.txt?perfil(r.txt,'txt','Cubre por TXT'):'')+
      (r.cobertura&&(!r.txt||r.cobertura.includes(') · '))?'<p>'+esc(r.cobertura)+'</p>':'')+
      (r.nota?'<p>Observaciones · '+esc(r.nota)+'</p>':'')
     ficha.querySelectorAll('img').forEach(img=>img.onerror=()=>img.remove())
    })
+   if(elegido&&list.length)q('#alist details').open=true
    out.querySelectorAll('[data-e]').forEach(btn=>btn.onclick=run(async()=>{
     const r=list[btn.parentNode.dataset.i],estado=btn.dataset.e
     const nota=prompt(btn.textContent+' · '+r.nombre+(estado==='F'?'\nSe bloquearán TXT y pases de entrada de esa fecha.':'')+'\nObservaciones',r.nota)
@@ -130,9 +141,23 @@ function abrir(m,b){
     await cargar()
    }))
   }
-  q('#as').onchange=q('#abus').oninput=pintar;pintar()
+  q('#as').onchange=pintar;pintar()
  })
  q('#af').onchange=q('#at').onchange=q('#actualiza').onclick=cargar
+ if(vis){
+  out.insertAdjacentHTML('beforebegin','<label for="abus">Buscar trabajador en cualquier turno</label><input type="search" id="abus" style="width:100%"><button type="button" id="volverLista" hidden>Volver a la lista</button>')
+  const limpiar=()=>{if(elegido){elegido=null;q('#volverLista').hidden=true;cargar()}}
+  q('#volverLista').onclick=()=>{q('#abus').value='';limpiar()}
+  vincularBusquedaTrabajador(q('#abus'),{
+   buscar:async texto=>api('visita',{op:'buscar',q:texto}),display:true,notify:false,onClear:limpiar,
+   onSelect:r=>{
+    elegido=r;servicio='';unidad=r.unidad
+    if(q('#aunidad'))q('#aunidad').value=unidad
+    q('#volverLista').hidden=false
+    cargar()
+   }
+  })
+ }
  if(vis)q('#af').oninput=()=>{q('#aim').disabled=true}
  cargar()
 }

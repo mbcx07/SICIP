@@ -262,6 +262,30 @@ export async function asistenciaAPI(request,env,{session,body,run,json,assert,ac
  assert(admin||(monitor?puedeMonitorear(u):(personal||u.rol==='JEFE_SERVICIO')&&puede(u,'jefe.historial')),403,'No tienes acceso al reporte solicitado.')
  const propia=await db('SELECT unidad FROM personal_unidades p JOIN unidades_servicio s ON s.clave=p.unidad AND s.activo=1 WHERE matricula=?',u.matricula).first()
  const unidad=monitor?'':admin&&d.unidad?d.unidad:propia?.unidad
+ if(modo==='visita'&&d.op==='buscar'){
+  const normal=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toUpperCase()
+  const tokens=normal(d.q).trim().split(/\s+/).filter(Boolean)
+  const personas=[]
+  if(!admin)assert(propia?.unidad,409,'Falta asignar tu unidad en Personal.')
+  if(tokens.length){
+   const filtro=tokens.slice(0,10).map(()=>"instr(upper(coalesce(a.nombre_search,'')||' '||p.ocupante||' '||p.plaza),?)>0").join(' AND ')
+   const candidatos=await lista(db,`SELECT p.ocupante id,p.plaza,u.unidad,s.nombre sede,
+    json_extract(p.json,'$.categoria') categoria,json_extract(a.json,'$.nombre') nombre
+    FROM plazas p JOIN personal_unidades u ON u.matricula=p.ocupante
+    JOIN unidades_servicio s ON s.clave=u.unidad AND s.activo=1
+    LEFT JOIN personas a ON a.corte=p.corte AND a.matricula=p.ocupante
+    WHERE p.corte=${active}${admin?'':' AND u.unidad=?'} AND ${filtro}
+    ORDER BY (p.plaza=? OR p.ocupante=?) DESC,p.plaza`,...(admin?[]:[propia.unidad]),...tokens.slice(0,10),tokens[0],tokens[0])
+   for(const r of candidatos){
+    const texto=normal([r.nombre,r.id,r.plaza].join(' '))
+    if(!tokens.every(k=>texto.includes(k))||!participaEnVisita(r))continue
+    const nombre=displayName(r.nombre||r.id)
+    personas.push({matricula:r.id,plaza:r.plaza,unidad:r.unidad,nombre,etiquetaLocal:[nombre,r.id,'Plaza '+r.plaza,r.sede].join(' · ')})
+    if(personas.length===30)break
+   }
+  }
+  return json({personas,sinResultados:'Sin coincidencias en las plazas asignadas de tu ámbito.'})
+ }
  if(!monitor)assert(unidad,409,'Falta asignar tu unidad en Personal.')
  if(foto){
   const x=await db(plazaselect+' AND u.unidad=? AND p.ocupante=? AND p.plaza=?',unidad,d.id||'',d.plaza||'').first()
