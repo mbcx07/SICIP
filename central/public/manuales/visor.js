@@ -21,13 +21,32 @@ function abrir(){
  ol{padding-left:24px}img{display:block;width:100%;height:auto}figure{margin:12px 0}figure button{width:100%;overflow:auto;padding:0}
  figure button.amplia img{width:1280px;max-width:none}small{color:#45655c}iframe{width:100%;height:64dvh;border:0}
  </style><main><header><strong>SICIP · Manuales de usuario</strong><button>Cerrar</button></header>
- <section><form><input type="search" placeholder="Buscar un módulo o trámite" aria-label="Buscar manual"><select aria-label="Sección"><option value="">Todas las secciones</option></select></form><p><a style="display:inline-block" href="/sicip-central/manuales/Manuales-SICIP.zip" download>Descargar todos los manuales (ZIP)</a></p><div id="lista">Cargando manuales…</div></section>
+ <section><form><input type="search" placeholder="Buscar un módulo o trámite" aria-label="Buscar manual"><select aria-label="Sección"><option value="">Todas las secciones</option></select></form><p><button id="paquete">Descargar todos los manuales (ZIP)</button></p><div id="lista">Cargando manuales…</div></section>
  <section hidden id="lector"></section></main>`
  const q=s=>box.querySelector(s),lista=q('#lista'),lector=q('#lector'),f=q('form'),busca=q('input'),grupo=q('select')
  q('header button').onclick=()=>d.close()
  d.onclose=()=>d.remove()
  document.body.append(d);d.showModal()
  f.onsubmit=e=>e.preventDefault()
+ const zip=q('#paquete')
+ zip.onclick=async()=>{
+  zip.disabled=true;zip.textContent='Preparando descarga…'
+  try{
+   const {partes,bytes}=await (await fetch(base+'manuales/partes.json',{cache:'no-store'})).json()
+   const datos=await Promise.all(Array.from({length:partes},async(_,i)=>{
+    const r=await fetch(base+'manuales/paquete-'+i+'.bin',{cache:'no-store'})
+    if(!r.ok)throw Error()
+    return r.arrayBuffer()
+   }))
+   const blob=new Blob(datos,{type:'application/zip'})
+   if(blob.size!==bytes)throw Error()
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(blob);a.download='Manuales-SICIP.zip'
+   box.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)
+   zip.textContent='Descargar todos los manuales (ZIP)'
+  }catch{zip.textContent='Reintentar descarga del ZIP'}
+  finally{zip.disabled=false}
+ }
  function el(parent,t,txt){
   const item=document.createElement(t);item.textContent=txt||'';parent.append(item);return item
  }

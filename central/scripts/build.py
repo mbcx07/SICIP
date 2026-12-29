@@ -10,6 +10,14 @@ with zipfile.ZipFile(public/'manuales/Manuales-SICIP.zip','w',compression=zipfil
  for guia in json.loads((public/'manuales/catalogo.json').read_text()):
   ruta=public/guia['pdf']
   archivo.write(ruta,guia['group']+'/'+ruta.name)
+paquete=public/'manuales/Manuales-SICIP.zip'
+with paquete.open('rb') as entrada:
+ partes=0
+ while bloque:=entrada.read(1024*1024):
+  (public/f'manuales/paquete-{partes}.bin').write_bytes(bloque)
+  partes+=1
+(public/'manuales/partes.json').write_text(json.dumps({'partes':partes,'bytes':paquete.stat().st_size}))
+paquete.unlink()
 shutil.copytree(ROOT/'public/convocatorias',a.out/'convocatorias');shutil.rmtree(public/'convocatorias')
 if (ROOT/'public/examenes').exists():
  shutil.copytree(ROOT/'public/examenes',a.out/'examenes')
