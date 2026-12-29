@@ -88,6 +88,7 @@ window.SICIPTXT=button=>{
  <section class="coverage-card"><h3>Datos de la sustitución</h3>
 
  <label>Motivo del trámite administrativo<select name="MOTIVOTXT" required>${options(catalogo.MOTIVOTXT)}</select></label>
+ <label>Lugar de expedición de la licencia<input name="LUGAR" maxlength="100"></label>
  <p data-firmas></p><label>Responsable del servicio<input name="RESPSERV" required maxlength="180"></label>
  <label>Jefe de Personal de la unidad<input name="JEFEPERS" required maxlength="180"></label>
  <label>Representante sindical de la unidad<input name="REPSIND" required maxlength="180"></label>
@@ -177,6 +178,7 @@ window.SICIPTXT=button=>{
   }
   f.traslape.value=datos.TITULAR&&datos.SUST?sugerirTraslape(f.HORTITULAR.value,f.HORSUST.value,f.descansa.checked||(f.velada.checked&&f.TURNSUST.value==='NOCTURNO'&&f.TURNTITULAR.value==='NOCTURNO')):''
  }
+ f.LUGAR.oninput=()=>{f.LUGAR.dataset.manual='1'}
  for(const role of roles){
   let n=0
   const plaza=$('[data-plaza='+role+']'),info=$('[data-info='+role+']')
@@ -197,6 +199,7 @@ window.SICIPTXT=button=>{
    f['HOR'+role].querySelector('[data-auto]')?.remove()
    for(const [,k] of campos.slice(2))f[clave(k,role)].value=''
    if(role==='TITULAR'){
+    if(!fechaNueva){f.LUGAR.value='';delete f.LUGAR.dataset.manual}
     f.faltas.value=''
     if(!fechaNueva){
      for(const k of firmantes)f[k].value=''
@@ -236,6 +239,7 @@ window.SICIPTXT=button=>{
       anio.setUTCFullYear(anio.getUTCFullYear()+1)
       f.leyenda.checked=anio.getTime()>Date.parse(a.fecha)
      }else f.leyenda.checked=false
+     if(!f.LUGAR.dataset.manual)f.LUGAR.value=a.lugar||''
      f.faltas.value=a.faltas??''
      if(a.firmas&&!fechaNueva){
       for(const k of firmantes)if(!f[k].value)f[k].value=a.firmas[k]||''

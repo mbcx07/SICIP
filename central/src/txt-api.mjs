@@ -1,3 +1,4 @@
+import {lugarDocumento,lugarPlaza} from './lugar-documento.mjs'
 import {nivelacionTxt} from './txt-nivelacion.mjs'
 import {validarDiaTxt} from './asistencia-control.mjs'
 import {validarSemana} from './txt-semana.mjs'
@@ -59,6 +60,7 @@ export async function txtAPI(request,env,{session,account,cleanUser,run,assert,b
   const perfil={nivelacion:nivel?.solicitud,turno,ciclo,dias,fijo:jornada?.payload?.descanso_fijo,ingreso:p.fecha_ingreso,corte:r.corte,activo:Number(p.status_codigo)===1,tc,nombre:displayName(p.nombre),categoria,adscripcion,horario,jornada:j?.[1]||'',plaza:z?.plaza||'',fecha,contrato:!!contrato,
    descanso:[1,2,3,4,5,6,0].filter(n=>dias?.includes(n)).map(n=>['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'][n]).join(' y ')}
   if(rol==='TITULAR'){
+   perfil.lugar=lugarPlaza(plaza.localidad)||await lugarDocumento(db,id,fecha||undefined)
    if(adscripcion){
     const anterior=await db("SELECT datos FROM txt_administrativo WHERE emisor=? AND cancelacion IS NULL AND json_extract(datos,'$.ADSCTITULAR')=? ORDER BY id DESC LIMIT 1",mat,adscripcion).first()
     if(anterior){
@@ -119,6 +121,7 @@ export async function txtAPI(request,env,{session,account,cleanUser,run,assert,b
  }
  for(const role of ['TITULAR','SUST']){
   const id=d['MAT'+role],p=await persona(id,d['PLAZA'+role],d.DIATXT)
+  if(role==='TITULAR')data.LUGAR=String(d.LUGAR||p.lugar||'').trim().slice(0,100)
   data['PLAZA'+role]=p.plaza
   if(p.nivelacion){
    data['nivelacion'+role]=p.nivelacion

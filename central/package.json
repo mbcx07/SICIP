@@ -16,6 +16,7 @@
     "test:contratacion": "python3 tests/contratacion-browser.py"
   },
   "devDependencies": {
+    "@zxing/library": "0.21.3",
     "acorn": "8.15.0",
     "esbuild": "0.28.2",
     "html2canvas": "^1.4.1",

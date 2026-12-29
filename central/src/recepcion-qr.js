@@ -60,13 +60,15 @@ window.__SICIP_RECEP_QR_SCAN__ = function(mode) {
       <button type="button" data-usb>${scannerIcon}Lector QR USB</button>
     </div>
     <section data-cam><label>Cámara web o del celular<select><option value="">Predeterminada</option></select></label>
-    <video muted autoplay playsinline style="width:100%;max-height:43dvh;object-fit:contain;margin-top:10px;border-radius:10px"></video></section>
+    <video muted autoplay playsinline style="width:100%;max-height:43dvh;object-fit:contain;margin-top:10px;border-radius:10px"></video>
+    <button type="button" data-foto>Leer QR de una imagen</button>
+    <input type="file" hidden accept="image/png,image/jpeg,image/webp"></section>
     <form id="sicip-usb-form" hidden><label>Código del documento<input autocomplete="off" placeholder="Escanea el código QR" maxlength="2048" required></label></form>
     <p role="status"></p>
     <div class="qr-actions"><button data-end type="button">Cerrar</button><button type="submit" form="sicip-usb-form">Leer código</button></div>`;
   document.body.append(d);
   const get = s => d.querySelector(s);
-  const video=get('video'), select=get('select'), input=get('input'), status=get('p');
+  const video=get('video'), select=get('select'), input=get('#sicip-usb-form input'), status=get('p');
   const media=navigator.mediaDevices;
   let generation=0, timer;
   function stop(){
@@ -123,10 +125,41 @@ window.__SICIP_RECEP_QR_SCAN__ = function(mode) {
     status.textContent='Escanea el QR. SICIP buscará el documento automáticamente.';
     input.focus();
   };
+  let segundo;
+  const alternativo=()=>import('/sicip-central/qr-camara.mjs').then(m=>segundo=m.decodificar);
+  const foto=get('[type=file]');
+  get('[data-foto]').onclick=()=>foto.click();
+  foto.onchange=async()=>{
+    const file=foto.files[0];
+    if(!file)return;
+    foto.value='';
+    switchMode(false);
+    const turno=generation;
+    get('[data-camera]').disabled=false;
+    status.textContent='Leyendo imagen…';
+    try{
+      const decodificar=segundo||await alternativo();
+      const img=await createImageBitmap(file);
+      try{
+        if(!d.open||turno!==generation)return;
+        const c=document.createElement('canvas'),ctx=c.getContext('2d',{willReadFrequently:true});
+        for(const limite of [2400,1200,720]){
+          const k=Math.min(2,limite/Math.max(img.width,img.height));
+          c.width=img.width*k;c.height=img.height*k;
+          ctx.drawImage(img,0,0,c.width,c.height);
+          const frame=ctx.getImageData(0,0,c.width,c.height);
+          const code=decodificar(frame)||window.jsQR?.(frame.data,c.width,c.height)?.data;
+          if(code){read(code);return;}
+        }
+        status.textContent='No se reconoció el QR. Prueba con una imagen más cercana del código completo.';
+      }finally{img.close();}
+    }catch{if(turno===generation)status.textContent='No se pudo leer la imagen. Selecciona un archivo JPG o PNG.';}
+  };
   async function camera(id){
     switchMode(false);
     const current=generation, active=()=>current===generation&&d.open;
     status.textContent='Abriendo cámara…';
+    if(!segundo)alternativo().catch(()=>{});
     try{
       if(!media?.getUserMedia)throw Error();
       const stream=await media.getUserMedia({audio:false,video:{
@@ -150,7 +183,7 @@ window.__SICIP_RECEP_QR_SCAN__ = function(mode) {
       if(!window.jsQR)await new Promise((resolve,reject)=>{
         const script=document.createElement('script');
         script.src='/sicip-central/vendor/jsQR.js';
-        script.onload=resolve; script.onerror=reject;
+        script.onload=resolve; script.onerror=()=>alternativo().then(resolve,reject);
         document.head.append(script);
       });
       if(!active())return;
@@ -184,8 +217,8 @@ window.__SICIP_RECEP_QR_SCAN__ = function(mode) {
             }
           }
           try{
-            const code=window.jsQR(frame.data,frame.width,frame.height,{inversionAttempts:'attemptBoth'});
-            if(code?.data&&read(code.data))return;
+            const code=(mode!==0&&segundo?.(frame))||window.jsQR?.(frame.data,frame.width,frame.height,{inversionAttempts:'attemptBoth'})?.data;
+            if(code&&read(code))return;
           }catch{status.textContent='No se pudo analizar la imagen. Centra el QR o elige otra cámara.';}
           if(pass===12)status.textContent='Aún no se reconoce el QR. Acerca solo el código al centro, evita reflejos o selecciona otra cámara.';
         }

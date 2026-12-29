@@ -1,3 +1,4 @@
+import {lugarDocumento,lugarPlaza} from './lugar-documento.mjs'
 import {tablas} from './herramientas-domain.mjs';
 function mensual(clave){
  const rows=tablas.nivelacion.filas.filter(r=>clave&&String(r.puesto)===String(clave));
@@ -111,7 +112,7 @@ export async function confianzaAPI(request,env,{session,account,cleanUser,body,c
    convocatoria:conv?.id,emision:conv?.emision,puesto:conv?[conv.clave_puesto,conv.puesto].join(' '):'',
    origen:o.departamento_nombre||a.departamento_nombre_padron,departamentoOrigen:o.departamento||a.departamento_padron,ip:o.adscripcion_ip,
    claveOrigen:o.puesto||a.puesto_padron,categoriaOrigen:o.categoria||a.categoria_padron,plazaOrigen:o.plaza_id,especialidad:o.area_responsabilidad,especialidadNombre:o.area_responsabilidad_nombre,
-   procedencia:Number(a.tipo_contratacion_codigo)===2?'Base':'',ooad:'BAJA CALIFORNIA SUR',lugar:'LA PAZ, BAJA CALIFORNIA SUR'}});
+   procedencia:Number(a.tipo_contratacion_codigo)===2?'Base':'',ooad:'BAJA CALIFORNIA SUR',lugar:await lugarDocumento(sql,m)||lugarPlaza(z.localidad)}});
  }
  assert(request.method==='POST'&&['guardar','eliminar','CB14','CB15'].includes(path),405,'Acción inválida.');
  const d=await body(request,32000),id=d.uuid,now=new Date().toISOString(),actor=[u.matricula,u.nombre].filter(Boolean).join(' · ');

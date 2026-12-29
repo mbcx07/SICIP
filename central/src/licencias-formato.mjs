@@ -11,7 +11,7 @@ export function formatoLicencia(r,qr){
  return `<!doctype html><html lang="es"><meta charset="utf-8"><style>
  @page{size:letter portrait;margin:12mm}body{font:10pt Arial;margin:0;color:black;overflow-wrap:anywhere}table{border-collapse:collapse;width:100%;table-layout:fixed}td,th{border:1px solid;padding:5px;vertical-align:top}small{display:block;font-size:8pt;font-weight:bold;margin-bottom:3px}header{display:flex;align-items:center;justify-content:space-between;text-align:center}header svg{width:21mm;height:21mm}h1{font-size:12pt;max-width:125mm}footer{text-align:right;margin-top:5px}section{break-inside:avoid}.firma td{height:19mm;text-align:center;vertical-align:bottom;font-size:9pt}
  </style><header><img width="54" src="/imss-logo.svg"><div>INSTITUTO MEXICANO DEL SEGURO SOCIAL<br>DIRECCIÓN DE ADMINISTRACIÓN<h1>${stat?'SOLICITUD DE LICENCIA Y/O PERMISO ECONÓMICO PARA ESTATUTO DE TRABAJADORES DE CONFIANZA “A”':'SOLICITUD DE LICENCIA'}</h1></div>${qr}</header>
- <table>${fila(['OOAD','03 · Baja California Sur'],['Dependencia',r.adscripcion],['Lugar y fecha','La Paz, B.C.S. · '+fecha(r.fecha)],['Folio',r.folio])}</table>
+ <table>${fila(['OOAD','03 · Baja California Sur'],['Dependencia',r.adscripcion],['Lugar y fecha',(r.lugar||'Baja California Sur')+' · '+fecha(r.fecha)],['Folio',r.folio])}</table>
  <table><tr><th colspan="2">Responsable de los Servicios de Personal</th></tr>${opciones.map((x,i)=>(i%2?'':'<tr>')+'<td>['+(i===elegida?'X':' ')+'] '+x+'</td>'+(i%2?'</tr>':'')).join('')}</table>
  <table>${fila(['Nombre de la persona trabajadora',r.nombre],['Matrícula',r.matricula],['Turno',r.turno])}</table>
  <table>${fila([stat?'Puesto':'Categoría',r.categoria],['Adscripción',r.adscripcion])}</table>

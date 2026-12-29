@@ -76,7 +76,7 @@ async function imprimir(r,meses,auto=false){
  campo('OOAD','03 Baja California Sur',24,76,365)
  campo('Folio',r.folio,402,76,186)
  campo('Dependencia',r.dependencia,24,92,564)
- campo('México,','Baja California Sur, '+new Date(r.fecha+'T12:00:00Z').toLocaleDateString('es-MX',{dateStyle:'long',timeZone:'UTC'}),24,108,564)
+ campo('México,',(r.lugar||'Baja California Sur')+', '+new Date(r.fecha+'T12:00:00Z').toLocaleDateString('es-MX',{dateStyle:'long',timeZone:'UTC'}),24,108,564)
  ;[['C.',r.nombre,'Turno',r.turno],['Categoría',r.categoria,'Matrícula',r.matricula],['Adscripción',r.adscripcion,'Horario',r.horario]].forEach(([l,v,l2,v2],i)=>{
   campo(l,v,24,124+16*i,365)
   campo(l2,v2,402,124+16*i,186)
@@ -123,7 +123,7 @@ async function imprimir(r,meses,auto=false){
  d.showModal()
 }
 window.SICIPOmisiones=async button=>{
- const campos={dependencia:'Dependencia o unidad',adscripcion:'Adscripción',categoria:'Categoría',turno:'Turno',horario:'Horario'}
+ const campos={lugar:'Lugar de expedición',dependencia:'Dependencia o unidad',adscripcion:'Adscripción',categoria:'Categoría',turno:'Turno',horario:'Horario'}
  const d=panelPersonal('omisiones',button,'Omisión de entrada o salida',`
  <style>.omi-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:14px}.omi-grid label{display:grid;gap:5px;min-width:0}.omi-grid :is(input,select,textarea){box-sizing:border-box;width:100%;min-width:0}.omi-grid textarea{min-height:72px}.omi-wide{grid-column:1/-1}.omi-item{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 0;border-top:1px solid #cadcd6}</style>
  <form class="coverage-card" hidden><h3 data-nombre></h3>

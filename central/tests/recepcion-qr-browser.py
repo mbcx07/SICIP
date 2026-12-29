@@ -34,7 +34,7 @@ async def main():
   for key,n in [('Enter',1),('Tab',2),('',3)]:
    await scan.click()
    await d.locator('[data-usb]').click()
-   field=d.locator('input')
+   field=d.locator('#sicip-usb-form input')
    await field.press_sequentially('R-'+str(n))
    if key: await field.press(key)
    else: await d.get_by_text('Leer código',exact=True).click()
@@ -43,18 +43,23 @@ async def main():
    await resultado(f'R-{n:06d}')
   await scan.click()
   await d.locator('[data-usb]').click()
-  await d.locator('input').press_sequentially("OMI'42")
+  await d.locator('#sicip-usb-form input').press_sequentially("OMI'42")
   await resultado('OMI-42')
   await page.locator('#sicip-recep-folio-input').fill('LIC-25')
   await resultado('LIC-25')
-  await page.evaluate('restoreCamera()')
+  await scan.click()
+  await d.locator('[type=file]').set_input_files(Path(__file__).parent/'fixtures/qr-recepcion.png')
+  await resultado('R-123456')
+  consultas.clear()
+  await page.locator('#sicip-recep-folio-input').fill('')
+  await page.evaluate('restoreCamera();window.BarcodeDetector=undefined;window.jsQR=()=>null')
   print('USB OK',flush=True)
   await scan.click()
   await page.wait_for_function("document.querySelector('#sicip-recep-folio-input')?.value==='R-123456'")
   await resultado('R-123456')
   assert await d.count()==0
   await page.evaluate("""() => {
-    window.jsQR=()=>null;window.BarcodeDetector=undefined
+    window.jsQR=()=>null;window.BarcodeDetector=undefined;window.SICIPFolioQR=()=>null
     const m=navigator.mediaDevices, open=m.getUserMedia.bind(m)
     m.enumerateDevices=async()=>['A','B'].map(deviceId=>({deviceId,kind:'videoinput'}))
     m.getUserMedia=async opts=>{

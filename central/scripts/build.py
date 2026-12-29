@@ -105,6 +105,7 @@ subprocess.run(['python3',str(ROOT/'scripts/pases548_patch.py'),str(a.out)],chec
 subprocess.run([str(ROOT/'node_modules/.bin/esbuild'),str(ROOT/'src/faltas-ranking-client.mjs'),'--bundle','--format=esm','--platform=browser','--target=es2022','--outfile='+str(public/'faltas-ranking-client.mjs')],check=True)
 subprocess.run([str(ROOT/'node_modules/.bin/esbuild'),str(ROOT/'src/historial-client.mjs'),'--bundle','--format=esm','--platform=browser','--target=es2022','--outfile='+str(public/'historial-client.mjs')],check=True)
 subprocess.run([str(ROOT/'node_modules/.bin/esbuild'),str(ROOT/'src/pases-pdf-client.mjs'),'--bundle','--format=esm','--platform=browser','--target=es2022','--outfile='+str(public/'pases-pdf-client.mjs')],check=True)
+subprocess.run([str(ROOT/'node_modules/.bin/esbuild'),str(ROOT/'src/qr-camara.mjs'),'--bundle','--format=esm','--minify','--platform=browser','--target=es2022','--outfile='+str(public/'qr-camara.mjs')],check=True)
 
 subprocess.run([str(ROOT/'node_modules/.bin/esbuild'),str(ROOT/'src/contratacion-client.mjs'),'--bundle','--format=esm','--platform=browser','--target=es2022','--outfile='+str(public/'contratacion-client.mjs')],check=True)
 

@@ -65,3 +65,23 @@ p=out/'sicip-workflows-v524.js';s=p.read_text();s=s.replace("function canJefe(u)
 # Respect explicit accessible names of the menu, profile and notification controls.
 p=out/'sicip-audit-fixes.js';s=p.read_text().replace("if(el.closest('header')) label='Abrir menú o acción de encabezado';","if(el.closest('header')&&!el.hasAttribute('aria-label')&&!el.title) label='Acción de encabezado';");p.write_text(s)
 change('sicip-pases-module.js',"panel.appendChild(makeSub('pases-personal',","panel.appendChild(makeSub('omisiones','🕘','Omisión de entrada o salida',function(sub){window.SICIPOmisiones(sub)}));panel.appendChild(makeSub('licencias','📄','Solicitar licencia',function(sub){window.SICIPLicencias(sub)}));panel.appendChild(makeSub('pases-personal',")
+
+# El lugar de expedición se conserva por pase, independiente del destino del permiso.
+change('pases/index.html','<label>Motivo / asunto</label>', '<label for="lugarExpedicion">Lugar de expedición</label><input id="lugarExpedicion" maxlength="100" placeholder="Localidad y estado"><label>Motivo / asunto</label>')
+change('pases/index.html','function showWorker(w){lastWorker=w;',"""
+  var lugarSeq=0,lugarMat='',lugarEditado=false;
+  function buscarLugar(w){
+    var input=$('lugarExpedicion'),m=String(mat(w)||''),seq=++lugarSeq;
+    if(lugarMat!==m){lugarMat=m;lugarEditado=false;input.value=''}
+    if(!m||lugarEditado)return;
+    input.value='';
+    window.SICIPCentral.api('/api/pases/lugar?matricula='+encodeURIComponent(m)+'&fecha='+encodeURIComponent($('fecha').value||today()))
+      .then(function(r){if(seq===lugarSeq&&!lugarEditado)input.value=r.lugar||''})
+      .catch(function(){if(seq===lugarSeq)input.placeholder='Escribe la localidad y el estado'});
+  }
+  $('lugarExpedicion').oninput=function(){lugarEditado=true};
+  $('fecha').addEventListener('change',function(){buscarLugar(lastWorker)});
+  $('passForm').addEventListener('reset',function(){lugarSeq++;lugarEditado=false;lugarMat='';setTimeout(function(){if(lastWorker)buscarLugar(lastWorker)},0)});
+  function showWorker(w){lastWorker=w;buscarLugar(w);""")
+change('pases/index.html',"destino:$('destino').value.trim()", "lugar:$('lugarExpedicion').value.trim(),destino:$('destino').value.trim()")
+change('pases/index.html','>La Paz, Baja California Sur</div>', """>'+esc(p.lugar||'Baja California Sur')+'</div>""")

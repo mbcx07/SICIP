@@ -1,3 +1,4 @@
+import {lugarDocumento,lugarPlaza} from './lugar-documento.mjs'
 import {leerHistorial} from './historial-domain.mjs'
 import {regimenTC,formatoPara} from './regimen-formatos.mjs'
 import {displayName} from './domain.mjs'
@@ -17,10 +18,11 @@ export async function omisionesAPI(request,env,{session,run,assert,json,body}){
  const filas=(await db(`SELECT p.json persona,p.tc,z.json puesto,z.plaza,z.departamento,(SELECT u.nombre FROM personal_unidades pu JOIN unidades_servicio u ON u.clave=pu.unidad WHERE pu.matricula=p.matricula AND u.activo=1) unidad FROM personas p
  LEFT JOIN plazas z ON z.ocupante=p.matricula AND z.corte=p.corte
  WHERE p.matricula=? AND p.corte=(SELECT value FROM settings WHERE key='active') ORDER BY z.plaza`,m).all()).results
+ const lugar=await lugarDocumento(db,m)
  const perfiles=filas.map(r=>{
   const a=JSON.parse(r.persona),z=JSON.parse(r.puesto||'{}')
   const regimen=regimenTC(String(z.tipo_contratacion_codigo??'').trim()||r.tc||a.tipo_contratacion_codigo)
-  return {matricula:m,nombre:displayName(a.nombre),plaza:r.plaza||'',regimen,formato:formatoPara('omision',regimen),
+  return {lugar:lugarPlaza(z.localidad)||lugar,matricula:m,nombre:displayName(a.nombre),plaza:r.plaza||'',regimen,formato:formatoPara('omision',regimen),
    categoria:z.categoria||a.categoria_padron||a.puesto_padron,dependencia:z.unidad_nombre||r.unidad||z.unidad||a.unidad_nombre_padron||'',
    adscripcion:z.departamento_nombre||a.departamento_nombre_padron||r.departamento||a.departamento_padron,
    turno:({1:'Matutino',2:'Vespertino',3:'Nocturno',5:'Jornada acumulada'})[Number(z.turno_codigo)]||'',horario:z.horario||''}
@@ -69,6 +71,7 @@ export async function omisionesAPI(request,env,{session,run,assert,json,body}){
  }
  const manual=await db("SELECT folio FROM recepcion_documentos WHERE matricula=? AND inicio=? AND tipo IN ('Omisión de entrada','Omisión de salida') AND estado<>'CANCELADO' AND folio NOT LIKE 'OMI-%'",m,dia).first()
  assert(!manual,409,'Personal ya recibió una omisión para esa fecha. Consulta el folio '+manual?.folio+'. Si faltan ambos registros, corresponde a Nivel Central.')
+ p.lugar=String(input.lugar||p.lugar).trim().slice(0,100)
  const datos=JSON.stringify({...p,jefe,autoriza,inicio:dia,fin:dia,tipo:'Omisión de '+tipo.toLowerCase(),registro:tipo})
  // La comprobación y el alta forman una sola operación incluso con dos pestañas.
  await db(`INSERT INTO omisiones_sicip(matricula,dia,tipo,fecha,datos)
