@@ -1,66 +1,123 @@
 import {panelPersonal} from './panel-personal.mjs'
-import {mostrarDocumento} from './documento-visor.mjs'
+const pdfModule='/sicip-central/pases-pdf-client.mjs'
+import {mountFirmante} from './firmantes-client.mjs'
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const fecha=f=>f.split('-').reverse().join('/')
 const api=d=>window.SICIPCentral.api('/api/omisiones',d?{method:'POST',body:JSON.stringify(d)}:{})
-function estadistica(r,meses){
- if(!meses)return '<p>Estadística no disponible. Vuelve a abrir la solicitud para actualizarla.</p>'
+function estadistica(pdf,r,meses){
+ const verde='#005c47'
+ pdf.setTextColor(verde).setFont('helvetica','bold').setFontSize(16)
+ pdf.text('Estadística de omisiones · '+r.inicio.slice(0,4),306,437,{align:'center'})
+ if(!meses){
+  pdf.setFontSize(11).text('Estadística no disponible. Vuelve a abrir la solicitud para actualizarla.',306,480,{align:'center'})
+  return
+ }
  const [anio,mes]=r.inicio.split('-'),n=Number(mes)
  const nombres='Ene Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic'.split(' ')
  const filas=nombres.map((_,i)=>meses[anio+'-'+String(i+1).padStart(2,'0')]||{Entrada:0,Salida:0})
  const acumulado=filas.slice(0,n).reduce((a,m)=>({Entrada:a.Entrada+m.Entrada,Salida:a.Salida+m.Salida}),{Entrada:0,Salida:0})
  const total=m=>m.Entrada+m.Salida
- const bloque=(titulo,m)=>`<div><h3>${titulo}</h3><div class="cifras">${['Entrada','Salida','Total'].map(k=>`<span>${k==='Total'?k:k+'s'}<strong>${k==='Total'?total(m):m[k]}</strong></span>`).join('')}</div></div>`
+
  const max=Math.max(1,...filas.slice(0,n).map(total))
- return `<aside><h2>Estadística de omisiones · ${anio}</h2>
- <main>${bloque('Mes solicitado · '+nombres[n-1],filas[n-1])}${bloque('Acumulado anual',acumulado)}</main>
- <h3>Omisiones por mes</h3><div class="grafica">${filas.map((m,i)=>`<span>${i<n?total(m):'–'}<i style="height:${i<n?total(m)*38/max:0}mm"></i>${nombres[i]}</span>`).join('')}</div>
- <small>Solicitudes e incidencias APS disponibles hasta el mes solicitado. Se cuenta una vez cada fecha y tipo, incluida esta solicitud. El total incluye registros pendientes de justificación.</small></aside>`
+ pdf.setDrawColor('#8cb7aa')
+ for(const [x,titulo,m] of [[15,'Mes solicitado · '+nombres[n-1],filas[n-1]],[313,'Acumulado anual',acumulado]]){
+  pdf.roundedRect(x,462,284,91,6,6)
+  pdf.setFontSize(11).text(titulo.toUpperCase(),x+142,484,{align:'center'})
+  ;[m.Entrada,m.Salida,total(m)].forEach((v,i)=>{
+   const cx=x+47+i*95
+   pdf.setFont('helvetica','normal').setFontSize(10).text(['Entradas','Salidas','Total'][i],cx,507,{align:'center'})
+   pdf.setFont('helvetica','bold').setFontSize(17).text(String(v),cx,534,{align:'center'})
+  })
+ }
+ pdf.setFontSize(11).text('OMISIONES POR MES',306,583,{align:'center'})
+ pdf.setFillColor(verde).line(16,710,596,710)
+ filas.forEach((m,i)=>{
+  const x=42+i*48,h=i<n?total(m)*94/max:0
+  if(h)pdf.rect(x-10,710-h,20,h,'F')
+  pdf.setFontSize(10).text(i<n?String(total(m)):'–',x,703-h,{align:'center'})
+  pdf.setFontSize(9).text(nombres[i],x,725,{align:'center'})
+ })
+ pdf.setFont('helvetica','normal').setFontSize(9).text('Solicitudes e incidencias APS disponibles hasta el mes solicitado. Se cuenta una vez cada fecha y tipo, incluida esta solicitud. El total incluye registros pendientes de justificación.',16,754,{maxWidth:575})
 }
-function imprimir(r,meses,auto=false){
+async function imprimir(r,meses,auto=false){
  const qr=window.qrcode(0,'M');qr.addData(r.folio);qr.make()
  const stat=r.regimen==='ESTATUTO'
  const leyenda=stat?'Los trabajadores registrarán personalmente su hora de entrada y salida en apego al Artículo 8, Fracción VI del Estatuto de Trabajadores de Confianza “A”, se justifica la omisión de registro de':'El trabajador debe registrar asistencia en apego al art. 21 del RIT. Por excepción y conforme al art. 28 del RIT, se justifica la omisión del registro de'
- const campo=(l,v)=>esc(l)+' <b>'+esc(v)+'</b>'
- const visor=mostrarDocumento(`<!doctype html><html lang="es"><head><style>
- @page{size:letter portrait;margin:0!important}
- @media screen{body #sicip-paper{padding:0!important}}
- .hoja{width:8.1in;margin:auto}
- .superior,.inferior{height:5.5in;box-sizing:border-box;display:flex;flex-direction:column}
- .superior{padding:.25in 0 .08in}
- .inferior{position:relative;padding:.24in 0 .25in}
- .inferior::before{content:"";position:absolute;top:0;left:0;right:0;border-top:1px dashed #87938f}
- body{font:12px Arial;color:black;margin:0}
- section{display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;border:1pt solid;padding:2mm 3mm;flex:1}
- header,section>div,article,main,.cifras,.grafica{display:flex;gap:3mm;align-items:center}
- header{font-size:11px}header strong{text-align:center;width:40%;margin-left:auto}
- svg{width:20mm;height:20mm;flex:none}
- section>div{margin:0}
- b{flex:1;border-bottom:1px solid;font-size:11px;text-align:center;overflow-wrap:anywhere}
- div b:first-of-type{flex:2}
- p{line-height:1.4;margin:1mm 0}
- .motivo b{text-align:left;padding:0 1mm 1mm;line-height:1.3}
- article{border-top:1px solid;text-align:center;padding-top:2mm;margin-top:1mm}
- span,main>div{flex:1}
- hr{border:none;border-top:1px solid;margin:14mm 0 1mm}
- footer{text-align:right;font:bold 11px Arial;margin-top:1mm}
- aside{display:flex;flex-direction:column;justify-content:space-between;flex:1;color:#123e34;text-align:center;break-inside:avoid}
- h2{font-size:18px;margin:1mm 0}h3{font-size:12px;text-transform:uppercase;margin:3mm 0}
- main>div{border:1px solid #83ab9f;border-radius:2mm;padding-bottom:3mm}
- .cifras strong{display:block;font-size:19px;margin-top:1mm}
- .grafica{align-items:end;border-bottom:1px solid;padding:2mm 0;margin-bottom:3mm}
- i{display:block;width:0;border-left:7mm solid #08735a;margin:1mm auto}
- small{display:block;text-align:left;line-height:1.4}
- </style></head><body><div class="hoja"><div class="superior">
- <section><header><img src="/imss-logo.svg" width="45"> DIRECCIÓN DE ADMINISTRACIÓN<strong>JUSTIFICACIÓN POR OMISIÓN DE REGISTRO${stat?' PARA ESTATUTO DE TRABAJADORES DE CONFIANZA “A”':''}</strong>${qr.createSvgTag(4,16)}</header>
- <div>${campo('OOAD','03 Baja California Sur')}${campo('Folio',r.folio)}</div><div>${campo('Dependencia',r.dependencia)}</div>
- <div>${campo('México,','Baja California Sur, '+new Date(r.fecha+'T12:00:00Z').toLocaleDateString('es-MX',{dateStyle:'long',timeZone:'UTC'}))}</div>
- <div>${campo('C.',r.nombre)}${campo('Turno',r.turno)}</div><div>${campo('Categoría',r.categoria)}${campo('Matrícula',r.matricula)}</div><div>${campo('Adscripción',r.adscripcion)}${campo('Horario',r.horario)}</div>
- <p>${leyenda} &nbsp; Entrada ( ${r.registro==='Entrada'?'X':'&nbsp;'} ) &nbsp; Salida ( ${r.registro==='Salida'?'X':'&nbsp;'} ) &nbsp; correspondiente al día <b>${fecha(r.inicio)}</b></p>
- <div class="motivo">${campo("Motivo de la omisión",r.motivo)}</div>
- <article><span>Solicita<hr>Trabajadora/Trabajador</span><span>Certifica<hr>Jefe del Servicio</span><span>Autoriza<hr>Jefe de la Dependencia</span></article></section>
- <footer>${r.formato}</footer></div><div class="inferior">${estadistica(r,meses)}</div></div></body></html>`,{titulo:r.folio+' · '+r.formato})
- if(auto)visor.querySelector('iframe').addEventListener('load',()=>visor.querySelector('[data-print]').click(),{once:true})
+
+ const {jsPDF}=await import(pdfModule)
+ const pdf=new jsPDF({unit:'pt',format:'letter',compress:true})
+ const centro={align:'center'}
+ function texto(v,x,y,w,size=9,bold=true){
+  const t=String(v||'').replace(/\s+/g,' ').trim()
+  pdf.setFont('helvetica',bold?'bold':'normal').setFontSize(size)
+  pdf.text(t,x,y,{...centro,horizontalScale:Math.min(1,w/(pdf.getTextWidth(t)||1))})
+ }
+ function campo(l,v,x,y,w){
+  pdf.setFont('helvetica','normal').setFontSize(9).text(l,x,y)
+  const a=x+pdf.getTextWidth(l)+5,b=x+w
+  pdf.line(a,y+2,b,y+2)
+  texto(v,(a+b)/2,y,b-a-3)
+ }
+ const logo=new Image()
+ logo.src='/imss-logo.svg'
+ await logo.decode()
+ const canvas=document.createElement('canvas')
+ canvas.width=canvas.height=180
+ canvas.getContext('2d').drawImage(logo,0,0,180,180)
+ pdf.setLineWidth(.65).rect(14,13,584,362)
+ pdf.addImage(canvas,'PNG',23,22,40,40)
+ texto('DIRECCIÓN DE ADMINISTRACIÓN',146,41,164,9,false)
+ texto('JUSTIFICACIÓN POR OMISIÓN DE REGISTRO',383,stat?36:42,273,11)
+ if(stat)texto('PARA ESTATUTO DE TRABAJADORES DE CONFIANZA “A”',383,50,273,9)
+ const count=qr.getModuleCount(),cell=49/count
+ for(let i=0;i<count;i++)for(let j=0;j<count;j++)if(qr.isDark(i,j))pdf.rect(540+j*cell,21+i*cell,cell+.05,cell+.05,'F')
+ campo('OOAD','03 Baja California Sur',24,83,365)
+ campo('Folio',r.folio,402,83,186)
+ campo('Dependencia',r.dependencia,24,102,564)
+ campo('México,','Baja California Sur, '+new Date(r.fecha+'T12:00:00Z').toLocaleDateString('es-MX',{dateStyle:'long',timeZone:'UTC'}),24,121,564)
+ ;[['C.',r.nombre,'Turno',r.turno],['Categoría',r.categoria,'Matrícula',r.matricula],['Adscripción',r.adscripcion,'Horario',r.horario]].forEach(([l,v,l2,v2],i)=>{
+  campo(l,v,24,142+20*i,365)
+  campo(l2,v2,402,142+20*i,186)
+ })
+ pdf.setFont('helvetica','normal').setFontSize(9)
+ pdf.text(leyenda,24,202,{maxWidth:564})
+ texto('Entrada ( '+(r.registro==='Entrada'?'X':'   ')+' )             Salida ( '+(r.registro==='Salida'?'X':'   ')+' )             correspondiente al día '+fecha(r.inicio),306,231,560,10)
+ pdf.setFont('helvetica','normal').setFontSize(9).text('Motivo de la omisión',24,251)
+ pdf.setFont('helvetica','bold')
+ const lineas=pdf.splitTextToSize(r.motivo.replace(/\s+/g," "),461)
+ for(let i=0;i<Math.max(1,lineas.length);i++){
+  const y=251+i*12
+  pdf.line(115,y+2,588,y+2)
+  texto(lineas[i],351,y,468)
+ }
+ pdf.line(14,295,598,295)
+ ;[['Solicita',r,'Trabajadora/Trabajador'],['Certifica',r.jefe,'Jefe del Servicio'],['Autoriza',r.autoriza,'Jefe de la Dependencia']].forEach(([titulo,p,rol],i)=>{
+  const x=112+194*i
+  texto(titulo,x,308,180)
+  pdf.line(x-88,338,x+88,338)
+  texto(p?.nombre,x,348,179,8)
+  texto(p?'Matrícula '+p.matricula:'',x,358,180,8,false)
+  texto(rol,x,369,180,8,false)
+ })
+ pdf.setFontSize(9).text(r.formato,598,387,{align:'right'})
+ // Carta mide 612 × 792 puntos. La guía separa dos mitades de 396 puntos.
+ pdf.setLineDashPattern([3,3],0).setDrawColor(150).line(14,396,598,396).setLineDashPattern([],0)
+ estadistica(pdf,r,meses)
+ const url=URL.createObjectURL(pdf.output('blob'))
+ const d=document.createElement('dialog')
+ d.className='coverage-print-dialog sicip-document-viewer'
+ d.innerHTML='<header><h2></h2><div class="coverage-actions"><button data-print>Imprimir</button><a target="_blank" rel="noopener">Abrir PDF</a><button data-close>Cerrar</button></div></header><p data-help>Imprime en carta a tamaño real (100 %). Si tu dispositivo no muestra el documento, usa Abrir PDF.</p><iframe title="Justificación de omisión"></iframe>'
+ d.querySelector('h2').textContent=r.folio+' · '+r.formato
+ d.querySelector('a').href=url
+ const frame=d.querySelector('iframe'),btn=d.querySelector('[data-print]')
+ btn.onclick=()=>{try{frame.contentWindow.focus();frame.contentWindow.print()}catch{window.open(url,'_blank','noopener')}}
+ btn.disabled=true
+ frame.onload=()=>{btn.disabled=false;if(auto){auto=false;btn.click()}}
+ frame.src=url
+ d.querySelector('[data-close]').onclick=()=>d.close()
+ d.onclose=()=>{d.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+ document.body.append(d)
+ d.showModal()
 }
 window.SICIPOmisiones=async button=>{
  const campos={dependencia:'Dependencia o unidad',adscripcion:'Adscripción',categoria:'Categoría',turno:'Turno',horario:'Horario'}
@@ -71,7 +128,7 @@ window.SICIPOmisiones=async button=>{
  ${Object.entries(campos).map(([k,l])=>'<label>'+l+'<input required name="'+k+'"></label>').join('')}
  <label>Fecha del registro omitido<input type="date" name="dia" required></label>
  <label>¿Qué registro omitiste?<select name="tipo" required><option value="">Selecciona…</option><option>Entrada</option><option>Salida</option></select></label>
- <label class="omi-wide">Motivo de la omisión<textarea required maxlength="240" name="motivo"></textarea></label></div>
+ <label class="omi-wide">Motivo de la omisión<textarea required maxlength="240" name="motivo"></textarea></label><input type="hidden" name="jefe"><input type="hidden" name="autoriza"></div>
  <p data-regla></p><p>Justifica la salida en la misma quincena. Imprime y firma cada formato, recaba la certificación de tu jefe de servicio y la autorización del jefe de la dependencia. Entrega el original a Personal.</p>
  <button type="submit">Generar solicitud</button></form>
  <p role="status">Consultando tu plaza…</p>
@@ -79,6 +136,15 @@ window.SICIPOmisiones=async button=>{
  <section class="coverage-card"><h3>Mis solicitudes</h3><p>La recepción acredita la entrega a Personal. La justificación en SIAP-APS requiere autorización.</p><div data-list></div></section>`)
  d.querySelector('.pm-eyebrow').textContent='Solicitudes personales'
  const q=s=>d.querySelector(s),form=q('form'),f=form.elements,status=q('[role=status]'),btn=q('button[type=submit]')
+ const jefe=mountFirmante(f.jefe,{label:'Certifica · Jefe del servicio'})
+ const autoriza=mountFirmante(f.autoriza,{label:'Autoriza · Jefe de la dependencia'})
+ function firmas(){
+  for(const picker of [jefe,autoriza])if(!picker.selected){
+   picker.search.focus()
+   throw Error('Selecciona al jefe de servicio y al jefe de la dependencia en los resultados.')
+  }
+  return {jefe:f.jefe.value,autoriza:f.autoriza.value}
+ }
  function listar(rows,meses){
   const list=q('[data-list]')
   list.textContent=rows.length?'':'Sin solicitudes registradas.'
@@ -86,7 +152,18 @@ window.SICIPOmisiones=async button=>{
    const row=document.createElement('div')
    row.className='omi-item'
    row.innerHTML='<span>'+esc([r.folio,r.tipo,fecha(r.inicio),r.recibido?'Recibida en Personal':'Pendiente de entrega'].join(' · '))+'</span><button>Ver e imprimir</button>'
-   row.querySelector('button').onclick=()=>imprimir(r,meses)
+   const ver=row.querySelector('button')
+   if(!r.recibido&&(!r.jefe||!r.autoriza))ver.textContent='Completar firmantes e imprimir'
+   ver.onclick=async()=>{
+    try{
+     if(!r.recibido&&(!r.jefe||!r.autoriza)){
+      const a=await api({folio:r.folio,...firmas()})
+      listar(a.registros,a.meses)
+      return await imprimir(a.registros.find(x=>x.folio===r.folio),a.meses,true)
+     }
+     await imprimir(r,meses)
+    }catch(e){status.textContent=e.message}
+   }
    list.append(row)
   }
  }
@@ -113,10 +190,15 @@ window.SICIPOmisiones=async button=>{
    btn.disabled=f.plaza.disabled=true
    status.textContent='Guardando…'
    try{
-    const result=await api(data)
+    const result=await api({...data,...firmas()})
     listar(result.registros,result.meses)
     status.textContent='Revisa e imprime '+result.folios[0]+'. Si ya existía un folio, se conserva el original.'
-    imprimir(result.registros.find(r=>r.folio===result.folios[0]),result.meses,true)
+    const guardado=result.registros.find(r=>r.folio===result.folios[0])
+    if(!guardado.recibido&&!guardado.jefe){
+     const a=await api({folio:guardado.folio,...firmas()})
+     listar(a.registros,a.meses)
+     await imprimir(a.registros.find(r=>r.folio===guardado.folio),a.meses,true)
+    }else await imprimir(guardado,result.meses,true)
    }catch(e){status.textContent=e.message}
    finally{btn.disabled=f.plaza.disabled=false}
   }

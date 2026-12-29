@@ -41,6 +41,23 @@ export async function omisionesAPI(request,env,{session,run,assert,json,body}){
  }
  assert(request.method==='POST',405,'Método inválido.')
  const input=await body(request,6000),{dia,tipo}=input
+ async function firmante(id,rol){
+  assert(typeof id==='string'&&id.length>0&&id.length<=30,400,'Selecciona al '+rol+'.')
+  const persona=await db("SELECT json FROM personas WHERE matricula=? AND corte=(SELECT value FROM settings WHERE key='active')",id).first()
+  assert(persona,400,'Verifica la matrícula del '+rol+'.')
+  return {matricula:id,nombre:displayName(JSON.parse(persona.json).nombre)}
+ }
+ const jefe=await firmante(input.jefe,'jefe del servicio')
+ const autoriza=await firmante(input.autoriza,'jefe de la dependencia')
+ if(input.folio){
+  assert(/^OMI-[1-9]\d*$/.test(input.folio),400,'Folio inválido.')
+  await db(`UPDATE omisiones_sicip SET datos=json_set(datos,'$.jefe',json(?),'$.autoriza',json(?))
+    WHERE matricula=? AND id=? AND json_extract(datos,'$.jefe') IS NULL
+    AND NOT EXISTS(SELECT 1 FROM documentos_recibidos WHERE folio=?)`,JSON.stringify(jefe),JSON.stringify(autoriza),m,Number(input.folio.slice(4)),input.folio).run()
+  const registros=await historial()
+  assert(registros.find(x=>x.folio===input.folio)?.jefe,409,'Solo puedes completar solicitudes propias pendientes de entrega.')
+  return json({registros,meses:await estadistica(registros)})
+ }
  const error=validarOmision(dia,tipo,hoy)
  assert(!error,400,error)
  const p=perfiles.find(x=>x.plaza===input.plaza)
@@ -52,7 +69,7 @@ export async function omisionesAPI(request,env,{session,run,assert,json,body}){
  }
  const manual=await db("SELECT folio FROM recepcion_documentos WHERE matricula=? AND inicio=? AND tipo IN ('Omisión de entrada','Omisión de salida') AND estado<>'CANCELADO' AND folio NOT LIKE 'OMI-%'",m,dia).first()
  assert(!manual,409,'Personal ya recibió una omisión para esa fecha. Consulta el folio '+manual?.folio+'. Si faltan ambos registros, corresponde a Nivel Central.')
- const datos=JSON.stringify({...p,inicio:dia,fin:dia,tipo:'Omisión de '+tipo.toLowerCase(),registro:tipo})
+ const datos=JSON.stringify({...p,jefe,autoriza,inicio:dia,fin:dia,tipo:'Omisión de '+tipo.toLowerCase(),registro:tipo})
  // La comprobación y el alta forman una sola operación incluso con dos pestañas.
  await db(`INSERT INTO omisiones_sicip(matricula,dia,tipo,fecha,datos)
   SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM omisiones_sicip WHERE matricula=? AND dia=?)`,
