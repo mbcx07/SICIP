@@ -175,7 +175,7 @@ export const LocationsSlide: React.FC<SlideProps & { locations: LocationInfo[] }
 
 // --- 5. CONTACT SLIDE ---
 export const ContactSlide: React.FC<SlideProps & { contacts: RecruitmentContact[] }> = ({ active, contacts }) => (
-  <div className={`w-full h-full flex flex-col items-center justify-center bg-slate-900 transition-opacity duration-500 p-6 ${active ? 'opacity-100' : 'opacity-0 absolute inset-0'}`}>
+  <div className={`contacto-draft w-full h-full flex flex-col items-center justify-center bg-slate-900 transition-opacity duration-500 p-6 ${active ? 'opacity-100' : 'opacity-0 absolute inset-0'}`}>
     <div className="max-w-4xl w-full">
       <div className="text-center mb-16">
         <h2 className="text-imss-gold text-sm font-black uppercase tracking-[0.3em] mb-4">Reclutamiento BCS</h2>
@@ -209,7 +209,7 @@ export const ContactSlide: React.FC<SlideProps & { contacts: RecruitmentContact[
                 <div className="p-3 bg-blue-600/20 rounded-2xl"><Mail size={24} /></div>
                 <div>
                   <p className="text-[10px] font-black uppercase opacity-60">Correo Institucional</p>
-                  <p className="text-sm font-bold truncate max-w-[200px]">{c.email}</p>
+                  <p className="text-sm font-bold break-words">{c.email}</p>
                 </div>
               </a>
             </div>

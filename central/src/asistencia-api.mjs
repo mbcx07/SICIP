@@ -176,7 +176,10 @@ async function reporte(db,fecha,unidad){
   const motivos=new Map(eventos.get(r.id)||[])
   const t=txt.find(t=>t.titular===r.id)
   const c=cob.filter(c=>c.titular===r.id&&(!c.plaza||c.plaza===r.plaza))
-  if(t)motivos.set('T','TXT')
+  if(t){
+   motivos.set('T','TXT')
+   if(unidad)r.txt={id:t.sustituto,nombre:nombres.get(t.sustituto)||t.sustituto}
+  }
   const rol=roles.get(r.id)
   if(rol){
    const k=[rol.rol,rol.fin,r.ciclo,r.turno,r.horario].join('/')
@@ -240,8 +243,9 @@ export async function asistenciaAPI(request,env,{session,body,run,json,assert,ac
   const p=await db('SELECT json FROM personas WHERE corte='+active+' AND matricula=?',id).first()
   return leerFoto(env,run,account,id,JSON.parse(p?.json||'{}'))
  }
- assert(request.method==='POST',405,'Acción no permitida.')
- const d=await body(request,6000),fecha=d.fecha||hoyLocal()
+ const foto=modo==='foto-visita'&&request.method==='GET'
+ assert(foto||request.method==='POST',405,'Acción no permitida.')
+ const d=foto?Object.fromEntries(url.searchParams):await body(request,6000),fecha=d.fecha||hoyLocal()
  assert(fechaValida(fecha),400,'Fecha inválida.')
  if(modo==='directorio'){
   assert(['perfil','buscar','publicar','retirar','todas'].includes(d.op),400,'Acción inválida.')
@@ -250,11 +254,20 @@ export async function asistenciaAPI(request,env,{session,body,run,json,assert,ac
  }
  const admin=esAdmin(u),personal=['AREA_PERSONAL','FUERZA_TRABAJO'].includes(u.rol)
  const monitor=modo==='monitor'
- assert(monitor||modo==='visita',404,'Módulo no disponible.')
+ assert(foto||monitor||modo==='visita',404,'Módulo no disponible.')
  assert(admin||(monitor?puedeMonitorear(u):(personal||u.rol==='JEFE_SERVICIO')&&puede(u,'jefe.historial')),403,'No tienes acceso al reporte solicitado.')
  const propia=await db('SELECT unidad FROM personal_unidades p JOIN unidades_servicio s ON s.clave=p.unidad AND s.activo=1 WHERE matricula=?',u.matricula).first()
  const unidad=monitor?'':admin&&d.unidad?d.unidad:propia?.unidad
  if(!monitor)assert(unidad,409,'Falta asignar tu unidad en Personal.')
+ if(foto){
+  const x=await db(plazaselect+' AND u.unidad=? AND p.ocupante=? AND p.plaza=?',unidad,d.id||'',d.plaza||'').first()
+  assert(x?.id,403,'Verifica la unidad y la plaza.')
+  const id=d.tipo==='txt'?(await txtDia(db,fecha)).find(t=>t.titular===x.id)?.sustituto:x.id
+  assert(id,404,'No se encontró la cobertura.')
+  const p=await db('SELECT json FROM personas WHERE corte='+active+' AND matricula=?',id).first()
+  return leerFoto(env,run,account,id,JSON.parse(p?.json||'{}'))
+ }
+ if(!monitor&&d.op==='contexto')return json({unidad:propia?.unidad||'',unidades:admin?await lista(db,'SELECT clave,nombre FROM unidades_servicio WHERE activo=1 ORDER BY nombre'):[]})
  const grupos=await reporte(db,fecha,unidad)
  const filtrar=rows=>rows.filter(x=>!d.turno||d.turno===x.turno)
  if(monitor){
@@ -287,7 +300,7 @@ export async function asistenciaAPI(request,env,{session,body,run,json,assert,ac
  if(d.estado){
   const r=personas.find(x=>x.plaza===d.plaza&&x.id===d.id)
   assert(r&&r.id!==u.matricula&&r.unidad===unidad&&fecha<=hoyLocal(),403,'No puedes modificar esta asistencia.')
-  assert(['F','PRESENTE','RETIRO'].includes(d.estado)&&typeof d.nota==='string'&&d.nota.length<=500,400,'Verifica el registro.')
+  assert(['F','RETIRO'].includes(d.estado)&&typeof d.nota==='string'&&d.nota.length<=500,400,'Verifica el registro.')
   assert(d.version===r.version,409,'La asistencia cambió. Actualiza la lista.')
   if(d.estado==='RETIRO'){
    const autor=await db('SELECT actor FROM visita_diaria WHERE id=?',r.version).first()

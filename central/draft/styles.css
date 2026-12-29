@@ -14,3 +14,19 @@ h1,h2,h3,h4,p,span,a,button,td,th{overflow-wrap:anywhere}h1,h2,h3,h4{line-height
 [role=dialog] h2,[role=dialog] h3,[data-vacancy-counters]{text-align:center}
 @media(max-width:640px){.draft-header{gap:8px}.draft-header a{min-width:0}.draft-header strong{font-size:18px}section{scroll-margin-top:64px}section p{max-width:100%} [role=dialog]>div{max-height:100dvh;border-radius:24px} [role=dialog] h2{padding-inline:24px;font-size:clamp(1.5rem,7vw,2.5rem)} [role=dialog] .p-8{padding:20px}}
 section p,[role=dialog] p{text-align:center}[role=dialog] .flex.items-center{justify-content:center}[role=dialog] [class*='tracking-']{overflow-wrap:anywhere}.group h3,.group p{text-align:center}
+.contacto-draft>div,.contacto-draft .grid>div,.contacto-draft a>div:last-child{min-width:0;overflow-wrap:anywhere}
+.contacto-draft .grid>div{display:flex;flex-direction:column;text-align:left}
+.contacto-draft h4+div{margin-top:auto}
+.contacto-draft a>div:first-child{flex:none}
+@media(max-width:767px){
+ .contacto-draft{padding:28px 12px;height:auto}
+ .contacto-draft h3{font-size:1.55rem}
+ .contacto-draft .text-center.mb-16{margin-bottom:24px}
+ .contacto-draft .grid{gap:16px}
+ .contacto-draft .grid>div{padding:16px;border-radius:24px}
+ .contacto-draft h4{font-size:1.1rem;margin-bottom:16px}
+ .contacto-draft a>div:last-child{ text-align:left }
+ .contacto-draft a{padding:10px;gap:10px;border-radius:16px}
+ .contacto-draft a>div:first-child{padding:6px}
+ .contacto-draft a p.text-lg{font-size:1rem;letter-spacing:.04em}
+}

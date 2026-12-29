@@ -202,9 +202,9 @@ const PublicMode: React.FC<{
                           <h4 className="text-[10px] font-black uppercase tracking-widest text-slate-400 mb-6 border-b pb-3">Contacto Reclutamiento</h4>
                           <div className="space-y-8">
                              {contacts.map(c => (
-                                <div key={c.id} className="space-y-3">
+                                <div key={c.id} className="min-w-0 text-left break-words space-y-3">
                                   <p className="text-[10px] font-black text-slate-900 uppercase leading-tight tracking-tight">{c.name}</p>
-                                  <div className="flex gap-2">
+                                  <div className="grid grid-cols-2 gap-2">
                                      <a href={`https://wa.me/52${c.phone.replace(/\s/g, '')}`} target="_blank" rel="noopener noreferrer" className="flex-1 flex items-center justify-center gap-2 py-3 bg-green-50 text-green-700 rounded-xl text-[9px] font-black uppercase hover:bg-green-100 transition-colors border border-green-100"><Phone size={14}/> WhatsApp</a>
                                      <a href={`mailto:${c.email}`} className="flex-1 flex items-center justify-center gap-2 py-3 bg-blue-50 text-blue-700 rounded-xl text-[9px] font-black uppercase hover:bg-blue-100 transition-colors border border-blue-100"><Mail size={14}/> Email</a>
                                   </div>

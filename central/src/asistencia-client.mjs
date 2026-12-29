@@ -22,7 +22,30 @@ const style=`<style>
 .adi table{width:100%;font-size:14px;border-collapse:collapse}.adi td,.adi th{padding:10px;text-align:left;border-bottom:1px solid #d7e7e3}.adi th{background:#00543e;color:white}
 .adi .adot:before{content:'● ';color:var(--dot)}.adi .verde{--dot:#00855d}.adi .rojo{--dot:#c62546}.adi .amarillo{--dot:#d39500}.adi .gris{--dot:#788693}
 .adi .alist{max-height:280px;overflow:auto}.adi button.aitem{background:white;color:#153f36;border:1px solid #bfdacf;display:block;width:100%;text-align:left}.adi .akpi{flex:1;min-width:100px}.adi strong{display:block;font-size:22px}.adi [role=alert]{color:#a5213c}@media(max-width:820px){.adi .amap{display:block}}
-.adi g circle{transition:stroke-width .18s ease}.adi g:hover text,.adi g:focus text{fill:#006345;text-decoration:underline}.adi .aitem{transition:box-shadow .2s}.adi .aitem[aria-pressed=true],.adi .aitem:hover{box-shadow:inset 4px 0 #00745b}.adi button:disabled{opacity:.55;cursor:default}</style>`
+.adi g circle{transition:stroke-width .18s ease}.adi g:hover text,.adi g:focus text{fill:#006345;text-decoration:underline}.adi .aitem{transition:box-shadow .2s}.adi .aitem[aria-pressed=true],.adi .aitem:hover{box-shadow:inset 4px 0 #00745b}.adi button:disabled{opacity:.55;cursor:default}
+.adi.visita-diaria{min-width:0;overflow-wrap:anywhere}
+.visita-diaria article{display:flex;align-items:flex-start;gap:10px;border:1px solid #cddfd9;border-radius:14px;padding:14px;margin-bottom:10px;background:white}
+.visita-diaria article details{min-width:0;flex:1;text-align:left}
+.visita-diaria summary{cursor:pointer;color:#074939}
+.visita-diaria summary span,.visita-diaria summary b{display:block;font-size:14px;margin-top:5px;color:#45605a;font-weight:400}
+.visita-diaria summary b{font-weight:700;color:#00674b}
+.visita-diaria summary b.falta{color:#a41c32}
+.visita-diaria .ficha{border-top:1px solid #cddfd9;margin-top:12px;padding-top:12px}
+.visita-diaria .vpersona{display:flex;align-items:center;gap:12px;background:#eef7f3;padding:10px;border-radius:12px}
+.visita-diaria .vpersona>div{position:relative;flex:0 0 78px;height:90px;border-radius:10px;overflow:hidden;background:#cde6dc;display:grid;place-items:center;font-size:26px}
+.visita-diaria .vpersona img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.visita-diaria .vpersona section{min-width:0;font-size:14px}
+@media(max-width:680px){
+ .adi.visita-diaria .arow,.adi.visita-diaria article{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+ .adi.visita-diaria :is(label,input,button,select,details,.arow>*){width:100%;min-width:0!important;max-width:100%;box-sizing:border-box;white-space:normal}
+ .adi.visita-diaria :is(input,select,button){min-height:44px;font-size:16px}
+ .adi.visita-diaria #alist p{text-align:left}
+ .adi.visita-diaria article details{margin:0;padding:0;border:none}
+ .adi.visita-diaria #alist strong{font-size:16px;line-height:1.35}
+ .adi.visita-diaria .vpersona{display:grid;justify-items:center;text-align:center}
+ .adi.visita-diaria h2{font-size:18px}
+}
+</style>`
 const opts=a=>a.map(x=>'<option>'+esc(x)+'</option>').join('')
 const api=(m,d)=>window.SICIPCentral.api('/api/asistencia/'+m,{method:'POST',body:JSON.stringify(d)})
 function abrir(m,b){
@@ -30,6 +53,12 @@ function abrir(m,b){
  const root=panelPersonal('asistencia-'+m,b,nombres[m],style+'<div class="adi"><div class="arow"><label>Fecha <input type="date" id="af" value="'+fecha(0)+'" '+(dir?'min':'max')+'="'+fecha(0)+'"></label>'+(vis?'<button id="aim" disabled>Imprimir reporte</button>':'')+'<select aria-label="Turno"  id="at">'+turno.map((t,i)=>dir&&!i?'':'<option value="'+(i||'')+'">'+t+'</option>').join('')+'</select>'+'<button id="actualiza">Actualizar</button></div><div role="alert"></div><div id="ac"></div></div>')
  if(dir||vis)root.querySelector('.pm-eyebrow').textContent=dir?'Solicitudes personales':'Jefe de Servicio'
  const q=s=>root.querySelector(s),out=q('#ac'),error=q('[role=alert]')
+ if(vis){
+  const hora=new Date(Date.now()-7*3600000).getUTCHours()
+  q('#at').value=hora<7||hora>=21?'3':hora<14?'1':'2'
+  q('.adi').classList.add('visita-diaria')
+ }
+ let busqueda=''
  let seq=0,servicio='',unidad=''
  const run=fn=>async()=>{error.textContent='';try{await fn()}catch(e){error.textContent=e.message;error.scrollIntoView({block:'nearest'})}}
  const cargar=run(async()=>{
@@ -38,11 +67,12 @@ function abrir(m,b){
   out.textContent='Consultando…'
   const post=d=>api(m,{fecha:f,turno:t,unidad,...d})
   if(vis&&esAdmin(window.SICIPCentral.user)&&!q("#aunidad")){
-   const {unidades}=await api("monitor",{fecha:f})
+   const contexto=await post({op:"contexto"})
    if(n!==seq)return
    const select=document.createElement("select");select.id="aunidad";select.setAttribute("aria-label","Unidad")
    select.add(new Option("Selecciona la unidad",""))
-   for(const x of unidades)if(x.clave!=="?")select.add(new Option(x.nombre,x.clave))
+   for(const x of contexto.unidades)select.add(new Option(x.nombre,x.clave))
+   select.value=unidad=contexto.unidad
    select.onchange=()=>{unidad=select.value;cargar()};q("#at").after(select)
   }
   if(vis&&q("#aunidad")&&!unidad){out.textContent="Elige una unidad para consultar la lista.";return}
@@ -55,7 +85,9 @@ function abrir(m,b){
   const servicios=[...new Set([...personas,...pendientes].map(x=>x.servicio))].sort()
   out.innerHTML='<h2>'+esc(data.unidad)+'</h2><div class="arow"><select aria-label="Servicio" id="as"><option value="">Todos los servicios</option>'+opts(servicios)+'</select><input id="abus" placeholder="Nombre, matrícula o plaza"></div><div id="alist"></div>'+(pendientes.length?'<details><summary>'+pendientes.length+' plazas sin jornada vinculada</summary><p>Falta el calendario de trabajo y descansos para esta matrícula y plaza. Personal debe verificarlo antes de registrar faltas. Estos casos no cuentan como inasistencias.</p><div id="sinrol"></div></details>':'')
   if(servicios.includes(servicio))q('#as').value=servicio
+  q('#abus').value=busqueda
   function pintar(){
+   busqueda=q('#abus').value
    servicio=q('#as').value
    if(q('#sinrol')){
     const sin=pendientes.filter(r=>!servicio||r.servicio===servicio)
@@ -67,7 +99,29 @@ function abrir(m,b){
    const list=rows.filter(x=>(x.nombre+' '+x.id+' '+x.plaza).toLowerCase().includes(q('#abus').value.toLowerCase()))
    q('#aim').disabled=false
    q('#aim').onclick=()=>imprimir(data,rows,servicio,t)
-   q('#alist').innerHTML='<p>'+list.length+' registros · La impresión incluye todas las incidencias del servicio y turno seleccionados.</p><div style="overflow:auto"><table><tr><th>Trabajador / plaza</th><th>Servicio y horario</th><th>Incidencia y cobertura</th><th>Visita</th></tr>'+list.map((r,i)=>'<tr><td>'+esc(r.nombre)+'<br>'+esc(r.id+' · '+r.plaza)+'<br>'+esc(r.categoria)+'</td><td>'+esc(r.servicio)+'<br>'+esc(r.horario)+'</td><td>'+esc(r.motivo||(r.trabaja?r.revisado?'Presente':'Sin ausencia':'Verificar jornada'))+'<br>'+esc(r.cobertura)+'<br>'+esc(r.nota)+'</td><td data-i="'+i+'">'+(r.falta?'<button data-e="RETIRO">Retirar falta</button>':r.trabaja&&!r.motivo?'<button data-e="PRESENTE">Presente</button> <button class="danger" data-e="F">Falta</button>':'')+'</td></tr>').join('')+'</table></div>'
+   q('#alist').innerHTML='<p>'+list.length+(list.length===1?' registro':' registros')+' · Selecciona un nombre para ver el detalle. La impresión incluye todas las incidencias del servicio y turno seleccionados.</p>'+list.map((r,i)=>`
+    <article data-i="${i}">
+     <details><summary><strong>${esc(r.nombre)}</strong>
+      <span>${esc(r.id+' · Plaza '+r.plaza+' · '+r.categoria)}</span>
+      <span>${esc([r.servicio,r.horario].filter(Boolean).join(' · '))}</span>
+      <b class="${r.falta?'falta':''}">${esc(r.motivo||'Sin ausencia')}</b>
+     </summary><div class="ficha"></div></details>
+     ${r.falta?'<button data-e="RETIRO">Retirar falta</button>':r.trabaja&&!r.motivo&&r.id!==window.SICIPCentral.user.matricula?'<button class="danger" data-e="F">Falta</button>':''}
+    </article>`).join('')
+   q('#alist').querySelectorAll('details').forEach((el,i)=>el.ontoggle=()=>{
+    const ficha=el.querySelector('.ficha'),r=list[i]
+    if(!el.open||ficha.childElementCount)return
+    function perfil(persona,tipo,rol){
+     const params=new URLSearchParams({fecha:f,unidad,id:r.id,plaza:r.plaza,tipo})
+     return `<div class="vpersona"><div><span>${esc(persona.nombre.slice(0,1))}</span><img alt="Foto de ${esc(persona.nombre)}" src="/api/asistencia/foto-visita?${esc(params)}"></div><section>${rol}<br><strong>${esc(persona.nombre)}</strong><br>${esc(persona.id)}</section></div>`
+    }
+    ficha.innerHTML=perfil(r,'titular','Titular')+
+     '<p>'+esc([turno[r.turno],r.horario,r.servicio].filter(Boolean).join(' · '))+'</p><p><strong>'+esc(f.split('-').reverse().join('/'))+'</strong> · '+esc(r.motivo||'Sin ausencias registradas')+'</p>'+
+     (r.txt?perfil(r.txt,'txt','Cubre por TXT'):'')+
+     (r.cobertura&&(!r.txt||r.cobertura.includes(') · '))?'<p>'+esc(r.cobertura)+'</p>':'')+
+     (r.nota?'<p>Observaciones · '+esc(r.nota)+'</p>':'')
+    ficha.querySelectorAll('img').forEach(img=>img.onerror=()=>img.remove())
+   })
    out.querySelectorAll('[data-e]').forEach(btn=>btn.onclick=run(async()=>{
     const r=list[btn.parentNode.dataset.i],estado=btn.dataset.e
     const nota=prompt(btn.textContent+' · '+r.nombre+(estado==='F'?'\nSe bloquearán TXT y pases de entrada de esa fecha.':'')+'\nObservaciones',r.nota)
