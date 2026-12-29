@@ -1,11 +1,13 @@
 import {regimenTC,formatoPara} from './regimen-formatos.mjs'
 import {displayName} from './domain.mjs'
 
+const doble='La omisión de ambos registros se tramita en Nivel Central. El trabajador solo puede solicitar entrada o salida por día.'
 export function validarOmision(dia,tipo,hoy){
  if(typeof dia!=='string'||!/^\d{4}-\d\d-\d\d$/.test(dia)||!Number.isFinite(Date.parse(dia))||!new Date(dia).toISOString().startsWith(dia)||dia>hoy)return 'Selecciona una fecha válida hasta hoy.'
- if(!['Entrada','Salida','Ambas'].includes(tipo))return 'Selecciona el registro omitido.'
+ if(tipo==='Ambas')return doble
+ if(!['Entrada','Salida'].includes(tipo))return 'Selecciona el registro omitido.'
  const quincena=f=>f.slice(0,7)+(Number(f.slice(8))<=15?'A':'B')
- if(tipo!=='Entrada'&&quincena(hoy)!==quincena(dia))return 'La salida debe justificarse en la misma quincena. Consulta a Personal para aclaraciones. Si también omitiste la entrada, solicítala por separado.'
+ if(tipo==='Salida'&&quincena(hoy)!==quincena(dia))return 'La salida debe justificarse en la misma quincena. Consulta a Personal para aclaraciones.'
 }
 export async function omisionesAPI(request,env,{session,run,assert,json,body}){
  const {matricula:m}=await session(request,env)
@@ -35,8 +37,15 @@ export async function omisionesAPI(request,env,{session,run,assert,json,body}){
   assert(typeof valor==='string'&&valor.trim()&&valor.length<=max,400,'Revisa el campo '+key+'.')
   p[key]=valor.trim()
  }
- const tipos=tipo==='Ambas'?['Entrada','Salida']:[tipo]
- await env.DB.batch(tipos.map(t=>db('INSERT INTO omisiones_sicip(matricula,dia,tipo,fecha,datos) VALUES(?,?,?,?,?) ON CONFLICT(matricula,dia,tipo) DO NOTHING',m,dia,t,hoy,JSON.stringify({...p,inicio:dia,fin:dia,tipo:'Omisión de '+t.toLowerCase(),registro:t}))))
+ const manual=await db("SELECT folio FROM recepcion_documentos WHERE matricula=? AND inicio=? AND tipo IN ('Omisión de entrada','Omisión de salida') AND estado<>'CANCELADO' AND folio NOT LIKE 'OMI-%'",m,dia).first()
+ assert(!manual,409,'Personal ya recibió una omisión para esa fecha. Consulta el folio '+manual?.folio+'. Si faltan ambos registros, corresponde a Nivel Central.')
+ const datos=JSON.stringify({...p,inicio:dia,fin:dia,tipo:'Omisión de '+tipo.toLowerCase(),registro:tipo})
+ // La comprobación y el alta forman una sola operación incluso con dos pestañas.
+ await db(`INSERT INTO omisiones_sicip(matricula,dia,tipo,fecha,datos)
+  SELECT ?,?,?,?,? WHERE NOT EXISTS (SELECT 1 FROM omisiones_sicip WHERE matricula=? AND dia=?)`,
+  m,dia,tipo,hoy,datos,m,dia).run()
  const registros=await historial()
- return json({registros,folios:registros.filter(r=>r.inicio===dia&&tipos.includes(r.registro)).map(r=>r.folio)})
+ const registro=registros.find(r=>r.inicio===dia&&r.registro===tipo)
+ assert(registro,409,doble)
+ return json({registros,folios:[registro.folio]})
 }

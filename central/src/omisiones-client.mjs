@@ -26,8 +26,9 @@ window.SICIPOmisiones=async button=>{
  <div class="omi-grid"><label>Plaza<select name="plaza"></select></label>
  ${Object.entries(campos).map(([k,l])=>'<label>'+l+'<input required name="'+k+'"></label>').join('')}
  <label>Fecha del registro omitido<input type="date" name="dia" required></label>
- <label>¿Qué registro omitiste?<select name="tipo" required><option value="">Selecciona…</option><option>Entrada</option><option>Salida</option><option value="Ambas">Entrada y salida · dos formatos</option></select></label>
+ <label>¿Qué registro omitiste?<select name="tipo" required><option value="">Selecciona…</option><option>Entrada</option><option>Salida</option></select></label>
  <label class="omi-wide">Motivo de la omisión<textarea required maxlength="240" name="motivo"></textarea></label></div>
+ <p><strong>¿Omitiste ambos registros?</strong> La gestión corresponde a Nivel Central. Consulta a Personal antes de generar una solicitud.</p>
  <p data-regla></p><p>Justifica la salida en la misma quincena. Imprime y firma cada formato, recaba la certificación de tu jefe de servicio y la autorización del jefe de la dependencia. Entrega el original a Personal.</p>
  <button type="submit">Generar solicitud</button></form>
  <p role="status">Consultando tu plaza…</p>
@@ -71,7 +72,7 @@ window.SICIPOmisiones=async button=>{
    try{
     const result=await api(data)
     listar(result.registros)
-    status.textContent='Revisa e imprime '+result.folios.join(' y ')+'. Si ya existía un folio, se conserva el original.'
+    status.textContent='Revisa e imprime '+result.folios[0]+'. Si ya existía un folio, se conserva el original.'
     q('[data-list]').scrollIntoView({block:'nearest'})
    }catch(e){status.textContent=e.message}
    finally{btn.disabled=f.plaza.disabled=false}

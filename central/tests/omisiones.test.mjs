@@ -5,7 +5,9 @@ import {codigo} from '../src/asistencia-control.mjs'
 import {folioDeQR} from '../src/qr-folio.mjs'
 import {formatoPara,regimenTC} from '../src/regimen-formatos.mjs'
 test('APS: solo la salida requiere la misma quincena',()=>{
- for(const tipo of ['Salida','Ambas']){
+ assert.match(validarOmision('2026-12-15','Ambas','2026-12-15'),/Nivel Central/)
+ {
+  const tipo='Salida'
   assert.ok(validarOmision('2026-12-15',tipo,'2026-12-16'))
   assert.ok(validarOmision('2026-12-31',tipo,'2027-01-01'))
   assert.equal(validarOmision('2026-12-01',tipo,'2026-12-15'),undefined)

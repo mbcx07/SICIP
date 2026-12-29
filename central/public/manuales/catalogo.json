@@ -50,7 +50,7 @@
   "goal": "Solicita la justificación de un registro omitido cuando sí acudiste a trabajar.",
   "steps": [
    "Abre Solicitudes y elige Omisión de entrada o salida. Revisa tu plaza, dependencia, adscripción, categoría, turno y horario. Si el régimen es incorrecto, consulta a Personal.",
-   "Selecciona la fecha y el registro omitido. Justifica la salida dentro de la misma quincena. Si eliges entrada y salida, imprime y tramita ambos formatos por separado.",
+   "Selecciona la fecha y el registro omitido. Justifica la salida dentro de la misma quincena. Si omitiste ambos registros, consulta a Personal. El trámite corresponde a Nivel Central.",
    "Describe lo ocurrido y pulsa Generar solicitud. En Mis solicitudes elige Ver e imprimir. Si repites la misma fecha y tipo se conserva el folio original. Para corregirlo, consulta a Personal.",
    "Firma, pide la certificación de tu jefe de servicio y la autorización del jefe de la dependencia. Entrega el original a Personal. En Mis trámites verifica el acuse. La recepción por QR acredita la entrega y queda pendiente la aplicación en SIAP-APS."
   ],
