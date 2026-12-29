@@ -4,6 +4,29 @@ const scannerIcon = `<svg aria-hidden="true" width="1.55em" height="1.55em" view
   <path d="M14 6v8m0 2 1 3h3M7 7 3 4m4 6H2m5 3-4 3m18 8h4"/>
 </svg>`;
 let lectorActivo;
+// También se puede escanear directamente en Buscar por Folio.
+let pendienteFolio;
+document.addEventListener('input',e=>{
+  const field=e.target;
+  if(field.id!=='sicip-recep-folio-input')return;
+  clearTimeout(pendienteFolio);
+  const value=field.value;
+  pendienteFolio=setTimeout(()=>{
+    if(field.isConnected&&field.offsetWidth&&value===field.value&&window.SICIPFolioQR?.(value))processQRData(value);
+  },500);
+});
+document.addEventListener('click',e=>{
+  if(e.target.closest?.('#sicip-recep-folio-section button'))clearTimeout(pendienteFolio);
+},true);
+document.addEventListener('keydown',e=>{
+  if(e.target.id!=='sicip-recep-folio-input'||!['Enter','Tab'].includes(e.key))return;
+  clearTimeout(pendienteFolio);
+  if(window.SICIPFolioQR?.(e.target.value)){
+    e.preventDefault();
+    e.stopPropagation();
+    processQRData(e.target.value);
+  }
+},true);
 window.__SICIP_RECEP_QR_CANCEL__ = () => lectorActivo?.close();
 window.__SICIP_RECEP_QR_SCAN__ = function(mode) {
   lectorActivo?.close();
@@ -73,12 +96,19 @@ window.__SICIP_RECEP_QR_SCAN__ = function(mode) {
     }
     d.close();
     close();
+    clearTimeout(pendienteFolio);
     processQRData(folio);
     return true;
   }
   get('form').onsubmit=e=>{e.preventDefault();if(!read(input.value))input.select();};
+  input.oninput=()=>{
+    clearTimeout(timer);
+    timer=setTimeout(()=>{
+      if(d.open&&!get('form').hidden&&input.value.trim())get('form').requestSubmit();
+    },380);
+  };
   input.onkeydown=e=>{
-    if(e.key==='Tab' && input.value){e.preventDefault();get('form').requestSubmit();}
+    if(['Tab','Enter'].includes(e.key) && input.value){e.preventDefault();get('form').requestSubmit();}
   };
   function switchMode(usb){
     stop();
@@ -90,7 +120,7 @@ window.__SICIP_RECEP_QR_SCAN__ = function(mode) {
   }
   get('[data-usb]').onclick=()=>{
     switchMode(true);
-    status.textContent='Si la lectura no inicia automáticamente, selecciona «Leer código».';
+    status.textContent='Escanea el QR. SICIP buscará el documento automáticamente.';
     input.focus();
   };
   async function camera(id){
@@ -101,12 +131,15 @@ window.__SICIP_RECEP_QR_SCAN__ = function(mode) {
       if(!media?.getUserMedia)throw Error();
       const stream=await media.getUserMedia({audio:false,video:{
         ...(id?{deviceId:{exact:id}}:{facingMode:{ideal:'environment'}}),
-        width:{ideal:1280},height:{ideal:720}
+        width:{ideal:1920},height:{ideal:1080}
       }});
       if(!active()){stream.getTracks().forEach(t=>t.stop());return;}
       video.srcObject=stream;
       await video.play();
       if(!active())return;
+      const track=stream.getVideoTracks()[0];
+      const caps=track?.getCapabilities?.();
+      if(caps?.focusMode?.includes('continuous'))track.applyConstraints({advanced:[{focusMode:'continuous'}]}).catch(()=>{});
       const selected=stream.getVideoTracks()[0]?.getSettings?.().deviceId;
       media.enumerateDevices?.().then(devices=>{
         if(!active())return;
@@ -122,26 +155,43 @@ window.__SICIP_RECEP_QR_SCAN__ = function(mode) {
       });
       if(!active())return;
       const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
-      let center=false;
-      function scan(){
+      let detector,pass=0;
+      try{if(window.BarcodeDetector)detector=new BarcodeDetector({formats:['qr_code']});}catch{}
+      async function scan(){
         if(!active())return;
-        try{
-          if(video.readyState>=2&&video.videoWidth){
-            const w=video.videoWidth,h=video.videoHeight;
-            const side=Math.min(w,h);
-            const sw=center?side:w,sh=center?side:h;
-            center=!center;
-            const scale=Math.min(1,1280/sw);
-            canvas.width=Math.round(sw*scale);canvas.height=Math.round(sh*scale);
-            ctx.drawImage(video,(w-sw)/2,(h-sh)/2,sw,sh,0,0,canvas.width,canvas.height);
-            const frame=ctx.getImageData(0,0,canvas.width,canvas.height);
+        if(video.readyState>=2&&video.videoWidth){
+          if(detector){
+            try{
+              const codes=await detector.detect(video);
+              if(!active())return;
+              for(const code of codes)if(code.rawValue&&read(code.rawValue))return;
+            }catch{detector=null;}
+          }
+          if(!active())return;
+          const w=video.videoWidth,h=video.videoHeight;
+          // Alternar la hoja completa y el centro ampliado para cámaras de baja resolución.
+          const mode=pass++%4,side=Math.min(w,h);
+          const sw=mode%2?side*(mode===1 ? .7 : .4):w,sh=mode%2?sw:h;
+          const scale=mode===0?Math.min(1,1100/sw):mode===2?Math.min(1,1920/sw):Math.min(3,840/sw);
+          canvas.width=Math.round(sw*scale);canvas.height=Math.round(sh*scale);
+          ctx.drawImage(video,(w-sw)/2,(h-sh)/2,sw,sh,0,0,canvas.width,canvas.height);
+          const frame=ctx.getImageData(0,0,canvas.width,canvas.height);
+          if(mode===3){
+            const a=frame.data;
+            for(let i=0;i<a.length;i+=4){
+              const v=((a[i]+2*a[i+1]+a[i+2])/4-128)*1.6+128;
+              a[i]=a[i+1]=a[i+2]=v;
+            }
+          }
+          try{
             const code=window.jsQR(frame.data,frame.width,frame.height,{inversionAttempts:'attemptBoth'});
             if(code?.data&&read(code.data))return;
-          }
-          timer=setTimeout(scan,120);
-        }catch{failed();}
+          }catch{status.textContent='No se pudo analizar la imagen. Centra el QR o elige otra cámara.';}
+          if(pass===12)status.textContent='Aún no se reconoce el QR. Acerca solo el código al centro, evita reflejos o selecciona otra cámara.';
+        }
+        if(active())timer=setTimeout(()=>scan().catch(e=>{if(active())failed(e)}),100);
       }
-      scan();
+      await scan();
     }catch(error){if(active())failed(error);}
   }
   function failed(error){

@@ -14,6 +14,15 @@ async def main():
   await page.evaluate("history.pushState({},'', '/recepciones');dispatchEvent(new PopStateEvent('popstate'))")
   scan=page.locator('.sicip-recep-method-card').filter(has_text='Escanear QR')
   d=page.locator('.sicip-recep-qr-overlay')
+  consultas=[]
+  async def documento(route):
+   folio=route.request.url.split('folio=')[-1]
+   consultas.append(folio)
+   await route.fulfill(json=dict(folio=folio,nombre='Empleado de prueba',matricula='TESTUSER',tipo='Omisión de entrada',estado='SOLICITADA',inicio='2026-12-29',fin='2026-12-29'))
+  await page.route('**/api/seguimiento/documento?folio=*',documento)
+  async def resultado(folio):
+   await page.locator('#sicip-recep-folio-result h3').filter(has_text=folio).wait_for()
+   assert consultas.count(folio)==1,consultas
   await scan.wait_for()
   assert 'Cámara web, celular o dispositivo' in await scan.inner_text()
   assert not await page.get_by_role('button',name='Lector QR USB').count()
@@ -31,13 +40,21 @@ async def main():
    else: await d.get_by_text('Leer código',exact=True).click()
    await d.wait_for(state='detached')
    assert await page.locator('#sicip-recep-folio-input').input_value()==f'R-{n:06d}'
+   await resultado(f'R-{n:06d}')
+  await scan.click()
+  await d.locator('[data-usb]').click()
+  await d.locator('input').press_sequentially("OMI'42")
+  await resultado('OMI-42')
+  await page.locator('#sicip-recep-folio-input').fill('LIC-25')
+  await resultado('LIC-25')
   await page.evaluate('restoreCamera()')
   print('USB OK',flush=True)
   await scan.click()
   await page.wait_for_function("document.querySelector('#sicip-recep-folio-input')?.value==='R-123456'")
+  await resultado('R-123456')
   assert await d.count()==0
   await page.evaluate("""() => {
-    window.jsQR=()=>null
+    window.jsQR=()=>null;window.BarcodeDetector=undefined
     const m=navigator.mediaDevices, open=m.getUserMedia.bind(m)
     m.enumerateDevices=async()=>['A','B'].map(deviceId=>({deviceId,kind:'videoinput'}))
     m.getUserMedia=async opts=>{
