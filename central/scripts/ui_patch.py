@@ -85,3 +85,30 @@ change('pases/index.html','function showWorker(w){lastWorker=w;',"""
   function showWorker(w){lastWorker=w;buscarLugar(w);""")
 change('pases/index.html',"destino:$('destino').value.trim()", "lugar:$('lugarExpedicion').value.trim(),destino:$('destino').value.trim()")
 change('pases/index.html','>La Paz, Baja California Sur</div>', """>'+esc(p.lugar||'Baja California Sur')+'</div>""")
+
+# Nunca ocultar el contenedor de React durante el arranque de la aplicación.
+change('sicip-module-host.js',"""    return document.querySelector('main') ||
+      document.querySelector('[role="main"]') ||
+      document.querySelector('#root main') ||
+      document.body;""","""    return document.querySelector('.sicip-shell-body > main') ||
+      document.querySelector('#root main, #root [role="main"]');""")
+change('sicip-module-host.js','  function restore() {',"""  var pending;
+  function cancelPending() {
+    if (pending) pending.disconnect();
+    pending = null;
+  }
+  function restore() {
+    cancelPending();""")
+change('sicip-module-host.js',"""    if (!container || !node) return;
+    restore();""","""    cancelPending();
+    if (!node) return;
+    if (!container) {
+      var path = location.pathname + location.search;
+      pending = new MutationObserver(function () {
+        if (path !== location.pathname + location.search) return cancelPending();
+        if (main()) mount(node, button);
+      });
+      pending.observe(document.documentElement, {childList:true,subtree:true});
+      return;
+    }
+    restore();""")

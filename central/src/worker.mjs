@@ -61,6 +61,15 @@ async function namedUser(env,user){const p=await run(env,"SELECT json FROM perso
 async function body(request,max=1024*1024){const declared=Number(request.headers.get('content-length')||0);assert(declared<=max,413,'La solicitud es demasiado grande.');const text=await request.text();assert(new TextEncoder().encode(text).length<=max,413,'La solicitud es demasiado grande.');try{return JSON.parse(text);}catch{throw new Fault(400,'JSON inválido.');}}
 function protectOrigin(request){const origin=request.headers.get('Origin');assert(origin&&origin===new URL(request.url).origin,403,'Origen de solicitud no permitido.');}
 async function current(env,requested){const id=requested||(await run(env,"SELECT value FROM settings WHERE key='active'").first())?.value;assert(id,503,'Aún no hay una quincena activa.');const c=await run(env,'SELECT * FROM cortes WHERE id=? AND status=?',id,'VALIDADO').first();assert(c,404,'No se encontró un corte validado.');return {...c,expected:JSON.parse(c.expected),validation:c.validation?JSON.parse(c.validation):null};}
+// El padrón puede crecer con altas de Bolsa dentro de una misma quincena.
+// Conserva la validación de faltantes y consulta el total antes de paginar.
+async function corteDirectorio(env,id){
+ const c=await current(env,id)
+ const counts=(c.validation||c.expected).counts
+ const {total}=await run(env,'SELECT COUNT(*) total FROM personas WHERE corte=?',c.id).first()
+ if(total>counts.personas)counts.personas=total
+ return c
+}
 const publicCut=c=>({id:c.id,quincena:c.quincena,created_at:c.created_at,source_name:c.source_name,source_hash:c.source_hash,counts:c.validation?.counts||c.expected.counts,warnings:Object.values((c.validation?.warnings||[]).reduce((all,w)=>{const key=String(w.tipo||'OBSERVACION');all[key]=all[key]||{tipo:key,cantidad:0};all[key].cantidad+=Number(w.cantidad)||1;return all;},{})),status:c.status});
 async function validateCut(env,id){
  const cut=await run(env,'SELECT * FROM cortes WHERE id=?',id).first();assert(cut,404,'No existe esta carga.');assert(cut.status==='BORRADOR'||cut.status==='VALIDADO',409,'Carga no disponible.');const expected=JSON.parse(cut.expected),counts={};
@@ -169,8 +178,8 @@ async function api(request,env){
   await avisos();
   return json({id,...data,...(warning?{warning}:{})},201);
  }
- if(path==='/api/base/directorio')return directorioAPI(request,env,{session,current,run,json,assert});
- if(path==='/api/base/current'&&method==='GET'){await session(request,env);return json(publicCut(await current(env)));}
+ if(path==='/api/base/directorio')return directorioAPI(request,env,{session,current:url.searchParams.has("q")?current:corteDirectorio,run,json,assert});
+ if(path==='/api/base/current'&&method==='GET'){await session(request,env);return json(publicCut(await corteDirectorio(env)));}
  const datasetMatch=path.match(/^\/api\/base\/datasets\/(personas|plazas|antiguedad|catalogos)$/);
  if(datasetMatch&&method==='GET'){
   const user=await session(request,env),cut=await current(env,url.searchParams.get('version')),table=datasetMatch[1];const full=url.searchParams.get('full')==='1';if(full)assert(ADMIN.has(user.rol)||['AREA_PERSONAL','FUERZA_TRABAJO'].includes(user.rol)||!STAFF.has(user.rol),403,'Tu perfil no permite consultar esos campos.');let sql=`SELECT ${['personas','plazas'].includes(table)&&!full?"json_remove(json,'$.privado') AS json":'json'} FROM ${table} WHERE corte=?`,params=[cut.id];
