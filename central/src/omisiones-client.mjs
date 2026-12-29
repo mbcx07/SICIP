@@ -28,7 +28,6 @@ window.SICIPOmisiones=async button=>{
  <label>Fecha del registro omitido<input type="date" name="dia" required></label>
  <label>¿Qué registro omitiste?<select name="tipo" required><option value="">Selecciona…</option><option>Entrada</option><option>Salida</option></select></label>
  <label class="omi-wide">Motivo de la omisión<textarea required maxlength="240" name="motivo"></textarea></label></div>
- <p><strong>¿Omitiste ambos registros?</strong> La gestión corresponde a Nivel Central. Consulta a Personal antes de generar una solicitud.</p>
  <p data-regla></p><p>Justifica la salida en la misma quincena. Imprime y firma cada formato, recaba la certificación de tu jefe de servicio y la autorización del jefe de la dependencia. Entrega el original a Personal.</p>
  <button type="submit">Generar solicitud</button></form>
  <p role="status">Consultando tu plaza…</p>
