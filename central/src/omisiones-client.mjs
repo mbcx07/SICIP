@@ -64,42 +64,45 @@ async function imprimir(r,meses,auto=false){
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=180
  canvas.getContext('2d').drawImage(logo,0,0,180,180)
- pdf.setLineWidth(.65).rect(14,13,584,362)
- pdf.addImage(canvas,'PNG',23,22,40,40)
- texto('DIRECCIÓN DE ADMINISTRACIÓN',146,41,164,9,false)
- texto('JUSTIFICACIÓN POR OMISIÓN DE REGISTRO',383,stat?36:42,273,11)
- if(stat)texto('PARA ESTATUTO DE TRABAJADORES DE CONFIANZA “A”',383,50,273,9)
+ // Dejar 15 mm adicionales antes del doblez sin desplazar la estadística.
+ const ajuste=15*72/25.4
+ pdf.setLineWidth(.65).rect(14,9,584,366-ajuste)
+ pdf.addImage(canvas,'PNG',23,18,40,40)
+ texto('DIRECCIÓN DE ADMINISTRACIÓN',146,37,164,9,false)
+ texto('JUSTIFICACIÓN POR OMISIÓN DE REGISTRO',383,stat?32:38,273,11)
+ if(stat)texto('PARA ESTATUTO DE TRABAJADORES DE CONFIANZA “A”',383,46,273,9)
  const count=qr.getModuleCount(),cell=49/count
- for(let i=0;i<count;i++)for(let j=0;j<count;j++)if(qr.isDark(i,j))pdf.rect(540+j*cell,21+i*cell,cell+.05,cell+.05,'F')
- campo('OOAD','03 Baja California Sur',24,83,365)
- campo('Folio',r.folio,402,83,186)
- campo('Dependencia',r.dependencia,24,102,564)
- campo('México,','Baja California Sur, '+new Date(r.fecha+'T12:00:00Z').toLocaleDateString('es-MX',{dateStyle:'long',timeZone:'UTC'}),24,121,564)
+ for(let i=0;i<count;i++)for(let j=0;j<count;j++)if(qr.isDark(i,j))pdf.rect(540+j*cell,17+i*cell,cell+.05,cell+.05,'F')
+ campo('OOAD','03 Baja California Sur',24,76,365)
+ campo('Folio',r.folio,402,76,186)
+ campo('Dependencia',r.dependencia,24,92,564)
+ campo('México,','Baja California Sur, '+new Date(r.fecha+'T12:00:00Z').toLocaleDateString('es-MX',{dateStyle:'long',timeZone:'UTC'}),24,108,564)
  ;[['C.',r.nombre,'Turno',r.turno],['Categoría',r.categoria,'Matrícula',r.matricula],['Adscripción',r.adscripcion,'Horario',r.horario]].forEach(([l,v,l2,v2],i)=>{
-  campo(l,v,24,142+20*i,365)
-  campo(l2,v2,402,142+20*i,186)
+  campo(l,v,24,124+16*i,365)
+  campo(l2,v2,402,124+16*i,186)
  })
  pdf.setFont('helvetica','normal').setFontSize(9)
- pdf.text(leyenda,24,202,{maxWidth:564})
- texto('Entrada ( '+(r.registro==='Entrada'?'X':'   ')+' )             Salida ( '+(r.registro==='Salida'?'X':'   ')+' )             correspondiente al día '+fecha(r.inicio),306,231,560,10)
- pdf.setFont('helvetica','normal').setFontSize(9).text('Motivo de la omisión',24,251)
+ const marca=tipo=>r.registro===tipo?'X':'  '
+ const parrafo=leyenda+' Entrada ('+marca('Entrada')+')  Salida ('+marca('Salida')+') correspondiente al día '+fecha(r.inicio)+'.'
+ pdf.text(parrafo,24,173,{maxWidth:564,lineHeightFactor:1.25})
+ pdf.setFont('helvetica','normal').setFontSize(9).text('Motivo de la omisión',24,206)
  pdf.setFont('helvetica','bold')
  const lineas=pdf.splitTextToSize(r.motivo.replace(/\s+/g," "),461)
  for(let i=0;i<Math.max(1,lineas.length);i++){
-  const y=251+i*12
+  const y=206+i*11
   pdf.line(115,y+2,588,y+2)
   texto(lineas[i],351,y,468)
  }
- pdf.line(14,295,598,295)
+ pdf.line(14,295-ajuste,598,295-ajuste)
  ;[['Solicita',r,'Trabajadora/Trabajador'],['Certifica',r.jefe,'Jefe del Servicio'],['Autoriza',r.autoriza,'Jefe de la Dependencia']].forEach(([titulo,p,rol],i)=>{
   const x=112+194*i
-  texto(titulo,x,308,180)
-  pdf.line(x-88,338,x+88,338)
-  texto(p?.nombre,x,348,179,8)
-  texto(p?'Matrícula '+p.matricula:'',x,358,180,8,false)
-  texto(rol,x,369,180,8,false)
+  texto(titulo,x,308-ajuste,180)
+  pdf.line(x-88,338-ajuste,x+88,338-ajuste)
+  texto(p?.nombre,x,348-ajuste,179,8)
+  texto(p?'Matrícula '+p.matricula:'',x,358-ajuste,180,8,false)
+  texto(rol,x,369-ajuste,180,8,false)
  })
- pdf.setFontSize(9).text(r.formato,598,387,{align:'right'})
+ pdf.setFontSize(9).text(r.formato,598,387-ajuste,{align:'right'})
  // Carta mide 612 × 792 puntos. La guía separa dos mitades de 396 puntos.
  pdf.setLineDashPattern([3,3],0).setDrawColor(150).line(14,396,598,396).setLineDashPattern([],0)
  estadistica(pdf,r,meses)
