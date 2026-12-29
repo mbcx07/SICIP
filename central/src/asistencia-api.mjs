@@ -185,7 +185,6 @@ async function reporte(db,fecha,unidad){
   const c=cob.filter(c=>c.titular===r.id&&(!c.plaza||c.plaza===r.plaza))
   if(t){
    motivos.set('T','TXT')
-   if(unidad)r.txt={id:t.sustituto,nombre:nombres.get(t.sustituto)||t.sustituto}
   }
   const rol=roles.get(r.id)
   if(rol){
@@ -203,8 +202,21 @@ async function reporte(db,fecha,unidad){
    const clave=codigo(x.motivo)
    if(clave&&!motivos.has(clave))motivos.set(clave,x.motivo+' (según solicitud de cobertura)')
   }
-  if(unidad)r.suplencias=asignadas.map(x=>({id:x.suplente,nombre:nombres.get(x.suplente)||x.suplente,tipo:nombresTipo[x.tipo]||'Cobertura'}))
-  r.cobertura=[...new Set([...(t?[suplencia('TXT',t.sustituto)]:[]),...asignadas.map(x=>suplencia(nombresTipo[x.tipo],x.suplente))])].join(' · ')
+  const relevos=new Map()
+  function agregarRelevo(id,tipo){
+   if(!id||id===r.id)return
+   const anterior=relevos.get(id)
+   if(anterior){if(!anterior.tipos.includes(tipo))anterior.tipos.push(tipo);return}
+   const visita=visitas.get(id+'-'+r.plaza)
+   const justificado=[...(eventos.get(id)?.keys()||[])].some(k=>'ILCVB'.includes(k))
+   relevos.set(id,{id,nombre:nombres.get(id)||id,tipos:[tipo],version:visita?.id||0,
+    falta:visita?.estado==='F'&&!justificado,justificado,nota:visita?.nota||''})
+  }
+  for(const x of txt)if(x.titular===r.id)agregarRelevo(x.sustituto,'TXT')
+  for(const x of asignadas)agregarRelevo(x.suplente,nombresTipo[x.tipo]||'Cobertura')
+  const suplentes=[...relevos.values()]
+  if(unidad)r.relevos=suplentes
+  r.cobertura=suplentes.filter(x=>!x.falta&&!x.justificado).map(x=>suplencia(x.tipos.join(' / '),x.id)).join(' · ')
   r.trabaja=!!(r.ciclo?.[(dia(fecha)+6)%7]==='1'||c.some(x=>x.tipo==='GUARDIA_FESTIVA'&&x.titular===x.suplente))
   if([...motivos.keys()].some(k=>k!=='P'&&k!=='F'))motivos.delete('F')
   r.falta=v?.estado==='F'&&![...motivos.keys()].some(k=>k!=='P')
@@ -299,7 +311,7 @@ export async function asistenciaAPI(request,env,{session,body,run,json,assert,ac
   const x=await db(plazaselect+' AND u.unidad=? AND p.ocupante=? AND p.plaza=?',unidad,d.id||'',d.plaza||'').first()
   assert(participaEnVisita(x),403,'Verifica la unidad y la plaza.')
   let id=x.id
-  if(d.tipo==='txt')id=(await txtDia(db,fecha)).find(t=>t.titular===x.id)?.sustituto
+  if(d.tipo==='txt')id=(await txtDia(db,fecha)).find(t=>t.titular===x.id&&(!d.suplente||t.sustituto===d.suplente))?.sustituto
   if(d.tipo==='suplente'){
    const cob=await coberturasDia(db,fecha)
    id=suplenciasDePlaza(cob,x).find(c=>c.suplente===d.suplente)?.suplente
@@ -339,7 +351,10 @@ export async function asistenciaAPI(request,env,{session,body,run,json,assert,ac
  assert(g,403,'Verifica la unidad asignada.')
  const personas=g.rows.filter(participaEnVisita).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'))
  if(d.estado){
-  const r=personas.find(x=>x.plaza===d.plaza&&x.id===d.id)
+  const titular=personas.find(x=>x.plaza===d.plaza&&x.id===d.id)
+  const relevo=d.suplente&&titular?.relevos.find(x=>x.id===d.suplente)
+  if(d.suplente)assert(relevo,409,'La cobertura cambió. Actualiza la lista.')
+  const r=relevo?{...relevo,plaza:titular.plaza,unidad:titular.unidad,turno:titular.turno,trabaja:!relevo.justificado}:titular
   assert(r&&r.id!==u.matricula&&r.unidad===unidad&&fecha<=hoyLocal(),403,'No puedes modificar esta asistencia.')
   assert(['F','RETIRO'].includes(d.estado)&&typeof d.nota==='string'&&d.nota.length<=500,400,'Verifica el registro.')
   assert(d.version===r.version,409,'La asistencia cambió. Actualiza la lista.')

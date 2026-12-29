@@ -22,7 +22,7 @@ export const justificaciones=`SELECT matricula,tipo FROM recepcion_documentos WH
  UNION ALL SELECT matricula,'VACACIONES' FROM vacaciones_registros WHERE estado IN ('AUTORIZADA','CAPTURADA_SIAP') AND
  (EXISTS(SELECT 1 FROM json_each(plan,'$.disfrute') WHERE value=?) OR (tipo='PECV' AND EXISTS(SELECT 1 FROM json_each(payload,'$.fechas') WHERE value=?)))`
 export async function verificarFalta(db,mat,f,assert){
- const falta=await db("SELECT id,estado,unidad,turno,plaza FROM visita_diaria WHERE fecha=? AND matricula=? ORDER BY id DESC LIMIT 1",f,mat).first()
+ const falta=await db("SELECT estado FROM visita_diaria WHERE id IN (SELECT max(id) FROM visita_diaria WHERE fecha=? AND matricula=? GROUP BY plaza) AND estado='F' LIMIT 1",f,mat).first()
  if(falta?.estado!=='F')return
  const docs=(await db('SELECT tipo FROM ('+justificaciones+') WHERE matricula=?',f,f,f,f,mat).all()).results
  const lic=await db("SELECT 1 FROM licencias_sicip l WHERE matricula=? AND json_extract(datos,'$.inicio')<=? AND json_extract(datos,'$.fin')>=? AND EXISTS (SELECT 1 FROM documentos_recibidos WHERE folio='LIC-'||l.id)",mat,f,f).first()

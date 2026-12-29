@@ -90,7 +90,7 @@ function abrir(m,b){
   if(!vis)return monitor(data,out,q,post,f,t)
   const delTurno=data.personas.filter(r=>!t||r.turno===t)
   const pendientes=delTurno.filter(x=>!x.ciclo&&!x.motivo)
-  const personas=delTurno.filter(x=>x.trabaja||x.motivo)
+  const personas=delTurno.filter(x=>x.trabaja||x.motivo||x.relevos.length)
   const servicios=[...new Set([...personas,...pendientes].map(x=>x.servicio))].sort()
   out.innerHTML='<h2>'+esc(data.unidad)+'</h2><div class="arow"><select aria-label="Servicio" id="as"><option value="">Todos los servicios</option>'+opts(servicios)+'</select></div><div id="alist"></div>'+(pendientes.length?'<details><summary>'+pendientes.length+' plazas sin calendario de trabajo y descansos</summary><p>SICIP no encontró los días de trabajo y descanso para esta matrícula y plaza en el corte actual. El turno por sí solo no indica si correspondía trabajar ese día. Estos casos no se cuentan como faltas.</p><div id="sinrol"></div></details>':'')
   if(servicios.includes(servicio))q('#as').value=servicio
@@ -121,7 +121,7 @@ function abrir(m,b){
      <details><summary><strong>${esc(r.nombre)}</strong>
       <span>${esc(r.id+' · Plaza '+r.plaza+' · '+r.categoria)}</span>
       <span>${esc([r.servicio,r.horario].filter(Boolean).join(' · '))}</span>
-      <b class="${r.falta?'falta':''}">${esc(situacion(r))}</b>
+      <b class="${r.falta?'falta':''}">${esc(situacion(r))}${r.relevos.some(s=>s.falta)?' · Falta del suplente':''}</b>
      </summary><div class="ficha"></div></details>
      ${t&&r.turno!==t?'':r.falta?'<button data-e="RETIRO">Retirar falta</button>':r.trabaja&&!r.motivo&&r.id!==window.SICIPCentral.user.matricula?'<button class="danger" data-e="F">Falta</button>':''}
     </article>`).join('')
@@ -130,14 +130,22 @@ function abrir(m,b){
     if(!el.open||ficha.childElementCount)return
     function perfil(persona,tipo,rol){
      const params=new URLSearchParams({fecha:f,unidad,id:r.id,plaza:r.plaza,tipo})
-     if(tipo==='suplente')params.set('suplente',persona.id)
+     if(tipo!=='titular')params.set('suplente',persona.id)
      return `<div class="vpersona"><div><span>${esc(persona.nombre.slice(0,1))}</span><img alt="Foto de ${esc(persona.nombre)}" src="/api/asistencia/foto-visita?${esc(params)}"></div><section>${esc(rol)}<br><strong>${esc(persona.nombre)}</strong><br>${esc(persona.id)}<br><small>Cargando foto…</small></section></div>`
+    }
+    function relevo(s,j){
+     const titulo=s.tipos.join(' / ')
+     const accion=s.falta?'Retirar falta del suplente':'Reportar falta del suplente'
+     const puedeEditar=s.id!==window.SICIPCentral.user.matricula&&!s.justificado
+     return perfil(s,s.tipos.includes('TXT')?'txt':'suplente','Cubre por '+titulo)+
+      (s.falta?'<p style="color:#a41c32"><strong>Falta del suplente</strong> '+esc(s.nota)+'</p>':s.justificado?'<p>Ausencia justificada</p>':'')+
+      (puedeEditar?`<button type="button" class="${s.falta?'':'danger'}" data-relevo="${j}" data-e="${s.falta?'RETIRO':'F'}">${accion}</button>`:'')
     }
     ficha.innerHTML=perfil(r,'titular','Titular')+
      '<p>'+esc([turno[r.turno],r.horario,r.servicio].filter(Boolean).join(' · '))+'</p><p><strong>'+esc(f.split('-').reverse().join('/'))+'</strong> · '+esc(situacion(r))+'</p>'+
-     (r.txt?perfil(r.txt,'txt','Cubre por TXT'):'')+
-     (r.suplencias||[]).map(s=>perfil(s,'suplente',s.tipo)).join('')+
+     r.relevos.map(relevo).join('')+
      (r.nota?'<p>Observaciones · '+esc(r.nota)+'</p>':'')
+    ficha.querySelectorAll('[data-e]').forEach(vincularFalta)
     ficha.querySelectorAll('img').forEach(img=>{
      const tarjeta=img.closest('.vpersona'),aviso=tarjeta.querySelector('small')
      function mostrar(){
@@ -163,13 +171,15 @@ function abrir(m,b){
     })
    })
    if(elegido&&list.length)q('#alist details').open=true
-   out.querySelectorAll('[data-e]').forEach(btn=>btn.onclick=run(async()=>{
-    const r=list[btn.parentNode.dataset.i],estado=btn.dataset.e
+   function vincularFalta(btn){btn.onclick=run(async()=>{
+    const titular=list[btn.closest('article').dataset.i],estado=btn.dataset.e
+    const r=btn.hasAttribute('data-relevo')?titular.relevos[btn.dataset.relevo]:titular
     const nota=prompt(btn.textContent+' · '+r.nombre+(estado==='F'?'\nSe bloquearán TXT y pases de entrada de esa fecha.':'')+'\nObservaciones',r.nota)
     if(nota===null)return
-    await post({estado,id:r.id,plaza:r.plaza,version:r.version,nota})
+    await post({estado,id:titular.id,suplente:r===titular?undefined:r.id,plaza:titular.plaza,version:r.version,nota})
     await cargar()
-   }))
+   })}
+   out.querySelectorAll('[data-e]').forEach(vincularFalta)
   }
   q('#as').onchange=pintar;pintar()
  })
@@ -192,6 +202,7 @@ function abrir(m,b){
  cargar()
 }
 function imprimir(d,rows,s,t){
+ rows=rows.flatMap(r=>[r,...r.relevos.filter(x=>x.falta).map(x=>({...x,claves:['F'],servicio:r.servicio,motivo:'Falta en '+x.tipos.join(' / ')+' · Plaza '+r.plaza+' · Titular '+r.nombre}))])
  const codes=['F','L','I','C','B','V','P']
  mostrarDocumento('<html><style>body{font:12px Arial}table{border-collapse:collapse;width:100%}th,td{border:1px solid;padding:5px}footer{text-align:center;margin:65px auto 0;border-top:1px solid;width:320px}@page{size:letter landscape}.adi g circle{transition:stroke-width .18s ease}.adi g:hover text,.adi g:focus text{fill:#006345;text-decoration:underline}.adi .aitem{transition:box-shadow .2s}.adi .aitem[aria-pressed=true],.adi .aitem:hover{box-shadow:inset 4px 0 #00745b}.adi button:disabled{opacity:.55;cursor:default}</style><img src="/imss-logo.svg" width="54" style="float:left;margin-right:15px"><h2>Instituto Mexicano del Seguro Social · Reporte diario de ausentismo</h2>OOAD 03 Baja California Sur · '+esc(d.unidad)+' · '+esc(s||'Todos los servicios')+' · '+turno[t||0]+'<p>Reporte del '+mx(d.fecha)+' · Elaboración '+mx(fecha(0))+'</p><table><thead><tr><th>Nombre</th><th>Matrícula</th>'+codes.map(k=>'<th>'+k+'</th>').join('')+'<th>Observaciones</th></tr></thead>'+rows.filter(x=>x.motivo||x.nota||x.cobertura).map(x=>'<tr><td>'+esc(x.nombre)+'</td><td>'+esc(x.id)+'</td>'+codes.map(k=>'<td>'+(x.claves.includes(k)?'X':'')+'</td>').join('')+'<td>'+esc([x.servicio,x.motivo,x.cobertura,x.nota].filter(Boolean).join(' · '))+'</td></tr>').join('')+'</table><p>F Falta · L Licencia · I Incapacidad · C Comisión · B Beca · V Vacaciones · P Pase de entrada o salida</p><footer>'+esc(d.jefe)+'<br>Nombre y firma del jefe de servicio</footer>1A74-009-020 · Procedimiento 1A74-003-034, anexo 8</html>')
 }
