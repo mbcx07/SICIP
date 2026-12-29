@@ -7,7 +7,7 @@ import {contorno} from './asistencia-mapa.mjs'
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;').replaceAll('>','&gt;')
 const turno=['Todos los turnos','Matutino','Vespertino','Nocturno','Móvil','Jornada acumulada']
 const semana=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado']
-const nombres={directorio:'Buscar suplente de TXT',visita:'Reporte diario de ausentismo',monitor:'Seguimiento de ausencias'}
+const nombres={directorio:'Buscar suplente de TXT',visita:'Reporte diario de ausentismo',monitor:'Monitor de Ausentismo'}
 const fecha=n=>new Date(Date.now()-7*3600000+n*86400000).toISOString().slice(0,10)
 const mx=f=>f.split('-').reverse().join('/')
 const pct=n=>n==null?'—':n.toFixed(1)+' %'
@@ -384,26 +384,29 @@ async function monitor({global:g,unidades:us},out,q,post,fecha,filtroTurno){
    const datos=await post({op:'detalle',clave,turno:b.dataset.turno})
    if(!b.isConnected)return
    const personas=datos.filter(x=>x.programada===plan)
-   const d=document.createElement('dialog')
-   d.style.cssText='width:min(1080px,95vw);max-height:88vh;border:0;border-radius:16px;padding:20px;color:#153f36'
+   const d=document.createElement('section')
+   d.style.cssText='width:100%;box-sizing:border-box;min-width:0;border:0;border-radius:16px;padding:20px;color:#153f36'
    d.innerHTML='<div class="arow"><h2>Ausentismo '+(plan?'programado':'no programado')+'</h2><button type="button" style="margin-left:auto">Cerrar</button></div><p>'+mx(fecha)+' · '+esc(porClave.get(clave)?.nombre||'Estatal')+' · '+esc(turno[Number(b.dataset.turno)]||'Sin turno')+'</p><div class="arow"><input type="search" placeholder="Nombre, matrícula o motivo" aria-label="Filtrar ausentes y suplentes"><select aria-label="Cobertura"><option value="">Toda la lista</option><option value="si">Con cobertura</option><option value="no">Sin cobertura</option></select></div><p data-total></p><div style="overflow:auto;max-height:50vh"><table><thead><tr><th>Persona ausente</th><th>Unidad y servicio</th><th>Motivo</th><th>Quién cubre y modalidad</th></tr></thead><tbody></tbody></table></div>'
    const input=d.querySelector('input'),sel=d.querySelector('select')
    const pintar=()=>{
     const list=personas.filter(x=>(!sel.value||Boolean(x.cobertura)===(sel.value==='si'))&&norm(Object.values(x).join(' ')).includes(norm(input.value.trim())))
     d.querySelector('[data-total]').textContent=list.length+' de '+personas.length+' personas'
-    d.querySelector('tbody').innerHTML=list.map(x=>'<tr><td>'+esc(x.nombre)+'<br>'+esc(x.id)+' · Plaza '+esc(x.plaza)+'</td><td>'+esc(x.unidad)+'<br>'+esc(x.servicio)+' · '+esc(turno[+x.turno]||'Sin turno')+'</td><td>'+esc(x.motivo)+'</td><td><span class="adot '+(x.cobertura?'verde':'rojo')+'">'+esc(x.cobertura||'Sin cobertura registrada')+'</span></td></tr>').join('')
+    d.querySelector('tbody').innerHTML=list.map(x=>'<tr><td>'+esc(x.nombre)+'<br>'+esc(x.id)+' · Plaza '+esc(x.plaza)+'</td><td>'+esc(x.unidad)+'<br>'+esc(x.servicio)+' · '+esc(turno[+x.turno]||'Sin turno')+'</td><td>'+esc(x.motivo)+'</td><td><span class="adot '+(x.pendienteTxt?'amarillo':x.cobertura?'verde':'rojo')+'">'+esc(x.cobertura||'Sin cobertura registrada')+'</span></td></tr>').join('')
    }
    sel.onchange=input.oninput=pintar
-   d.querySelector('button').onclick=()=>d.close()
-   d.onclose=()=>d.remove()
-   out.append(d);pintar();d.showModal()
+   d.dataset.personas=''
+   d.querySelector('button').onclick=()=>{d.remove();b.focus()}
+   out.querySelector('[data-personas]')?.remove()
+   out.append(d);pintar();d.scrollIntoView({block:'start'})
   }catch(err){error.textContent=err.message}finally{b.disabled=false}
  })
  function estatal(){
+  out.querySelector('[data-personas]')?.remove()
   panel.innerHTML='<small>RESUMEN ESTATAL</small><h2>Baja California Sur</h2><p>Selecciona un punto para consultar la unidad o búscala por nombre.</p>'+indicadores(g)+secciones(g)
   if(map)map.fitBounds([[22.78,-115.05],[28.12,-109.4]],{padding:[15,15]})
  }
  function detalle(x,zoom=false){
+  out.querySelector('[data-personas]')?.remove()
   const a=sedes[x.clave]||{}
   panel.innerHTML=(a.img?'<img class="fac" src="/sicip-central/mapa-bcs/'+a.img+'" alt="'+esc(x.nombre)+'">':'')+'<h2>'+esc(x.nombre)+'</h2><p>'+esc(a.via||'Ubicación pendiente de verificar')+'</p><b class="adot '+x.indicador.color+'">'+alerta[x.indicador.color]+'</b>'+indicadores(x)+secciones(x,x.clave)+x.turnos.map(r=>'<details><summary>'+esc(turno[Number(r.turno)]||'Turno '+r.turno)+' · '+pct(r.cobertura)+' de cobertura</summary>'+indicadores(r)+secciones(r,x.clave,r.turno)+'</details>').join('')
   panel.scrollTop=0

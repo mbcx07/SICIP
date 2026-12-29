@@ -158,3 +158,16 @@ test('fechas de Vacaciones y descansos consecutivos se comprueban en ambos senti
  DB.db.exec("UPDATE txt_control SET cancelado='now' WHERE folio='TXN-PRUEBA'")
  await validar()
 })
+
+test('TXT histórico exige suplente distinto antes de generar el oficio',async()=>{
+ const auth=await call('/api/login',desk,'POST',{matricula:desk,password:'PruebaSegura123!'})
+ cookies[desk]=auth.headers.get('set-cookie').split(';')[0]
+ DB.db.exec(`INSERT INTO recepcion_documentos(id,folio,matricula,nombre,tipo,categoria,inicio,fin,dias,recibido_por,recibido_nombre,fecha,unidad,custodio,busqueda)
+ VALUES('antiguo','0000777','TESTUSER','Demo','TXT (Trabajador x Trabajador)','TXT','2026-11-18','2026-11-18',1,'TESTADMIN','Prueba','2026-11-18','X','TESTADMIN','DEMO')`)
+ const envio=version=>call('/api/recepcion/envios',desk,'POST',{request_key:crypto.randomUUID(),destino:'OOAD',documentos:[{id:'antiguo',version}]})
+ const editar=sustituto=>call('/api/recepcion/documentos/antiguo',desk,'PUT',{motivo:'Se cotejó cédula física',matricula:workerId,tipo:'TXT (Trabajador x Trabajador)',inicio:'2026-11-18',dias:1,version:1,sustituto,cicloT:'O',cicloS:'O'})
+ assert.equal((await envio(1)).status,409)
+ assert.equal((await editar(workerId)).status,400)
+ assert.equal((await editar(desk)).status,200)
+ assert.equal((await envio(2)).status,200)
+})

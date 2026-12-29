@@ -11,7 +11,7 @@ export function controlTxt(panel){
  box.className='sicip-coberturas'
  box.dataset.txtMes=''
  panel.querySelector('#sicip-recep-trab-selected').parentElement.after(box)
- const visible=()=>/^TXT\b/i.test(tipo.value)
+ const visible=()=>/(\bT\s*X\s*T\b|TRABAJADOR [AX] TRABAJADOR)/i.test(tipo.value)
  let titular='',picker
  function reset(){
   box.hidden=!visible()
@@ -72,7 +72,7 @@ export function controlTxt(panel){
  reset()
  return tipo._txt={
   titular(id){titular=id;refresh(0,true)},
-  datos(){if(visible()){const [a,b]=box.querySelectorAll('select');return {fijo:box.querySelector('[data-fijo]').value,velada:box.querySelector('[data-velada]').checked,ciclo:a.value,cicloS:b.value,sustituto:picker.selected?.matricula}}},
+  datos(){if(visible()){if(!picker?.selected?.matricula||picker.selected.matricula===titular)throw Error('Selecciona al suplente del TXT. Debe ser distinto del titular.');const [a,b]=box.querySelectorAll('select');return {fijo:box.querySelector('[data-fijo]').value,velada:box.querySelector('[data-velada]').checked,ciclo:a.value,cicloS:b.value,sustituto:picker.selected?.matricula}}},
   limpiar(){titular='';box.hidden=true;box.replaceChildren()}
  }
 }

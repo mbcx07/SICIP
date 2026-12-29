@@ -107,7 +107,7 @@ export function ausenciasDia(rows){
   const anterior=personas.get(r.id)
   if(anterior&&(!r.cobertura||anterior.cobertura))continue
   const programada=r.claves.some(k=>['V','B','C','T'].includes(k))||/maternidad/i.test(r.motivo)
-  personas.set(r.id,{id:r.id,nombre:r.nombre,plaza:r.plaza,unidad:r.unidadNombre||'Sin unidad homologada',turno:r.turno,servicio:r.servicio,motivo:r.motivo,cobertura:r.cobertura,programada})
+  personas.set(r.id,{id:r.id,nombre:r.nombre,plaza:r.plaza,unidad:r.unidadNombre||'Sin unidad homologada',turno:r.turno,servicio:r.servicio,motivo:r.motivo,cobertura:r.cobertura,pendienteTxt:r.pendienteTxt,programada})
  }
  return [...personas.values()].sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'))
 }
@@ -217,6 +217,10 @@ async function reporte(db,fecha,unidad){
   const suplentes=[...relevos.values()]
   if(unidad)r.relevos=suplentes
   r.cobertura=suplentes.filter(x=>!x.falta&&!x.justificado).map(x=>suplencia(x.tipos.join(' / '),x.id)).join(' · ')
+  if(motivos.has('T')&&!t?.sustituto&&!r.cobertura){
+   r.pendienteTxt=true
+   r.cobertura='TXT con suplente por identificar'
+  }
   r.trabaja=!!(r.ciclo?.[(dia(fecha)+6)%7]==='1'||c.some(x=>x.tipo==='GUARDIA_FESTIVA'&&x.titular===x.suplente))
   if([...motivos.keys()].some(k=>k!=='P'&&k!=='F'))motivos.delete('F')
   r.falta=v?.estado==='F'&&![...motivos.keys()].some(k=>k!=='P')

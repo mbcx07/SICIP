@@ -1,0 +1,575 @@
+[
+ {
+  "group": "Mi cuenta",
+  "title": "Inicio y perfil",
+  "goal": "Comprueba que entraste a tu cuenta y mantén al día tus datos de contacto.",
+  "steps": [
+   "Verifica tu nombre y unidad en Inicio. Si aparecen datos de otra persona, cierra sesión.",
+   "Abre el icono de perfil y revisa tus datos laborales. Actualiza celular, fotografía y correos según corresponda.",
+   "Lee el aviso de privacidad. Si se solicita verificar un correo, captura el código en la misma cuenta y guarda los cambios.",
+   "Vuelve a abrir el perfil para comprobar lo guardado. Solicita a Personal la corrección de datos laborales que no puedas editar."
+  ],
+  "images": [
+   "0"
+  ],
+  "pdf": "manuales/inicio-y-perfil.pdf"
+ },
+ {
+  "group": "Mi cuenta",
+  "title": "Notificaciones",
+  "goal": "Localiza avisos sobre tus solicitudes y comprueba dónde los recibes.",
+  "steps": [
+   "Abre la campana de la barra superior. Revisa la fecha de cada aviso antes de actuar.",
+   "Identifica el trámite y su folio. Abre Mis Trámites para consultar el estado más reciente.",
+   "Revisa los datos de contacto y los permisos de notificación en este dispositivo. Comprueba el buzón y la carpeta de correo no deseado.",
+   "Que el proveedor acepte un mensaje no garantiza que llegó a tu buzón. Conserva el folio para aclaraciones."
+  ],
+  "images": [
+   "33"
+  ],
+  "pdf": "manuales/notificaciones.pdf"
+ },
+ {
+  "group": "Mi cuenta",
+  "title": "Mis Trámites",
+  "goal": "Consulta solicitudes ligadas a tu matrícula, incluso las capturadas por otra persona.",
+  "steps": [
+   "Escribe el folio o una palabra del trámite. Elige tipo y estado si necesitas acotar los resultados.",
+   "Usa Desde y Hasta para limitar el periodo. Filtra la entrega a Personal para encontrar pendientes de acuse.",
+   "Revisa el renglón, el estado y la fecha de entrega. Abre el detalle disponible antes de iniciar otra solicitud.",
+   "Si entregaste un documento y aún aparece pendiente, pulsa Actualizar y consulta con Personal usando el mismo folio."
+  ],
+  "images": [
+   "2"
+  ],
+  "pdf": "manuales/mis-tramites.pdf"
+ },
+ {
+  "group": "Solicitudes personales",
+  "title": "Solicitar licencia",
+  "goal": "Prepara el escrito de licencia con los comprobantes que corresponden.",
+  "steps": [
+   "Selecciona con goce de sueldo, sin goce contractual o sin goce extracontractual. Verifica el nombre y la plaza.",
+   "Indica inicio y término, señala si es prórroga y describe el motivo. Registra las licencias previas del contrato colectivo vigente o escribe Ninguna.",
+   "Agrega los comprobantes requeridos. Revisa el periodo, pulsa Registrar e imprimir con QR y firma el escrito.",
+   "Entrega el escrito y anexos a Personal. Continúa laborando hasta recibir autorización y consulta Mis solicitudes de licencia."
+  ],
+  "images": [
+   "23"
+  ],
+  "pdf": "manuales/solicitar-licencia.pdf"
+ },
+ {
+  "group": "Solicitudes personales",
+  "title": "Pases personal",
+  "goal": "Genera un pase para entrada, salida o una ausencia intermedia.",
+  "steps": [
+   "Confirma tu matrícula y unidad. Selecciona el tipo de pase particular, oficial o médico según el motivo.",
+   "Elige la modalidad de horario y completa la fecha y las horas indicadas. Comprueba que el intervalo coincida con tu jornada.",
+   "Busca y selecciona a los responsables que firmarán. Pulsa Generar pase y revisa el folio en Mis pases.",
+   "Si hay una falta registrada que impide el pase de entrada, solicita revisión al jefe inmediato. No dupliques el pase."
+  ],
+  "images": [
+   "24"
+  ],
+  "pdf": "manuales/pases-personal.pdf"
+ },
+ {
+  "group": "Solicitudes personales",
+  "title": "Permiso a cuenta de vacaciones (PECV)",
+  "goal": "Solicita días con cargo al periodo vacacional que aparece en tu cuenta.",
+  "steps": [
+   "Confirma tu matrícula y el rol vacacional disponible. Identifica el periodo al que se aplicarán los días.",
+   "Selecciona los días solicitados. Verifica las fechas, los descansos y el saldo que muestra la herramienta.",
+   "Revisa la solicitud antes de registrarla. Conserva el folio y consulta Estado y entrega en Mis solicitudes PECV.",
+   "Si no aparece un rol disponible, solicita a Personal que revise tu programación. La pantalla muestra este caso."
+  ],
+  "images": [
+   "25"
+  ],
+  "pdf": "manuales/permiso-a-cuenta-de-vacaciones-pecv.pdf"
+ },
+ {
+  "group": "Solicitudes personales",
+  "title": "Buscar suplente de TXT",
+  "goal": "Consulta ofertas para un día y turno, o publica tu disponibilidad voluntariamente.",
+  "steps": [
+   "Elige fecha y turno. Verifica tu categoría, adscripción y localidad. Pulsa Buscar disponibilidad.",
+   "Compara días, turnos, experiencia y cotización. Pulsa Solicitar por WhatsApp, revisa el texto y envíalo si deseas contactar a la persona.",
+   "Para ofrecerte, abre la pregunta de participación. Confirma horario, descansos y teléfono. Marca días y turnos, indica tarifa y los servicios en los que tienes capacitación.",
+   "Publicar es opcional. El contacto por WhatsApp no registra el TXT. Formaliza el convenio y entrégalo a Personal."
+  ],
+  "images": [
+   "26"
+  ],
+  "pdf": "manuales/buscar-suplente-de-txt.pdf"
+ },
+ {
+  "group": "Cuadros de Reemplazo",
+  "title": "Mi Cuadro de Reemplazo",
+  "goal": "Organiza hasta tres opciones para cubrir tu puesto de confianza.",
+  "steps": [
+   "Revisa el puesto y las condiciones de escolaridad y experiencia. Usa Editar perfil del puesto si te corresponde mantenerlo.",
+   "Agrega a cada candidato mediante la búsqueda. Verifica la matrícula antes de asignarlo.",
+   "Ordena las opciones con las flechas. La primera posición representa la prioridad más alta. Revisa el contador de lugares ocupados.",
+   "Si cambia una prioridad, vuelve a consultar el cuadro para verificar el orden. Una asignación en la terna no genera nombramiento."
+  ],
+  "images": [
+   "28"
+  ],
+  "pdf": "manuales/mi-cuadro-de-reemplazo.pdf"
+ },
+ {
+  "group": "Cuadros de Reemplazo",
+  "title": "Solicitar Puesto de Confianza",
+  "goal": "Presenta tu interés para participar en el cuadro de un jefe de servicio.",
+  "steps": [
+   "Busca al jefe responsable y verifica la unidad y el puesto antes de seleccionarlo.",
+   "Compara la escolaridad y la experiencia solicitadas con tu perfil. Prepara tu currículum actualizado.",
+   "Completa los datos solicitados, adjunta tu currículum y comprueba el destinatario antes de enviar.",
+   "Si no hay jefes disponibles como en la captura, consulta con Personal. El envío queda sujeto a la revisión del responsable."
+  ],
+  "images": [
+   "29"
+  ],
+  "pdf": "manuales/solicitar-puesto-de-confianza.pdf"
+ },
+ {
+  "group": "Cuadros de Reemplazo",
+  "title": "Solicitudes de currículum recibidas",
+  "goal": "Revisa candidaturas enviadas a tu cuadro de reemplazo.",
+  "steps": [
+   "Abre Mi Cuadro de Reemplazo con la cuenta del jefe. Localiza el apartado de solicitudes recibidas.",
+   "Identifica al aspirante por nombre y matrícula. Abre su currículum cuando esté disponible.",
+   "Contrasta los antecedentes con el perfil del puesto. Si decides incluir al aspirante, agrégalo a la terna y define la prioridad.",
+   "La recepción del currículum no asigna un lugar automáticamente. Mantén los documentos en canales autorizados."
+  ],
+  "images": [
+   "28"
+  ],
+  "pdf": "manuales/solicitudes-de-curriculum-recibidas.pdf"
+ },
+ {
+  "group": "Jefe de Servicio",
+  "title": "Historial de Trabajador",
+  "goal": "Consulta antecedentes laborales y estadísticas por año.",
+  "steps": [
+   "Escribe nombre, matrícula o plaza. Selecciona a la persona de la lista y verifica su identidad.",
+   "Confirma la adscripción y el periodo antes de revisar los datos laborales y las estadísticas.",
+   "Selecciona el año de interés y contrasta los registros del detalle con los totales. Para otra persona, limpia la búsqueda y vuelve a seleccionar.",
+   "Una consulta sin resultados puede deberse al periodo o a los permisos de tu cuenta. Verifica ambos antes de reportar datos faltantes."
+  ],
+  "images": [
+   "40"
+  ],
+  "pdf": "manuales/historial-de-trabajador.pdf"
+ },
+ {
+  "group": "Jefe de Servicio",
+  "title": "Reporte diario de ausentismo",
+  "goal": "Pasa lista, verifica coberturas y genera el reporte del día elegido.",
+  "steps": [
+   "Revisa fecha, unidad y turno sugeridos. Filtra por servicio o busca directamente por nombre, matrícula o plaza. Abre la ficha y toca la fotografía para ampliarla.",
+   "Lee las incidencias. Otro turno, un descanso o un calendario faltante requieren revisar la jornada antes de marcar una falta.",
+   "Si falta el titular, pulsa Falta. Si falta quien cubre, usa Reportar falta del suplente debajo de su ficha. Escribe las observaciones y confirma la matrícula.",
+   "El jefe que registró la falta o Administración puede retirarla. Selecciona la fecha y pulsa Imprimir reporte. La búsqueda individual no limita la impresión del servicio y turno."
+  ],
+  "images": [
+   "42",
+   "62"
+  ],
+  "pdf": "manuales/reporte-diario-de-ausentismo.pdf"
+ },
+ {
+  "group": "Departamento de Personal",
+  "title": "Trámite de Pases",
+  "goal": "Genera o captura el pase de un trabajador desde Personal.",
+  "steps": [
+   "Selecciona la unidad de servicio para el pase. Verifica que corresponda al documento recibido.",
+   "Elige Tramitar un nuevo pase o Capturar un pase manual, según exista ya un documento. Busca al trabajador y confirma la matrícula.",
+   "Indica tipo, fecha, horario y responsables. Revisa el intervalo antes de guardar y comprueba el folio en el historial.",
+   "La unidad elegida se conserva para próximos pases y no cambia la adscripción del trabajador. Revísala al cambiar de unidad."
+  ],
+  "images": [
+   "5"
+  ],
+  "pdf": "manuales/tramite-de-pases.pdf"
+ },
+ {
+  "group": "Departamento de Personal",
+  "title": "Resumen CR",
+  "goal": "Consulta el avance de los cuadros de reemplazo.",
+  "steps": [
+   "Entra a Resumen CR para revisar los puestos de confianza registrados y la asignación de ternas.",
+   "Compara los puestos sin asignación con los parciales y completos. Localiza la unidad o el puesto de interés.",
+   "Verifica las prioridades y qué lugares siguen vacantes. Solicita al jefe responsable completar o actualizar su cuadro.",
+   "Un resumen vacío requiere verificar las unidades y puestos registrados antes de concluir que todas las ternas están completas."
+  ],
+  "images": [
+   "6"
+  ],
+  "pdf": "manuales/resumen-cr.pdf"
+ },
+ {
+  "group": "Departamento de Personal",
+  "title": "Bandeja de Trámites",
+  "goal": "Localiza el trámite de una persona para atenderlo en tu unidad.",
+  "steps": [
+   "Busca al trabajador por nombre o matrícula y elige la coincidencia correcta.",
+   "Selecciona tipo, estado e intervalo de fechas. Si conoces el folio, úsalo en Buscar folio o descripción.",
+   "Abre el registro y revisa su etapa, los documentos disponibles y las acciones habilitadas para tu cuenta.",
+   "Si no encuentras el caso, elimina los filtros de fecha y estado y verifica la matrícula. Evita volver a capturarlo sin revisar el historial."
+  ],
+  "images": [
+   "7"
+  ],
+  "pdf": "manuales/bandeja-de-tramites.pdf"
+ },
+ {
+  "group": "Departamento de Personal",
+  "title": "Recepción de movimientos de dotación",
+  "goal": "Registra un movimiento y prepara la relación para el responsable de la subcomisión.",
+  "steps": [
+   "Selecciona la subcomisión y después el movimiento. Por ejemplo, en Bolsa de Trabajo elige Cambio de Turno.",
+   "Busca al trabajador y al destinatario en sus campos respectivos. Confirma ambas matrículas, el tipo de documento y las observaciones.",
+   "Pulsa Registrar recepción al recibir el documento. SICIP registra la hora de La Paz y notifica al trabajador.",
+   "En Relaciones de derivación filtra por destinatario, marca los folios y pulsa Relacionar e imprimir. Coteja los documentos físicos antes de entregar."
+  ],
+  "images": [
+   "9"
+  ],
+  "pdf": "manuales/recepcion-de-movimientos-de-dotacion.pdf"
+ },
+ {
+  "group": "Departamento de Personal",
+  "title": "TXT Administrativo",
+  "goal": "Documenta una sustitución cuando un error de la plataforma nacional impide continuar.",
+  "steps": [
+   "Abre Ver convenio TXT. Elige la fecha y busca por separado a la persona sustituida y a quien cubrirá. Confirma las dos plazas.",
+   "Verifica horarios, frecuencia, descansos y turno. El personal de confianza no participa. Un suplente necesita contrato vigente. Atiende las restricciones de velada, festivos y jornada acumulada.",
+   "Describe el error de la plataforma nacional y adjunta la captura que lo demuestre. Revisa la cédula y registra el trámite para obtener el QR.",
+   "Usa Consulta y reimpresión para recuperar el folio. En Recepción se valida el tope mensual de ambos participantes junto con los TXT nacionales."
+  ],
+  "images": [
+   "10"
+  ],
+  "pdf": "manuales/txt-administrativo.pdf"
+ },
+ {
+  "group": "Departamento de Personal",
+  "title": "Recepción y control de TXT",
+  "goal": "Vincula a ambas personas al recibir una cédula nacional o administrativa.",
+  "steps": [
+   "En Recepción de Documentos escanea el QR administrativo. Para un TXT nacional usa el registro manual, selecciona TXT y captura folio, fecha y un día.",
+   "Selecciona al titular y al suplente por separado. Confirma las frecuencias de ambos y revisa sus contadores mensuales antes de guardar.",
+   "Si el tope se excede, verifica los folios del mes. Cancela únicamente un TXT que no se realizó y documenta la causa.",
+   "Para un TXT anterior sin suplente, elige Editar documento. Coteja la cédula original, selecciona suplente y frecuencias, explica el cambio y guarda antes de relacionar."
+  ],
+  "images": [
+   "65"
+  ],
+  "pdf": "manuales/recepcion-y-control-de-txt.pdf"
+ },
+ {
+  "group": "Departamento de Personal",
+  "title": "Control de Faltas",
+  "goal": "Identifica las faltas injustificadas de una persona o de un periodo.",
+  "steps": [
+   "Elige el periodo de consulta. Para fechas exactas captura Desde y Hasta y comprueba que el encabezado muestre ese intervalo.",
+   "Acota por categoría, unidad, nombre, matrícula o plaza. Define cuántos resultados deseas y pulsa Consultar.",
+   "Abre Ver faltas para cotejar las fechas del trabajador. Se cuenta una falta por persona y día aunque varias fuentes coincidan.",
+   "Confirma el intervalo y el total antes de Exportar Excel o Imprimir. Limpia los filtros para iniciar otra consulta."
+  ],
+  "images": [
+   "11"
+  ],
+  "pdf": "manuales/control-de-faltas.pdf"
+ },
+ {
+  "group": "Departamento de Personal",
+  "title": "Confianza B",
+  "goal": "Registra el movimiento nominal y genera la propuesta y el nombramiento.",
+  "steps": [
+   "En Nuevo movimiento selecciona al candidato por matrícula y la plaza por número. Revisa unidad, categoría, horario y disponibilidad.",
+   "Completa el folio después de SCMCB-03/. En Contratación origen elige Base, Otra o Confianza B. En este último caso indica interina o definitiva.",
+   "Revisa sueldo mensual, último ocupante, titular y firmantes. Registra el movimiento nominal y usa las opciones de impresión de propuesta y nombramiento.",
+   "Consulta Relación para localizar el registro y exportarlo. Antes de reimprimir una corrección verifica folio, importes y quincena."
+  ],
+  "images": [
+   "12"
+  ],
+  "pdf": "manuales/confianza-b.pdf"
+ },
+ {
+  "group": "Departamento de Personal",
+  "title": "Disposiciones",
+  "goal": "Controla una disposición desde su recepción hasta la respuesta a Jurídicos.",
+  "steps": [
+   "En Nueva recepción selecciona Fuerza de Trabajo o Retiro Laboral. Identifica trabajador y beneficiario.",
+   "Registra el oficio de recepción, el tipo de movimiento y la quincena de inclusión cuando se conozca. Completa la fecha compromiso.",
+   "Ubica el caso en el tablero y usa Editar para completar la quincena o la respuesta. Marca el envío únicamente cuando se haya entregado.",
+   "Revisa el semáforo y los pendientes antes de emitir el informe quincenal. En Informes emitidos consulta los reportes anteriores."
+  ],
+  "images": [
+   "13"
+  ],
+  "pdf": "manuales/disposiciones.pdf"
+ },
+ {
+  "group": "Departamento de Personal",
+  "title": "Vacaciones y roles madre",
+  "goal": "Comprueba el derecho, el periodo original y el disfrute ajustado antes de registrar.",
+  "steps": [
+   "Busca la matrícula y confirma la base de origen. Pulsa Confirmar trabajador y continuar.",
+   "Revisa Derecho y marca. En Rol madre identifica el periodo y coteja la programación con la quincena vigente.",
+   "En Turno y diferimiento revisa el horario, los descansos y las fechas ajustadas. Comprueba el resultado antes de Registrar.",
+   "Verifica el trámite en Historial. Si un movimiento cambió la plaza o el rol, revisa el corte vigente y la autorización antes de ajustar."
+  ],
+  "images": [
+   "14"
+  ],
+  "pdf": "manuales/vacaciones-y-roles-madre.pdf"
+ },
+ {
+  "group": "Departamento de Personal",
+  "title": "Normativas y búsqueda",
+  "goal": "Encuentra el fundamento aplicable y consulta el documento original.",
+  "steps": [
+   "En la biblioteca escribe el título, la clave del procedimiento, el ámbito o el año. Elimina filtros si no aparece el documento.",
+   "En Tu pregunta describe el caso con palabras clave. Elige un documento o toda la biblioteca y pulsa Buscar respuesta.",
+   "Lee los pasajes obtenidos y abre el documento en la página indicada. Revisa el numeral y los apartados cercanos.",
+   "Verifica vigencia, ámbito y excepciones antes de aplicar el criterio. Una búsqueda sin coincidencias no acredita que el trámite esté permitido."
+  ],
+  "images": [
+   "15"
+  ],
+  "pdf": "manuales/normativas-y-busqueda.pdf"
+ },
+ {
+  "group": "Departamento de Personal",
+  "title": "Reclamaciones PD44",
+  "goal": "Sigue una reclamación de inclusión o exclusión desde la unidad hasta su devolución.",
+  "steps": [
+   "En Nueva reclamación selecciona al trabajador. Captura motivo, conceptos y periodo. Registra el caso, entrega el tanto correspondiente y conserva el folio.",
+   "Marca los casos de la unidad y elige Enviar al OOAD e imprimir relación. Verifica los folios y el QR antes de entregar.",
+   "Recepción registra la relación con el QR. Selecciona los casos recibidos y usa Derivar a analista. El analista los consulta en Asignadas a mí.",
+   "Registra resultado y respuesta. Si procede, indica la quincena. Agrupa por unidad, usa Devolver a unidad y confirma la recepción de las respuestas."
+  ],
+  "images": [
+   "16"
+  ],
+  "pdf": "manuales/reclamaciones-pd44.pdf"
+ },
+ {
+  "group": "Herramientas de Personal",
+  "title": "Conceptos por primera vez",
+  "goal": "Prepara un concepto de pago y localiza el caso en su relación.",
+  "steps": [
+   "Pulsa Nuevo cálculo, identifica al trabajador y revisa el corte del padrón. Selecciona el concepto y la categoría de pago.",
+   "Indica el periodo de incidencia y completa los campos que se habilitan para ese concepto. Verifica la jornada y el tabulador.",
+   "Calcula y revisa las unidades y el desglose. Si falta una tarifa, conserva el caso pendiente de revisión hasta aclarar la base.",
+   "Guarda en línea. En Historial y relaciones busca por folio o lote y revisa el estado antes de exportar la consulta en Excel o PDF."
+  ],
+  "images": [
+   "19"
+  ],
+  "pdf": "manuales/conceptos-por-primera-vez.pdf"
+ },
+ {
+  "group": "Herramientas de Personal",
+  "title": "Reintegro de Faltas",
+  "goal": "Calcula una devolución por una incidencia previamente descontada.",
+  "steps": [
+   "En Nuevo cálculo confirma matrícula, plaza y categoría. Coteja la quincena del descuento con el antecedente de nómina.",
+   "Indica las fechas y unidades que corresponde reintegrar. Excluye días ya devueltos. Verifica los conceptos y la tarifa aplicable.",
+   "Ejecuta el cálculo y compara el importe y las unidades con el soporte. Guarda el caso una vez revisado.",
+   "En Historial y relaciones filtra por matrícula y relación antes de exportar. Un cálculo preparado todavía requiere su trámite de pago."
+  ],
+  "images": [
+   "20"
+  ],
+  "pdf": "manuales/reintegro-de-faltas.pdf"
+ },
+ {
+  "group": "Monitor de Ausentismo",
+  "title": "Monitor de Ausentismo",
+  "goal": "Consulta el estado, localiza una unidad y revisa cada ausencia y cobertura.",
+  "steps": [
+   "Elige fecha y turno. Pulsa Actualizar. Compara personas esperadas, ausencias y coberturas. La inasistencia se calcula sobre el personal esperado.",
+   "Busca una unidad o selecciona su punto en el mapa. Verde indica cobertura completa, amarillo parcial y rojo ninguna. Sin ausencias el indicador queda gris.",
+   "Abre Ausentismo programado o no programado y pulsa Ver personas y coberturas. La lista aparece dentro del monitor. Busca por nombre o matrícula y filtra la cobertura.",
+   "Un TXT anterior con suplente por identificar requiere cotejar la cédula en Recepción. Una falta registrada al suplente sí puede dejar la plaza descubierta."
+  ],
+  "images": [
+   "44",
+   "64"
+  ],
+  "pdf": "manuales/monitor-de-ausentismo.pdf"
+ },
+ {
+  "group": "Exámenes",
+  "title": "Exámenes y resultados",
+  "goal": "Practica un tema y consulta el resultado con tu propia cuenta.",
+  "steps": [
+   "Consulta Temas disponibles e identifica la normativa que deseas repasar. Revisa el número de preguntas.",
+   "Pulsa Iniciar Examen. Selecciona el tema y las opciones disponibles antes de empezar.",
+   "Lee cada pregunta, selecciona una respuesta y revisa las pendientes antes de finalizar. Consulta el resultado y los temas por reforzar.",
+   "En Mi Historial comprueba que el intento aparece en tu cuenta. Para resultados antiguos utiliza Consultar versión anterior cuando esté disponible."
+  ],
+  "images": [
+   "43"
+  ],
+  "pdf": "manuales/examenes-y-resultados.pdf"
+ },
+ {
+  "group": "DRAFT BCS",
+  "title": "Administración de DRAFT",
+  "goal": "Actualiza la oferta de plazas médicas y los datos de reclutamiento.",
+  "steps": [
+   "En Administración entra a Plazas. Localiza el número de plaza y comprueba especialidad, hospital y turno antes de editar o elegir Nueva.",
+   "Revisa los catálogos de hospitales, localidades y especialidades. Mantén separados los prospectos, los suplentes por zona y los jubilables.",
+   "Valida la asignación del médico y el avance. Pulsa Guardar cambios en la nube y espera la confirmación antes de recargar.",
+   "Usa Ver publicidad para comprobar la información visible. Si modificaste contactos verifica nombre, correo y teléfono en la vista pública."
+  ],
+  "images": [
+   "36"
+  ],
+  "pdf": "manuales/administracion-de-draft.pdf"
+ },
+ {
+  "group": "DRAFT BCS",
+  "title": "Reportes de DRAFT",
+  "goal": "Consulta el avance de la captación médica y genera el informe.",
+  "steps": [
+   "Abre Reportes y comprueba la fecha del corte y la confirmación de datos actualizados.",
+   "Revisa las cifras del tablero ejecutivo y compara la cobertura por unidad con el total de plazas.",
+   "Si una unidad tiene una diferencia, coteja sus plazas y asignaciones en Administración antes de emitir el informe.",
+   "Pulsa Imprimir / PDF y revisa la vista previa. Confirma la fecha, el nombre de la unidad y que las gráficas se vean completas."
+  ],
+  "images": [
+   "37"
+  ],
+  "pdf": "manuales/reportes-de-draft.pdf"
+ },
+ {
+  "group": "Administración",
+  "title": "Personal y Plazas · cuentas y permisos",
+  "goal": "Consulta la ocupación de plazas y administra los accesos autorizados.",
+  "steps": [
+   "Selecciona Personas o Plazas. Busca por nombre, matrícula o plaza y acota categoría, contratación u ocupación.",
+   "En la persona correcta abre Cuenta, permisos y detalle. Revisa la unidad, el estado de la cuenta y los módulos actuales.",
+   "Marca solo los accesos necesarios. Para el monitor elige su permiso individual. Para Dotación busca la opción en Departamento de Personal.",
+   "Guarda y vuelve a abrir la matrícula para verificar los cambios. El administrador especial solo asigna módulos operativos dentro de su unidad."
+  ],
+  "images": [
+   "38"
+  ],
+  "pdf": "manuales/personal-y-plazas-cuentas-y-permisos.pdf"
+ },
+ {
+  "group": "Administración",
+  "title": "Jornadas y tabuladores",
+  "goal": "Administra autorizaciones de jornada y vigencia de las tarifas.",
+  "steps": [
+   "En Nueva autorización captura nombre, quincena y unidad. Escribe los códigos de puesto permitidos separados por comas.",
+   "Verifica horas por jornada y presupuesto autorizado. Mantén el registro en borrador hasta revisar el soporte. Elige el estado y guarda el catálogo.",
+   "Contrasta el importe autorizado, comprometido y disponible. En Jornada y descansos ingresa la matrícula y pulsa Consultar jornada. Coteja el calendario antes de guardar cambios.",
+   "Al publicar un tabulador verifica quincena, archivo, versión y fundamento. La nueva versión no recalcula los expedientes guardados."
+  ],
+  "images": [
+   "50",
+   "66"
+  ],
+  "pdf": "manuales/jornadas-y-tabuladores.pdf"
+ },
+ {
+  "group": "Administración",
+  "title": "Historial de cortes",
+  "goal": "Identifica el padrón vigente y comprueba qué versión alimenta las consultas.",
+  "steps": [
+   "Abre Historial de cortes. Compara quincena, archivo de origen, fecha de carga y estado.",
+   "Localiza la fila activa. Si hay varias cargas de la misma quincena, confirma con el responsable cuál es la versión validada.",
+   "Solo si corresponde sustituir el corte operativo, elige Activar este corte en la fila correcta. Revisa la selección antes de confirmar.",
+   "Vuelve a Personal y Plazas y coteja la quincena y los totales. El cambio afecta consultas nuevas y conserva trámites históricos."
+  ],
+  "images": [
+   "51"
+  ],
+  "pdf": "manuales/historial-de-cortes.pdf"
+ },
+ {
+  "group": "Administración",
+  "title": "Nombres de las unidades",
+  "goal": "Mantén la descripción oficial y asigna al personal a su unidad.",
+  "steps": [
+   "Busca la unidad por su clave. Revisa la descripción existente antes de dar de alta otra con el mismo nombre.",
+   "Confirma clave, nombre y estado Activa. Pulsa Guardar unidad. Evita crear duplicados por abreviaturas.",
+   "En Asignar unidad elige el destino. Pega hasta 500 matrículas separadas por espacios, comas o saltos de línea y pulsa Revisar asignación.",
+   "Comprueba las coincidencias antes de confirmar. Revisa una cuenta en Personal y Plazas para verificar la unidad seleccionada."
+  ],
+  "images": [
+   "52"
+  ],
+  "pdf": "manuales/nombres-de-las-unidades.pdf"
+ },
+ {
+  "group": "Administración",
+  "title": "Catálogo de recepción",
+  "goal": "Configura los documentos disponibles en la captura de Personal.",
+  "steps": [
+   "Busca la categoría y el nombre actual antes de agregar una opción. Para corregir una descripción usa Editar.",
+   "Indica categoría, nombre del documento, orden y disponibilidad. Guarda y verifica la fila del catálogo.",
+   "Abre Recepción de Documentos y confirma que el tipo aparece en la categoría prevista. Comprueba sus campos particulares.",
+   "Si una opción deja de utilizarse, revisa la posibilidad de desactivarla. Conserva las recepciones previas y evita duplicar el tipo TXT."
+  ],
+  "images": [
+   "53"
+  ],
+  "pdf": "manuales/catalogo-de-recepcion.pdf"
+ },
+ {
+  "group": "Administración",
+  "title": "Supervisión de cálculos",
+  "goal": "Audita los cálculos ejecutados, incluidos los que no se guardaron como expediente.",
+  "steps": [
+   "Selecciona Nivelación, Conceptos por primera vez o Reintegro de Faltas. Acota Desde y Hasta y pulsa Consultar.",
+   "Identifica al operador en Usuario que calculó. Comprueba por separado la matrícula del trabajador y la fecha.",
+   "Revisa el desglose, las unidades, los conceptos y la base utilizada. Coteja la antigüedad con el padrón del mismo corte.",
+   "Si hay varios intentos, confirma el importe que quedó en el expediente guardado. El historial de cálculo por sí solo no acredita pago."
+  ],
+  "images": [
+   "54"
+  ],
+  "pdf": "manuales/supervision-de-calculos.pdf"
+ },
+ {
+  "group": "Administración",
+  "title": "Orden del menú lateral",
+  "goal": "Organiza la navegación común sin modificar permisos.",
+  "steps": [
+   "Distingue módulos principales y accesos internos. Identifica el elemento y la posición donde deberá aparecer.",
+   "Arrastra el acceso dentro del grupo correspondiente. En celular utiliza Subir o Bajar hasta dejarlo en su lugar.",
+   "Comprueba el orden completo antes de pulsar Guardar para todos. Usa Descartar cambios para volver a la versión guardada.",
+   "Recarga el menú y verifica la posición. Restablecer orden inicial recupera la disposición original. Cada cuenta conserva sus permisos."
+  ],
+  "images": [
+   "55"
+  ],
+  "pdf": "manuales/orden-del-menu-lateral.pdf"
+ },
+ {
+  "title": "Solicitudes de Contratación",
+  "group": "Jefe de Servicio",
+  "pdf": "curso-solicitudes.pdf"
+ },
+ {
+  "title": "Recepción de Documentos",
+  "group": "Departamento de Personal",
+  "pdf": "manual-recepcion.pdf"
+ },
+ {
+  "title": "Calculadora de Nivelación",
+  "group": "Herramientas de Personal",
+  "pdf": "manual-nivelacion.pdf"
+ }
+]

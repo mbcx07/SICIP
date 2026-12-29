@@ -1,11 +1,15 @@
 from pathlib import Path
-import shutil,re,subprocess,argparse
+import shutil,re,subprocess,argparse,json,zipfile
 ROOT=Path(__file__).resolve().parents[1]
 p=argparse.ArgumentParser();p.add_argument('--base',required=True,type=Path);p.add_argument('--out',required=True,type=Path);a=p.parse_args()
 assert a.base.resolve()!=a.out.resolve()
 if a.out.exists():raise SystemExit('El destino existe; usa otro directorio para conservar la versión anterior.')
 shutil.copytree(a.base,a.out)
 public=a.out/'sicip-central';shutil.copytree(ROOT/'public',public)
+with zipfile.ZipFile(public/'manuales/Manuales-SICIP.zip','w',compression=zipfile.ZIP_DEFLATED) as archivo:
+ for guia in json.loads((public/'manuales/catalogo.json').read_text()):
+  ruta=public/guia['pdf']
+  archivo.write(ruta,guia['group']+'/'+ruta.name)
 shutil.copytree(ROOT/'public/convocatorias',a.out/'convocatorias');shutil.rmtree(public/'convocatorias')
 if (ROOT/'public/examenes').exists():
  shutil.copytree(ROOT/'public/examenes',a.out/'examenes')
@@ -15,6 +19,7 @@ for name in ['draft-bcs-client.mjs','draft-admin-client.mjs','trabajador-search-
 subprocess.run(['node',str(ROOT/'scripts/patch-bundle.mjs'),str(a.out/'assets/index-C_U711P-.js')],check=True)
 for html in [a.out/'index.html',a.out/'pases/index.html',a.out/'fuerza-trabajo/calculadora-nivelacion.html']:
  s=html.read_text();tag='<script src="/sicip-central/bootstrap.js?v=20261228-gestor"></script><link rel="stylesheet" href="/sicip-central/trabajador-search.css?v=20261229-contraste"><link rel="stylesheet" href="/sicip-central/central.css?v=20261201-draft-bcs-modulo">'
+ if html==a.out/'index.html':tag+='<script type="module" src="/sicip-central/manuales/visor.js"></script>'
  s=s.replace('<head>','<head>'+tag,1) if '<head>' in s else s.replace('<head\n','<head\n'+tag,1)
  s=re.sub(r'(?<!bootstrap\.js)\?v=[A-Za-z0-9_-]+','?v=20261201-draft-bcs-modulo',s);html.write_text(s)
 # The calculator must not prefer a hardcoded 2026003 payroll over the active cut.
