@@ -3,20 +3,58 @@ import {mostrarDocumento} from './documento-visor.mjs'
 const esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;')
 const fecha=f=>f.split('-').reverse().join('/')
 const api=d=>window.SICIPCentral.api('/api/omisiones',d?{method:'POST',body:JSON.stringify(d)}:{})
-function imprimir(r){
+function estadistica(r,meses){
+ if(!meses)return '<p>Estadística no disponible. Vuelve a abrir la solicitud para actualizarla.</p>'
+ const [anio,mes]=r.inicio.split('-'),n=Number(mes)
+ const nombres='Ene Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic'.split(' ')
+ const filas=nombres.map((_,i)=>meses[anio+'-'+String(i+1).padStart(2,'0')]||{Entrada:0,Salida:0})
+ const acumulado=filas.slice(0,n).reduce((a,m)=>({Entrada:a.Entrada+m.Entrada,Salida:a.Salida+m.Salida}),{Entrada:0,Salida:0})
+ const total=m=>m.Entrada+m.Salida
+ const bloque=(titulo,m)=>`<div><h3>${titulo}</h3><div class="cifras">${['Entrada','Salida','Total'].map(k=>`<span>${k==='Total'?k:k+'s'}<strong>${k==='Total'?total(m):m[k]}</strong></span>`).join('')}</div></div>`
+ const max=Math.max(1,...filas.slice(0,n).map(total))
+ return `<aside><h2>Estadística de omisiones · ${anio}</h2>
+ <main>${bloque('Mes solicitado · '+nombres[n-1],filas[n-1])}${bloque('Acumulado anual',acumulado)}</main>
+ <h3>Omisiones por mes</h3><div class="grafica">${filas.map((m,i)=>`<span>${i<n?total(m):'–'}<i style="height:${i<n?total(m)*20/max:0}mm"></i>${nombres[i]}</span>`).join('')}</div>
+ <small>Registros de SICIP e incidencias APS disponibles hasta el mes solicitado. Se cuenta una vez cada fecha y tipo, incluida esta solicitud. El total incluye registros pendientes de justificación.</small></aside>`
+}
+function imprimir(r,meses,auto=false){
  const qr=window.qrcode(0,'M');qr.addData(r.folio);qr.make()
  const stat=r.regimen==='ESTATUTO'
  const leyenda=stat?'Los trabajadores registrarán personalmente su hora de entrada y salida en apego al Artículo 8, Fracción VI del Estatuto de Trabajadores de Confianza “A”, se justifica la omisión de registro de':'El trabajador debe registrar asistencia en apego al art. 21 del RIT. Por excepción y conforme al art. 28 del RIT, se justifica la omisión del registro de'
  const campo=(l,v)=>esc(l)+' <b>'+esc(v)+'</b>'
- mostrarDocumento(`<!doctype html><html lang="es"><head><style>@page{size:letter portrait;margin:14mm}body{font:13px Arial;color:black;margin:0}section{border:1px solid;padding:12px}header,div,footer{display:flex;gap:12px;align-items:center;margin-bottom:14px}strong{text-align:center;width:43%;margin-left:auto}b{flex:1;border-bottom:1px solid;font-size:12px;text-align:center;overflow-wrap:anywhere}div b:first-of-type{flex:2}p{line-height:1.6;overflow-wrap:anywhere}article{border-top:1px solid;display:flex;text-align:center;gap:16px;padding-top:8px}span{flex:1}hr{border:none;border-top:1px solid;margin-top:65px}footer{justify-content:space-between;font-size:12px}svg{width:24mm;height:24mm}</style></head><body>
- <section><header><img src="/imss-logo.svg" width="45"> DIRECCIÓN DE ADMINISTRACIÓN<strong>JUSTIFICACIÓN POR OMISIÓN DE REGISTRO${stat?' PARA ESTATUTO DE TRABAJADORES DE CONFIANZA “A”':''}</strong></header>
+ const visor=mostrarDocumento(`<!doctype html><html lang="es"><head><style>
+ @page{size:letter portrait;margin:10mm}
+ body{font:12px Arial;color:black;margin:0}
+ section{display:flex;flex-direction:column;justify-content:space-between;box-sizing:border-box;border:1pt solid;padding:2mm 3mm;min-height:126mm}
+ header,section>div,article,main,.cifras,.grafica{display:flex;gap:3mm;align-items:center}
+ header{font-size:11px}header strong{text-align:center;width:40%;margin-left:auto}
+ svg{width:20mm;height:20mm;flex:none}
+ section>div{margin:1.6mm 0}
+ b{flex:1;border-bottom:1px solid;font-size:11px;text-align:center;overflow-wrap:anywhere}
+ div b:first-of-type{flex:2}
+ p{line-height:1.4;margin:2mm 0}
+ .motivo b{text-align:left;padding:0 1mm 1mm;line-height:1.3}
+ article{border-top:1px solid;text-align:center;padding-top:2mm;margin-top:3mm}
+ span,main>div{flex:1}
+ hr{border:none;border-top:1px solid;margin:15mm 0 1mm}
+ footer{text-align:right;font:bold 11px Arial;margin-top:1mm}
+ aside{margin-top:6mm;border-top:2px solid #00614b;color:#123e34;text-align:center;break-inside:avoid}
+ h2{font-size:16px;margin:4mm 0}h3{font-size:12px;text-transform:uppercase;margin:3mm 0}
+ main>div{border:1px solid #83ab9f;border-radius:2mm;padding-bottom:3mm}
+ .cifras strong{display:block;font-size:19px;margin-top:1mm}
+ .grafica{align-items:end;border-bottom:1px solid;padding:2mm 0;margin-bottom:3mm}
+ i{display:block;width:0;border-left:7mm solid #08735a;margin:1mm auto}
+ small{display:block;text-align:left;line-height:1.4}
+ </style></head><body>
+ <section><header><img src="/imss-logo.svg" width="45"> DIRECCIÓN DE ADMINISTRACIÓN<strong>JUSTIFICACIÓN POR OMISIÓN DE REGISTRO${stat?' PARA ESTATUTO DE TRABAJADORES DE CONFIANZA “A”':''}</strong>${qr.createSvgTag(4,16)}</header>
  <div>${campo('OOAD','03 Baja California Sur')}${campo('Folio',r.folio)}</div><div>${campo('Dependencia',r.dependencia)}</div>
  <div>${campo('México,','Baja California Sur, '+new Date(r.fecha+'T12:00:00Z').toLocaleDateString('es-MX',{dateStyle:'long',timeZone:'UTC'}))}</div>
  <div>${campo('C.',r.nombre)}${campo('Turno',r.turno)}</div><div>${campo('Categoría',r.categoria)}${campo('Matrícula',r.matricula)}</div><div>${campo('Adscripción',r.adscripcion)}${campo('Horario',r.horario)}</div>
  <p>${leyenda} &nbsp; Entrada ( ${r.registro==='Entrada'?'X':'&nbsp;'} ) &nbsp; Salida ( ${r.registro==='Salida'?'X':'&nbsp;'} ) &nbsp; correspondiente al día <b>${fecha(r.inicio)}</b></p>
- <p>Motivo de la omisión &nbsp; ${esc(r.motivo)}</p>
+ <div class="motivo">${campo("Motivo de la omisión",r.motivo)}</div>
  <article><span>Solicita<hr>Trabajadora/Trabajador</span><span>Certifica<hr>Jefe del Servicio</span><span>Autoriza<hr>Jefe de la Dependencia</span></article></section>
- <footer>${qr.createSvgTag(4,16)}${r.formato}</footer></body></html>`,{titulo:r.folio+' · '+r.formato})
+ <footer>${r.formato}</footer>${estadistica(r,meses)}</body></html>`,{titulo:r.folio+' · '+r.formato})
+ if(auto)visor.querySelector('iframe').addEventListener('load',()=>visor.querySelector('[data-print]').click(),{once:true})
 }
 window.SICIPOmisiones=async button=>{
  const campos={dependencia:'Dependencia o unidad',adscripcion:'Adscripción',categoria:'Categoría',turno:'Turno',horario:'Horario'}
@@ -35,20 +73,20 @@ window.SICIPOmisiones=async button=>{
  <section class="coverage-card"><h3>Mis solicitudes</h3><p>La recepción acredita la entrega a Personal. La justificación en SIAP-APS requiere autorización.</p><div data-list></div></section>`)
  d.querySelector('.pm-eyebrow').textContent='Solicitudes personales'
  const q=s=>d.querySelector(s),form=q('form'),f=form.elements,status=q('[role=status]'),btn=q('button[type=submit]')
- function listar(rows){
+ function listar(rows,meses){
   const list=q('[data-list]')
   list.textContent=rows.length?'':'Sin solicitudes registradas.'
   for(const r of rows){
    const row=document.createElement('div')
    row.className='omi-item'
    row.innerHTML='<span>'+esc([r.folio,r.tipo,fecha(r.inicio),r.recibido?'Recibida en Personal':'Pendiente de entrega'].join(' · '))+'</span><button>Ver e imprimir</button>'
-   row.querySelector('button').onclick=()=>imprimir(r)
+   row.querySelector('button').onclick=()=>imprimir(r,meses)
    list.append(row)
   }
  }
  try{
-  const {perfiles,hoy,registros}=await api()
-  listar(registros)
+  const {perfiles,hoy,registros,meses}=await api()
+  listar(registros,meses)
   if(!perfiles.length)throw Error('Consulta a Personal para actualizar tu matrícula.')
   f.dia.max=f.dia.value=hoy
   perfiles.forEach(p=>f.plaza.add(new Option(p.plaza||'Datos del padrón',p.plaza)))
@@ -70,9 +108,9 @@ window.SICIPOmisiones=async button=>{
    status.textContent='Guardando…'
    try{
     const result=await api(data)
-    listar(result.registros)
+    listar(result.registros,result.meses)
     status.textContent='Revisa e imprime '+result.folios[0]+'. Si ya existía un folio, se conserva el original.'
-    q('[data-list]').scrollIntoView({block:'nearest'})
+    imprimir(result.registros.find(r=>r.folio===result.folios[0]),result.meses,true)
    }catch(e){status.textContent=e.message}
    finally{btn.disabled=f.plaza.disabled=false}
   }

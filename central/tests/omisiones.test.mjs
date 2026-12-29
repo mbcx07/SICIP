@@ -21,3 +21,9 @@ test('Formato por régimen, folio y separación de ausencias',()=>{
  assert.equal(folioDeQR('omi-14'),'OMI-14')
  for(const t of ['entrada','salida'])assert.equal(codigo('Omisión de '+t),'')
 })
+import {resumenOmisiones} from '../src/omisiones-api.mjs'
+test('Estadística de omisiones sin duplicar la recepción ni la incidencia de APS',()=>{
+ const inicio='2026-12-03'
+ const aps=concepto=>({inicio,clase:'INCIDENCIA',concepto})
+ assert.deepEqual(resumenOmisiones([{inicio,registro:'Entrada'}],[{inicio,tipo:'Omisión de entrada'}],[aps(723),aps('95'),aps('SS'),aps('JS'),aps('954')]),{'2026-12':{Entrada:1,Salida:1}})
+})

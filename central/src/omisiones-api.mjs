@@ -1,3 +1,4 @@
+import {leerHistorial} from './historial-domain.mjs'
 import {regimenTC,formatoPara} from './regimen-formatos.mjs'
 import {displayName} from './domain.mjs'
 
@@ -25,7 +26,19 @@ export async function omisionesAPI(request,env,{session,run,assert,json,body}){
    turno:({1:'Matutino',2:'Vespertino',3:'Nocturno',5:'Jornada acumulada'})[Number(z.turno_codigo)]||'',horario:z.horario||''}
  })
  const historial=async()=>(await db(`SELECT o.*,d.fecha recibido FROM omisiones_sicip o LEFT JOIN documentos_recibidos d ON d.folio='OMI-'||o.id WHERE o.matricula=? ORDER BY o.id DESC`,m).all()).results.map(r=>({...JSON.parse(r.datos),fecha:r.fecha,folio:'OMI-'+r.id,recibido:r.recibido}))
- if(request.method==='GET')return json({hoy,perfiles,registros:await historial()})
+ async function estadistica(registros){
+  if(!registros.length)return {}
+  try{
+   const anios=[...new Set(registros.map(r=>Number(r.inicio.slice(0,4))))]
+   const manuales=await db("SELECT inicio,tipo FROM recepcion_documentos WHERE matricula=? AND tipo IN ('Omisión de entrada','Omisión de salida') AND estado<>'CANCELADO'",m).all()
+   const aps=await db("SELECT payload FROM historial_nomina WHERE carga=(SELECT value FROM settings WHERE key='historial_nomina_activa') AND matricula=? AND anio IN (SELECT value FROM json_each(?))",m,JSON.stringify(anios)).all()
+   return resumenOmisiones(registros,manuales.results,(await Promise.all(aps.results.map(r=>leerHistorial(r.payload)))).flat())
+  }catch{return null}
+ }
+ if(request.method==='GET'){
+  const registros=await historial()
+  return json({hoy,perfiles,registros,meses:await estadistica(registros)})
+ }
  assert(request.method==='POST',405,'Método inválido.')
  const input=await body(request,6000),{dia,tipo}=input
  const error=validarOmision(dia,tipo,hoy)
@@ -47,5 +60,28 @@ export async function omisionesAPI(request,env,{session,run,assert,json,body}){
  const registros=await historial()
  const registro=registros.find(r=>r.inicio===dia&&r.registro===tipo)
  assert(registro,409,doble)
- return json({registros,folios:[registro.folio]})
+ return json({registros,meses:await estadistica(registros),folios:[registro.folio]})
+}
+export function resumenOmisiones(registros,manuales,historial){
+ const fechas=new Map()
+ function sumar(dia,tipo){
+  if(!/^\d{4}-\d\d-\d\d$/.test(dia)||!['Entrada','Salida'].includes(tipo))return
+  fechas.set(dia+tipo,{dia,tipo})
+ }
+ for(const r of registros)sumar(r.inicio,r.registro)
+ for(const r of manuales)sumar(r.inicio,r.tipo==='Omisión de entrada'?'Entrada':'Salida')
+ const entrada=new Set(['723','95','E74','E81','F23','JE'])
+ const salida=new Set(['SS','ES2','JS','EJS','SS2','JS2'])
+ for(const r of historial){
+  if(r.clase!=='INCIDENCIA')continue
+  const c=String(r.concepto).trim().toUpperCase()
+  sumar(String(r.inicio).slice(0,10),entrada.has(c)?'Entrada':salida.has(c)?'Salida':'')
+ }
+ const meses={}
+ for(const {dia,tipo} of fechas.values()){
+  const mes=dia.slice(0,7)
+  meses[mes]??={Entrada:0,Salida:0}
+  meses[mes][tipo]++
+ }
+ return meses
 }
