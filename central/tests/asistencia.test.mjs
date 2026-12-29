@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {coincide,validarExtra,validarDiaTxt} from '../src/asistencia-control.mjs'
-import {resumen} from '../src/asistencia-api.mjs'
+import {resumen,participaEnVisita} from '../src/asistencia-api.mjs'
 const fecha='2026-12-28',j=(horario,turno,fechaDia=fecha)=>({horario,turno,fecha:fechaDia})
 test('Turnos, límites contiguos y salida nocturna',()=>{
  for(const [a,b,result] of [
@@ -47,4 +47,12 @@ test('Detalle diario separa causas, respeta descansos y conserva el suplente sin
  assert.equal(rows.find(x=>x.id==='A').cobertura,'Sustitución · X')
  assert.equal(rows.find(x=>x.id==='A').programada,true)
  assert.equal(rows.find(x=>x.id==='B').programada,false)
+})
+
+test('Visita diaria excluye residentes médicos y conserva otros puestos y personal en formación',()=>{
+ for(const categoria of ['RESIDENTE 1            80','RESIDENTE 2 80','RESIDENTE 3 80','MÉDICO RESIDENTE 4'])
+  assert.equal(participaEnVisita({id:'X',categoria}),false)
+ for(const categoria of ['RESIDENTE CONSTRUCCIONES E1','INTERNO DE PREGRADO 80','PAS ENFERMERIA B SS 80'])
+  assert.equal(participaEnVisita({id:'X',categoria}),true)
+ assert.equal(participaEnVisita({id:''}),false)
 })

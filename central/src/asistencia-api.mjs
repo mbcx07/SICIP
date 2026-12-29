@@ -142,6 +142,10 @@ async function incidencias(db,fecha){
  for(const r of await lista(db,`SELECT matricula,json_extract(datos,'$.tipo') tipo FROM licencias_sicip l WHERE json_extract(datos,'$.inicio')<=? AND json_extract(datos,'$.fin')>=? AND EXISTS (SELECT 1 FROM documentos_recibidos WHERE folio='LIC-'||l.id)`,fecha,fecha))agregar(r.matricula,r.tipo,'L')
  return eventos
 }
+// El puesto de Residente de Construcciones sí participa en la visita.
+export function participaEnVisita(r){
+ return !!r?.id&&!/^(?:M[EÉ]DICO\s+)?RESIDENTE(?:\s+\d+)*$/i.test((r.categoria||'').trim())
+}
 async function reporte(db,fecha,unidad){
  const rows=await lista(db,plazaselect+(unidad?' AND u.unidad=?':''),...(unidad?[unidad]:[]))
  const unidades=await lista(db,'SELECT clave,nombre FROM unidades_servicio WHERE activo=1'+(unidad?' AND clave=?':''),...(unidad?[unidad]:[]))
@@ -261,7 +265,7 @@ export async function asistenciaAPI(request,env,{session,body,run,json,assert,ac
  if(!monitor)assert(unidad,409,'Falta asignar tu unidad en Personal.')
  if(foto){
   const x=await db(plazaselect+' AND u.unidad=? AND p.ocupante=? AND p.plaza=?',unidad,d.id||'',d.plaza||'').first()
-  assert(x?.id,403,'Verifica la unidad y la plaza.')
+  assert(participaEnVisita(x),403,'Verifica la unidad y la plaza.')
   const id=d.tipo==='txt'?(await txtDia(db,fecha)).find(t=>t.titular===x.id)?.sustituto:x.id
   assert(id,404,'No se encontró la cobertura.')
   const p=await db('SELECT json FROM personas WHERE corte='+active+' AND matricula=?',id).first()
@@ -296,7 +300,7 @@ export async function asistenciaAPI(request,env,{session,body,run,json,assert,ac
  }
  const g=grupos.find(x=>x.clave===unidad)
  assert(g,403,'Verifica la unidad asignada.')
- const personas=g.rows.filter(x=>x.id).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'))
+ const personas=g.rows.filter(participaEnVisita).sort((a,b)=>a.nombre.localeCompare(b.nombre,'es'))
  if(d.estado){
   const r=personas.find(x=>x.plaza===d.plaza&&x.id===d.id)
   assert(r&&r.id!==u.matricula&&r.unidad===unidad&&fecha<=hoyLocal(),403,'No puedes modificar esta asistencia.')

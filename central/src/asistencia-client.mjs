@@ -83,7 +83,7 @@ function abrir(m,b){
   const pendientes=data.personas.filter(x=>!x.ciclo&&!x.motivo)
   const personas=data.personas.filter(x=>x.trabaja||x.motivo)
   const servicios=[...new Set([...personas,...pendientes].map(x=>x.servicio))].sort()
-  out.innerHTML='<h2>'+esc(data.unidad)+'</h2><div class="arow"><select aria-label="Servicio" id="as"><option value="">Todos los servicios</option>'+opts(servicios)+'</select><input id="abus" placeholder="Nombre, matrícula o plaza"></div><div id="alist"></div>'+(pendientes.length?'<details><summary>'+pendientes.length+' plazas sin jornada vinculada</summary><p>Falta el calendario de trabajo y descansos para esta matrícula y plaza. Personal debe verificarlo antes de registrar faltas. Estos casos no cuentan como inasistencias.</p><div id="sinrol"></div></details>':'')
+  out.innerHTML='<h2>'+esc(data.unidad)+'</h2><div class="arow"><select aria-label="Servicio" id="as"><option value="">Todos los servicios</option>'+opts(servicios)+'</select><input id="abus" placeholder="Nombre, matrícula o plaza"></div><div id="alist"></div>'+(pendientes.length?'<details><summary>'+pendientes.length+' plazas sin calendario de trabajo y descansos</summary><p>SICIP no encontró los días de trabajo y descanso para esta matrícula y plaza en el corte actual. El turno por sí solo no indica si correspondía trabajar ese día. Estos casos no se cuentan como faltas.</p><div id="sinrol"></div></details>':'')
   if(servicios.includes(servicio))q('#as').value=servicio
   q('#abus').value=busqueda
   function pintar(){
@@ -92,7 +92,7 @@ function abrir(m,b){
    if(q('#sinrol')){
     const sin=pendientes.filter(r=>!servicio||r.servicio===servicio)
     q('#sinrol').parentElement.hidden=!sin.length
-    q('#sinrol').previousElementSibling.previousElementSibling.textContent=sin.length+' plazas sin jornada vinculada'
+    q('#sinrol').previousElementSibling.previousElementSibling.textContent=sin.length+' plazas sin calendario de trabajo y descansos'
     q('#sinrol').innerHTML=sin.map(r=>'<p>'+esc([r.nombre,r.id,r.plaza,r.categoria,r.servicio].join(' · '))+'</p>').join('')
    }
    const rows=personas.filter(x=>!servicio||x.servicio===servicio)
