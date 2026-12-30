@@ -3,7 +3,7 @@ from pathlib import Path
 from playwright.async_api import async_playwright
 async def main():
  camera=Path(tempfile.gettempdir())/'sicip-qr-test-camera.y4m'
- subprocess.run(['ffmpeg','-y','-loglevel','error','-loop','1','-i',str(Path(__file__).parent/'fixtures/qr-recepcion.png'),'-t','1','-r','10','-pix_fmt','yuv420p','-f','yuv4mpegpipe',str(camera)],check=True)
+ subprocess.run(['ffmpeg','-y','-loglevel','error','-loop','1','-i',str(Path(__file__).parent/'fixtures/qr-recepcion.png'),'-vf','hflip','-t','1','-r','10','-pix_fmt','yuv420p','-f','yuv4mpegpipe',str(camera)],check=True)
 
  async with async_playwright() as p:
   b=await p.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--use-fake-ui-for-media-stream','--use-fake-device-for-media-stream','--use-file-for-fake-video-capture='+str(camera)])
@@ -52,7 +52,7 @@ async def main():
   await resultado('R-123456')
   consultas.clear()
   await page.locator('#sicip-recep-folio-input').fill('')
-  await page.evaluate('restoreCamera();window.BarcodeDetector=undefined;window.jsQR=()=>null')
+  await page.evaluate('restoreCamera();window.BarcodeDetector=class {detect(){return new Promise(()=>{})}};window.jsQR=()=>null')
   print('USB OK',flush=True)
   await scan.click()
   await page.wait_for_function("document.querySelector('#sicip-recep-folio-input')?.value==='R-123456'")

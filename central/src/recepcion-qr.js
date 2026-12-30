@@ -188,25 +188,28 @@ window.__SICIP_RECEP_QR_SCAN__ = function(mode) {
       });
       if(!active())return;
       const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
-      let detector,pass=0;
+      let detector,detecting=false,pass=0;
       try{if(window.BarcodeDetector)detector=new BarcodeDetector({formats:['qr_code']});}catch{}
       async function scan(){
         if(!active())return;
         if(video.readyState>=2&&video.videoWidth){
-          if(detector){
-            try{
-              const codes=await detector.detect(video);
+          // Algunas cámaras virtuales dejan pendiente la detección nativa.
+          // Mantener una sola petición y continuar leyendo los fotogramas locales.
+          if(detector&&!detecting){
+            detecting=true;
+            Promise.resolve().then(()=>detector.detect(video)).then(codes=>{
               if(!active())return;
-              for(const code of codes)if(code.rawValue&&read(code.rawValue))return;
-            }catch{detector=null;}
+              for(const code of codes)if(code.rawValue&&read(code.rawValue))break;
+            }).catch(()=>{detector=null;}).finally(()=>{detecting=false;});
           }
-          if(!active())return;
           const w=video.videoWidth,h=video.videoHeight;
           // Alternar la hoja completa y el centro ampliado para cámaras de baja resolución.
-          const mode=pass++%4,side=Math.min(w,h);
+          const step=pass++%8,mode=Math.floor(step/2),side=Math.min(w,h);
           const sw=mode%2?side*(mode===1 ? .7 : .4):w,sh=mode%2?sw:h;
           const scale=mode===0?Math.min(1,1100/sw):mode===2?Math.min(1,1920/sw):Math.min(3,840/sw);
           canvas.width=Math.round(sw*scale);canvas.height=Math.round(sh*scale);
+          // El celular conectado como webcam puede transmitir la imagen en espejo.
+          ctx.setTransform(step%2?-1:1,0,0,1,step%2?canvas.width:0,0);
           ctx.drawImage(video,(w-sw)/2,(h-sh)/2,sw,sh,0,0,canvas.width,canvas.height);
           const frame=ctx.getImageData(0,0,canvas.width,canvas.height);
           if(mode===3){
@@ -217,10 +220,10 @@ window.__SICIP_RECEP_QR_SCAN__ = function(mode) {
             }
           }
           try{
-            const code=(mode!==0&&segundo?.(frame))||window.jsQR?.(frame.data,frame.width,frame.height,{inversionAttempts:'attemptBoth'})?.data;
+            const code=segundo?.(frame)||window.jsQR?.(frame.data,frame.width,frame.height,{inversionAttempts:'attemptBoth'})?.data;
             if(code&&read(code))return;
           }catch{status.textContent='No se pudo analizar la imagen. Centra el QR o elige otra cámara.';}
-          if(pass===12)status.textContent='Aún no se reconoce el QR. Acerca solo el código al centro, evita reflejos o selecciona otra cámara.';
+          if(pass===16)status.textContent='Aún no se reconoce el QR. Acerca solo el código al centro, evita reflejos o selecciona otra cámara.';
         }
         if(active())timer=setTimeout(()=>scan().catch(e=>{if(active())failed(e)}),100);
       }
