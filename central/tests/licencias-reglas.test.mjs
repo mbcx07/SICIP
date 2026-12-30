@@ -61,3 +61,11 @@ test('enfermedad grave de hijo solo requiere acreditación adicional desde los 1
  assert.match(ver('18').errores.join(),/acreditación adicional/)
  assert.deepEqual(ver('18','on').errores,[])
 })
+test('la nota por enfermedad grave de hijo requiere emisor médico e información clínica a cualquier edad',()=>{
+ for(const edad of ['', '17', '18']){
+  const {documentos}=evalua({tipo:CON,codigo:'hijo',edad})
+  assert.match(documentos,/expedida por una médica o un médico/)
+  assert.match(documentos,/información clínica suficiente para determinar si la enfermedad es grave/)
+  assert.match(documentos,/personal administrativo no sustituye la nota médica/)
+ }
+})

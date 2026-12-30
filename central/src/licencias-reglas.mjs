@@ -9,7 +9,7 @@ export const motivos=[
  ['siniestro','Siniestro en el hogar','Constancia oficial del siniestro y comprobante de domicilio'],
  ['traslado','Traslado médico foráneo autorizado','Autorización de Traslado de Enfermos Foráneos, constancia de atención y parentesco si aplica'],
  ['desaparicion','Desaparición de hijo, padre, madre o cónyuge conviviente',familiar+'denuncia o constancia de búsqueda y domicilio común'],
- ['hijo','Enfermedad grave de hijo',med+'. Se requiere opinión médica del IMSS que acredite la gravedad.'],
+ ['hijo','Enfermedad grave de hijo',med+'. La nota debe ser expedida por una médica o un médico y contener información clínica suficiente para determinar si la enfermedad es grave. Una constancia expedida por personal administrativo no sustituye la nota médica. Se requiere opinión médica del IMSS que acredite la gravedad.'],
  ['hospital','Internamiento de familiar o urgencias por más de seis horas',med+' de internamiento o constancia de urgencias con horas de ingreso y salida'],
  ['cirugia','Intervención quirúrgica de familiar directo',med+' de intervención quirúrgica'],
  ['hc','Cirugía de hermano',med+' de intervención'],
