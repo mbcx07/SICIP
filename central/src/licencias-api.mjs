@@ -9,7 +9,7 @@ import {verificarFalta} from './asistencia-control.mjs'
 import {evaluar,CON,SIN,EXTRA,esFecha} from './licencias-reglas.mjs'
 
 export async function licenciasAPI(request,env,{session,run,assert,json,body}){
- const {matricula:m}=await session(request,env),hoy=hoyLocal()
+ const {matricula:m,rol}=await session(request,env),hoy=hoyLocal()
  const db=(s,...args)=>run(env,s,...args),list=async(...args)=>(await db(...args).all()).results
  const p=await db("SELECT corte,json FROM personas WHERE matricula=? AND corte=(SELECT value FROM settings WHERE key='active')",m).first()
  assert(p,404,'Solicita a Personal la actualización de tu matrícula.')
@@ -49,6 +49,12 @@ export async function licenciasAPI(request,env,{session,run,assert,json,body}){
   const dias=corte&&JSON.parse(corte.value).diasLaborados?.[m]
   perfil.diasBolsa=Number.isInteger(dias)&&dias>=0?dias:null
   perfil.corteBolsa=corte?.key.slice(8)
+ }
+ // Respaldo individual para mandos sin antigüedad en el corte de plazas.
+ if(!perfil.sustituto&&perfil.anios==null&&perfil.antiguedad==null&&['ADMIN','ADMINISTRADOR'].includes(rol)){
+  const respaldo=await db(`SELECT json_extract(value,'$.anios') anios FROM settings
+    WHERE key=? AND EXISTS(SELECT 1 FROM nomina_mando WHERE matricula=?)`,'licencias:antiguedad:'+m,m).first()
+  if(Number.isInteger(respaldo?.anios)&&respaldo.anios>=0)perfil.anios=respaldo.anios
  }
  perfil.descansos=(await jornadaPersonal(env,run,m,p.corte))?.payload?.descansos??null
  perfil.festivos=[...new Set([-1,0,1,2,3].flatMap(n=>[...diasInhabilesRecepcion(Number(hoy.slice(0,4))+n)]))]
