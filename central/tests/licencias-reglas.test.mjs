@@ -80,3 +80,13 @@ test('solo se permite prórroga sin sueldo',()=>{
  assert.match(evalua({tipo:CON,codigo:'boda',prorroga:'Sí'}).errores.join(),/prórroga/)
  assert.deepEqual(evalua({prorroga:'Sí'}).errores,[])
 })
+test('con sueldo omite antecedentes manuales y saldo, pero conserva control de coincidencias con nómina',()=>{
+ const solicitud={tipo:CON,codigo:'boda',manual:[{}]}
+ const anterior={tipo:SIN,inicio:'2026-11-01',fin:'2026-11-05'}
+ const r=evalua(solicitud,{historial:[anterior]})
+ assert.deepEqual(r.errores,[])
+ assert.deepEqual(r.previas,[])
+ assert.equal(r.usados,0)
+ assert.match(evalua(solicitud,{historial:[d]}).errores.join(),/coincide/)
+ assert.match(evalua({manual:[{}]}).errores.join(),/anteriores/)
+})

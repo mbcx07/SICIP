@@ -57,15 +57,17 @@ export function evaluar(p,d){
  const stat=p.regimen==='ESTATUTO',pago=d.tipo===CON,extra=d.tipo===EXTRA,k=d.codigo
  const r={errores:[],avisos:[],previas:[],dias:0,usados:0},error=x=>r.errores.push(x),aviso=x=>r.avisos.push(x)
  const {inicio,fin}=d,{desde,hasta}=ciclo(esFecha(inicio)?inicio:p.hoy)
- const manual=d.manual||[]
+ const manual=pago?[]:d.manual||[]
  if(!Array.isArray(manual)||manual.length>80||manual.some(x=>!x||!esFecha(x.inicio)||!esFecha(x.fin)||x.inicio>x.fin||![CON,SIN,EXTRA].includes(x.tipo))){error('Revisa las fechas de las licencias anteriores.');return r}
  const dias=new Set(),vistos=new Set()
  for(const x of [...p.historial,...manual]){
   if(!stat&&(x.fin<desde||x.inicio>hasta))continue
   const key=[x.inicio,x.fin,x.tipo].join('|')
   if(vistos.has(key))continue
-  vistos.add(key);r.previas.push(x)
+  vistos.add(key)
   if(esFecha(inicio)&&esFecha(fin)&&x.inicio<=fin&&x.fin>=inicio)error('El periodo coincide con una licencia anterior. Revisa las fechas.')
+  if(pago)continue
+  r.previas.push(x)
   if(!stat&&x.tipo===SIN)for(let f=x.inicio<desde?desde:x.inicio;f<=x.fin&&f<=hasta;f=suma(f,1))dias.add(f)
  }
  r.previas.sort((a,b)=>b.inicio.localeCompare(a.inicio));r.usados=dias.size

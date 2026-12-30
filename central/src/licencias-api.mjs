@@ -62,18 +62,20 @@ export async function licenciasAPI(request,env,{session,run,assert,json,body}){
  if(d.tipo===CON&&d.prorroga==null)d.prorroga='No'
  const r=evaluar(perfil,d)
  assert(!r.errores.length,400,r.errores[0])
- assert(d.liquidez==='on'&&d.acepto==='on'&&d.confirmo==='on'&&['Sí','No'].includes(d.adeudos)&&['Sí','No'].includes(d.prorroga),400,'Confirma los antecedentes, adeudos y la responsiva.')
+ assert(d.acepto==='on',400,'Acepta la responsiva para generar tu solicitud.')
+ if(d.tipo!==CON)assert(d.liquidez==='on'&&d.confirmo==='on'&&['Sí','No'].includes(d.adeudos)&&['Sí','No'].includes(d.prorroga),400,'Confirma los antecedentes, adeudos y la responsiva.')
  const texto=(s,n)=>typeof s==='string'&&s.trim()&&s.length<=n
  assert(texto(d.lugar,100)&&(d.tipo!==CON||texto(d.comprobantes,180)),400,'Revisa lugar y comprobantes.')
  assert(!registros.some(x=>x.inicio===d.inicio&&x.fin===d.fin&&x.tipo===d.tipo&&x.codigo===d.codigo),409,'Ya tienes esta solicitud. Consulta Mis solicitudes de licencia para reimprimirla.')
- const manual=(d.manual||[]).map(({inicio,fin,tipo})=>({inicio,fin,tipo}))
+ const manual=d.tipo===CON?[]:(d.manual||[]).map(({inicio,fin,tipo})=>({inicio,fin,tipo}))
  const nombres=String(a.nombre).split('/').map(x=>x.trim())
  const datos=JSON.stringify({version:2,nombre:perfil.nombre,partes:nombres.length>=3?[nombres[0],nombres[1],nombres.slice(2).join(' ')]:null,matricula:m,
   categoria:r.contrato?.categoria||perfil.categoria,adscripcion:r.contrato?.adscripcion||perfil.adscripcion,turno:r.contrato?.turno||perfil.turno,
   regimen:perfil.regimen,formato:perfil.formato,lugar:d.lugar.trim(),inicio:d.inicio,fin:d.fin,tipo:d.tipo,dias:r.dias,prorroga:d.prorroga,
   codigo:d.codigo,motivo:r.motivo+(['adaptacion','rechazo'].includes(d.codigo)?' · '+d.guarderia:''),comprobantes:d.tipo===CON?d.comprobantes:'',
-  adeudos:d.adeudos,responsiva:hoy,aceptacionLiquidez:true,evento:esFecha(d.evento)?d.evento:null,liquidez:'PENDIENTE DE VALIDACIÓN POR PERSONAL',manual,
-  periodos:r.previas.map(({inicio,fin,tipo})=>({inicio,fin,tipo})),previas:r.previas.map(x=>x.inicio+' al '+x.fin).join(', ')||'Ninguna'})
+  responsiva:hoy,evento:esFecha(d.evento)?d.evento:null,
+  ...(d.tipo===CON?{}:{adeudos:d.adeudos,aceptacionLiquidez:true,liquidez:'PENDIENTE DE VALIDACIÓN POR PERSONAL',manual,
+  periodos:r.previas.map(({inicio,fin,tipo})=>({inicio,fin,tipo})),previas:r.previas.map(x=>x.inicio+' al '+x.fin).join(', ')||'Ninguna'})})
  await db('INSERT INTO licencias_sicip(clave,matricula,datos,fecha) VALUES(?,?,?,?) ON CONFLICT(clave) DO NOTHING',d.clave,m,datos,hoy).run()
  const result=await db(select+' AND clave=?',m,d.clave).first()
  assert(result&&result.datos===datos,409,'La solicitud cambió. Consulta tu historial.')

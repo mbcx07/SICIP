@@ -63,16 +63,16 @@ window.SICIPLicencias=async button=>{
  <div data-antecedentes><h3>Permisos económicos · Documentos de consulta</h3>
  <p>La Circular 1633/2025 remite a los dos oficios. Para validar notas médicas privadas, consulta la aclaración del oficio 333. Para edades y plazos aplica el régimen vigente.</p>
  <div class="coverage-actions">${antecedentes.map(([,titulo],i)=>`<button type="button" data-oficio="${i}">${titulo}</button>`).join('')}</div></div></section>
- <section class="coverage-card"><h3>3 · Licencias anteriores</h3>
+ <section class="coverage-card" data-sin-sueldo hidden><h3>3 · Licencias anteriores</h3>
  <p data-corte></p><div class="lic-list" data-previas></div><strong data-saldo></strong>
  <p>Agrega las licencias autorizadas que falten. Las solicitudes generadas en SICIP requieren confirmación si aún no aparecen en nómina.</p>
  <div data-manual></div><button type="button" data-agregar>+ Agregar licencia anterior</button>
  <label class="lic-check"><input type="checkbox" name="confirmo" required>Revisé los antecedentes y agregué las licencias faltantes del periodo.</label></section>
- <section class="coverage-card"><h3>4 · Adeudos y responsiva</h3>
+ <section class="coverage-card"><h3 data-titulo-responsiva>3 · Responsiva</h3><div data-sin-sueldo hidden>
  <label>¿Tienes adeudos con el Instituto o Caja de Ahorro?<select name="adeudos" required><option value="">Selecciona…</option><option>Sí</option><option>No</option></select></label>
  <p>Antes de autorizar, Personal debe verificar tus adeudos y confirmar liquidez suficiente para cubrir tus descuentos durante la ausencia. Tu declaración no sustituye la certificación.</p>
  <label class="lic-check"><input type="checkbox" name="liquidez" required>Entiendo que la autorización requiere validar previamente que haya liquidez suficiente para cubrir mis obligaciones.</label>
- <div data-impacto class="lic-note"></div>
+ </div><div data-impacto class="lic-note"></div>
  <label class="lic-check"><input type="checkbox" name="acepto" required>Declaro que los datos son correctos. Entiendo las consecuencias indicadas y acepto generar la solicitud. Continuaré laborando hasta que se me comunique la autorización.</label>
  <div role="alert" data-error class="lic-error"></div>
  <button type="submit" class="primary" disabled>Registrar e imprimir con QR</button></section></form>
@@ -82,13 +82,21 @@ window.SICIPLicencias=async button=>{
  for(const b of d.querySelectorAll('[data-oficio]'))b.onclick=()=>verAntecedente(antecedentes[b.dataset.oficio])
  let clave=crypto.randomUUID(),busy=false
  function data(){
-  return {...Object.fromEntries(new FormData(form)),clave,manual:[...q('[data-manual]').children].map(row=>{
+  const campos={...Object.fromEntries(new FormData(form)),clave}
+  if(campos.tipo===CON)return campos
+  return {...campos,manual:[...q('[data-manual]').children].map(row=>{
    const [tipo,inicio,fin]=[...row.querySelectorAll('select,input')].map(i=>i.value)
    return {tipo,inicio,fin}
   })}
  }
  function render(){
-  const v=data(),r=evaluar(p,v),pago=v.tipo===CON,extra=v.tipo===EXTRA
+  const pago=f.tipo.value===CON
+  for(const bloque of form.querySelectorAll('[data-sin-sueldo]')){
+   bloque.hidden=pago
+   for(const el of bloque.querySelectorAll('input,select,button'))el.disabled=pago
+  }
+  q('[data-titulo-responsiva]').textContent=pago?'3 · Responsiva':'4 · Adeudos y responsiva'
+  const v=data(),r=evaluar(p,v),extra=v.tipo===EXTRA
   const {desde,hasta}=ciclo(v.inicio||p.hoy)
   q('[data-plaza]').textContent=[r.contrato?.categoria||p.categoria,r.contrato?.adscripcion||p.adscripcion,r.contrato?.turno||p.turno,'Descansos · '+((r.contrato?.descansos||p.descansos)?.map(n=>dias[n]).join(', ')||'por confirmar')].filter(Boolean).join(' · ')
   q('[data-norma]').textContent=!p.formato?'Régimen pendiente de verificar con Personal.':extra?'Escrito libre · CRL · 20 días de anticipación':p.formato+' · '+(stat?'Estatuto de Confianza A, arts. 28 y 29':pago?'CCT · RIT arts. 63 y 65':v.codigo==='cargo'?'Cláusula 41 I':'Cláusula 44 · Anticipación mínima de cinco días hábiles')
@@ -112,22 +120,24 @@ window.SICIPLicencias=async button=>{
   q('[data-parentesco]').textContent=r.parentesco||''
   q('[data-docs]').textContent=r.documentos?(pago?'Anexa copias de los siguientes documentos. Conserva los originales para cotejo. ':'Documentos para entregar · ')+r.documentos:''
   q('[data-avisos]').innerHTML=r.avisos.map(a=>'<p>'+esc(a)+'</p>').join('')
-  q('[data-corte]').textContent=stat?'Antecedentes disponibles del Estatuto':'Periodo de control · '+fecha(desde)+' al '+fecha(hasta)
-  const lista=r.previas.map(x=>[x,x.origen||'Manual'])
-  for(const x of p.pendientes)if((stat||x.fin>=desde&&x.inicio<=hasta)&&!lista.some(([a])=>x.tipo===a.tipo&&x.inicio===a.inicio&&x.fin===a.fin))lista.push([x,x.folio+' · Sin contabilizar'])
-  const prev=q('[data-previas]')
-  prev.replaceChildren()
-  for(const [x,o] of lista){
-   const row=document.createElement('p')
-   row.textContent=fecha(x.inicio)+' – '+fecha(x.fin)+' · '+x.tipo+' · '+o+' '
-   if(x.folio&&x.recibido){
-    const b=document.createElement('button');b.type='button';b.textContent='Confirmar como autorizada'
-    b.onclick=()=>manual(x);row.append(b)
+  if(!pago){
+   q('[data-corte]').textContent=stat?'Antecedentes disponibles del Estatuto':'Periodo de control · '+fecha(desde)+' al '+fecha(hasta)
+   const lista=r.previas.map(x=>[x,x.origen||'Manual'])
+   for(const x of p.pendientes)if((stat||x.fin>=desde&&x.inicio<=hasta)&&!lista.some(([a])=>x.tipo===a.tipo&&x.inicio===a.inicio&&x.fin===a.fin))lista.push([x,x.folio+' · Sin contabilizar'])
+   const prev=q('[data-previas]')
+   prev.replaceChildren()
+   for(const [x,o] of lista){
+    const row=document.createElement('p')
+    row.textContent=fecha(x.inicio)+' – '+fecha(x.fin)+' · '+x.tipo+' · '+o+' '
+    if(x.folio&&x.recibido){
+     const b=document.createElement('button');b.type='button';b.textContent='Confirmar como autorizada'
+     b.onclick=()=>manual(x);row.append(b)
+    }
+    prev.append(row)
    }
-   prev.append(row)
+   if(!lista.length)prev.textContent='Sin antecedentes registrados en el periodo.'
+   q('[data-saldo]').textContent=stat?'':r.usados+' días sin sueldo registrados · '+Math.max(0,365-r.usados)+' disponibles antes de esta solicitud'
   }
-  if(!lista.length)prev.textContent='Sin antecedentes registrados en el periodo.'
-  q('[data-saldo]').textContent=stat?'':r.usados+' días sin sueldo registrados · '+Math.max(0,365-r.usados)+' disponibles antes de esta solicitud'
   q('[data-impacto]').textContent=pago?'El permiso requiere autorización y comprobantes. Sin acreditación puede tratarse como licencia sin sueldo con descuento salarial. Los estímulos dependen de la causa acreditada y los requisitos del RIT.':v.codigo==='cargo'&&!stat?'Sin salario durante el cargo. Se conservan los derechos indicados en la cláusula 41 I.':'No percibirás salario ni generarás antigüedad por el periodo autorizado, incluidos descansos. Puede afectar vacaciones, aguinaldo, fondo de ahorro, estímulos y otras prestaciones. Confirma el impacto individual con Personal antes de firmar.'
   q('[data-error]').textContent=[...new Set(r.errores)].filter(e=>(v.codigo||!p.formato)&&(!e.startsWith('Completa')||v.inicio&&v.fin)).join(' ')
   btn.disabled=busy||!p.formato||!!r.errores.length
@@ -163,7 +173,7 @@ window.SICIPLicencias=async button=>{
   busy=true;btn.disabled=true
   try{
    const r=await api(data())
-   clave=crypto.randomUUID();add(r);p.pendientes.push(r);p.historial.push(...r.manual)
+   clave=crypto.randomUUID();add(r);p.pendientes.push(r);p.historial.push(...(r.manual||[]))
    form.reset();q('[data-manual]').replaceChildren();f.lugar.value=p.lugar||'';resetMotivos()
    status.textContent='Solicitud '+r.folio+' registrada. Imprime, firma y entrega a Personal. La recepción no implica autorización.'
    busy=false;render();imprimir(r)
