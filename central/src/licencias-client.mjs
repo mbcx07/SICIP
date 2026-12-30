@@ -59,7 +59,10 @@ window.SICIPLicencias=async button=>{
  <label class="lic-check"><input name="acredita" type="checkbox" disabled>Cuento con el documento que acredita esa incapacidad.</label></div>
  <strong data-dias></strong><div class="lic-note" data-docs></div>
  <label data-pruebas>Comprobantes que anexarás en copia<input name="comprobantes" maxlength="180" placeholder="Describe únicamente los documentos, sin datos clínicos"></label>
- <div class="lic-note" data-avisos></div></section>
+ <div class="lic-note" data-avisos></div>
+ <div data-antecedentes><h3>Permisos económicos · Documentos de consulta</h3>
+ <p>La Circular 1633/2025 remite a los dos oficios. Para validar notas médicas privadas, consulta la aclaración del oficio 333. Para edades y plazos aplica el régimen vigente.</p>
+ <div class="coverage-actions">${antecedentes.map(([,titulo],i)=>`<button type="button" data-oficio="${i}">${titulo}</button>`).join('')}</div></div></section>
  <section class="coverage-card"><h3>3 · Licencias anteriores</h3>
  <p data-corte></p><div class="lic-list" data-previas></div><strong data-saldo></strong>
  <p>Agrega las licencias autorizadas que falten. Las solicitudes generadas en SICIP requieren confirmación si aún no aparecen en nómina.</p>
@@ -76,6 +79,7 @@ window.SICIPLicencias=async button=>{
  <h3>Mis solicitudes de licencia</h3><div class="lic-list" data-history></div>`
  const form=q('form'),f=form.elements,btn=q('button.primary')
  f.lugar.value=p.lugar||''
+ for(const b of d.querySelectorAll('[data-oficio]'))b.onclick=()=>verAntecedente(antecedentes[b.dataset.oficio])
  let clave=crypto.randomUUID(),busy=false
  function data(){
   return {...Object.fromEntries(new FormData(form)),clave,manual:[...q('[data-manual]').children].map(row=>{
@@ -88,6 +92,7 @@ window.SICIPLicencias=async button=>{
   const {desde,hasta}=ciclo(v.inicio||p.hoy)
   q('[data-plaza]').textContent=[r.contrato?.categoria||p.categoria,r.contrato?.adscripcion||p.adscripcion,r.contrato?.turno||p.turno,'Descansos · '+((r.contrato?.descansos||p.descansos)?.map(n=>dias[n]).join(', ')||'por confirmar')].filter(Boolean).join(' · ')
   q('[data-norma]').textContent=!p.formato?'Régimen pendiente de verificar con Personal.':extra?'Escrito libre · CRL · 20 días de anticipación':p.formato+' · '+(stat?'Estatuto de Confianza A, arts. 28 y 29':pago?'CCT · RIT arts. 63 y 65':v.codigo==='cargo'?'Cláusula 41 I':'Cláusula 44 · Anticipación mínima de cinco días hábiles')
+  q('[data-antecedentes]').hidden=!pago
   q('[data-pruebas]').hidden=!pago;f.comprobantes.required=pago
   q('[data-guarderia]').hidden=!['adaptacion','rechazo'].includes(v.codigo)
   for(const [attr,campo,visible] of [['evento','evento',['nace','adopta','seis'].includes(v.codigo)],['edad','edad',['hijo','cancer'].includes(v.codigo)],['cancer','ejercidos',v.codigo==='cancer']]){
@@ -165,4 +170,32 @@ window.SICIPLicencias=async button=>{
   }catch(e){busy=false;render();q('[data-error]').textContent=e.message}
  }
  }catch(e){status.textContent=e.message}
+}
+
+const antecedentes=[
+ ['licencias-1633-2025','Circular 1633/2025 · OOAD BCS'],
+ ['licencias-272-2023','Oficio 272/080 · Comprobantes'],
+ ['licencias-333-2023','Oficio 333/093 · Atención privada']
+]
+async function verAntecedente([id,titulo]){
+ const url='/api/normativas/'+id+'/archivo'
+ const dialog=document.createElement('dialog')
+ dialog.className='coverage-print-dialog sicip-document-viewer'
+ dialog.innerHTML='<header><h2></h2><div class="coverage-actions"><a target="_blank" rel="noopener">Abrir PDF</a><button type="button">Cerrar</button></div></header><p role="status">Cargando documento…</p><iframe hidden style="width:100%;height:72dvh;border:0"></iframe>'
+ const frame=dialog.querySelector('iframe'),msg=dialog.querySelector('p')
+ dialog.querySelector('h2').textContent=frame.title=titulo
+ dialog.querySelector('a').href=url
+ dialog.querySelector('button').onclick=()=>dialog.close()
+ let blob
+ const control=new AbortController()
+ dialog.onclose=()=>{control.abort();if(blob)URL.revokeObjectURL(blob);dialog.remove()}
+ document.body.append(dialog);dialog.showModal()
+ try{
+  const res=await fetch(url,{signal:control.signal})
+  if(!res.ok||!res.headers.get('content-type')?.startsWith('application/pdf'))throw Error()
+  const pdf=await res.blob()
+  if(!dialog.open)return
+  blob=URL.createObjectURL(pdf);frame.src=blob;frame.hidden=false
+  msg.textContent='Si tu dispositivo no muestra el documento, selecciona Abrir PDF.'
+ }catch{msg.textContent='No se pudo cargar el documento. Verifica tu sesión e intenta de nuevo.'}
 }
