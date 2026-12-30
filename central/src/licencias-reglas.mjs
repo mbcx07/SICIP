@@ -1,5 +1,5 @@
 export const [CON,SIN,EXTRA]=['Licencia con goce de sueldo','Licencia sin goce contractual','Licencia sin goce extracontractual']
-const familiar='Original que acredite el parentesco y ',med=familiar+'nota médica original',civil='acta de matrimonio civil'
+const familiar='Documento que acredite el parentesco y ',med=familiar+'nota médica',civil='acta de matrimonio civil'
 export const motivos=[
  ['muerte','Fallecimiento de familiar directo',familiar+'acta de defunción'],
  ['grave','Accidente grave de familiar directo',med+' y valoración de gravedad del IMSS'],
@@ -75,7 +75,7 @@ export function evaluar(p,d){
  if(extra)r.documentos+='. Identificación con firma, licencias previas y opinión por separado. Firma únicamente la persona solicitante.'
  if(['rechazo','adaptacion'].includes(k)&&!guarderias.includes(d.guarderia))error('Selecciona la guardería.')
  if(['grave','fuera','hijo','hospital','cirugia','hc','ha'].includes(k)){
-  aviso('Atención privada · Oficio 333/093. Presenta la nota original. En unidad médica, la dirección valida mediante Dirección o Subdirección Médica. En unidad no médica valida el jefe de dependencia. No se exige acudir a la UMF para reexpedir la nota.')
+  aviso('Atención privada · Oficio 333/093. Entrega una copia de la nota médica y muestra el original solo para cotejo. En unidad médica, la dirección valida mediante Dirección o Subdirección Médica. En unidad no médica valida el jefe de dependencia. No se exige acudir a la UMF para reexpedir la nota.')
  }
  if(k==='hijo'&&Number(d.edad)>=18&&d.acredita!=='on')error('Confirma que cuentas con la acreditación de incapacidad física o intelectual del hijo.')
  if(k==='cancer')aviso(stat?'Estatuto, art. 28 · Padre o madre de hijo de hasta 16 años.':'Cláusula 39 · Padre, madre o tutor legal de menor de 18 años.')

@@ -35,3 +35,10 @@ test('formato de Estatuto separa conceptos y conserva QR',()=>{
  const doc=formatoLicencia({...d,regimen:'ESTATUTO'},'<svg/>')
  assert.match(doc,/009-037/);assert.match(doc,/909 SEGURO/);assert.match(doc,/<svg/);assert.doesNotMatch(doc,/130 RECUP/)
 })
+test('los anexos con sueldo se entregan en copia y el original médico solo se coteja',()=>{
+ for(const stat of [true,false])for(const [codigo] of opciones(CON,stat)){
+  const r=evalua({tipo:CON,codigo,edad:'10'},{regimen:stat?'ESTATUTO':'CCT'})
+  assert.doesNotMatch(r.documentos,/original/i)
+  if(codigo==='hijo')assert.match(r.avisos.join(),/copia de la nota médica.*solo para cotejo/)
+ }
+})

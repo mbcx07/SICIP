@@ -56,7 +56,7 @@ window.SICIPLicencias=async button=>{
  <label hidden data-cancer>Días de licencia ya ejercidos en el periodo médico de tres años<input type="number" min="0" max="364" name="ejercidos"></label></div>
  <label data-acredita hidden class="lic-check"><input name="acredita" type="checkbox">Cuento con la acreditación de incapacidad física o intelectual que exige el artículo 65.</label>
  <strong data-dias></strong><div class="lic-note" data-docs></div>
- <label data-pruebas>Comprobantes que entregarás con la solicitud<input name="comprobantes" maxlength="180" placeholder="Describe únicamente los documentos, sin datos clínicos"></label>
+ <label data-pruebas>Comprobantes que anexarás en copia<input name="comprobantes" maxlength="180" placeholder="Describe únicamente los documentos, sin datos clínicos"></label>
  <div class="lic-note" data-avisos></div></section>
  <section class="coverage-card"><h3>3 · Licencias anteriores</h3>
  <p data-corte></p><div class="lic-list" data-previas></div><strong data-saldo></strong>
@@ -94,7 +94,7 @@ window.SICIPLicencias=async button=>{
   q('[data-acredita]').hidden=v.codigo!=='hijo'||Number(v.edad)<18
   f.fin.min=v.inicio
   q('[data-dias]').textContent=r.dias?r.dias+(r.laborales?' días laborables o veladas':' días naturales'):''
-  q('[data-docs]').textContent=r.documentos?'Documentos para entregar · '+r.documentos:''
+  q('[data-docs]').textContent=r.documentos?(pago?'Anexa copias de los siguientes documentos. Conserva los originales para cotejo. ':'Documentos para entregar · ')+r.documentos:''
   q('[data-avisos]').innerHTML=r.avisos.map(a=>'<p>'+esc(a)+'</p>').join('')
   q('[data-corte]').textContent=stat?'Antecedentes disponibles del Estatuto':'Periodo de control · '+fecha(desde)+' al '+fecha(hasta)
   const lista=r.previas.map(x=>[x,x.origen||'Manual'])
