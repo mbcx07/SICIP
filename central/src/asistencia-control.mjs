@@ -19,13 +19,16 @@ export const codigo=tipo=>{
  return ''
 }
 export const justificaciones=`SELECT matricula,tipo FROM recepcion_documentos WHERE inicio<=? AND fin>=? AND estado NOT IN ('CANCELADO','ELIMINADO','RECHAZADO','DEVUELTO')
+ AND NOT EXISTS(SELECT 1 FROM licencias_sicip l WHERE l.id=CAST(substr(recepcion_documentos.folio,5) AS INTEGER)
+ AND recepcion_documentos.folio='LIC-'||l.id AND json_type(l.datos,'$.laborales')='array'
+ AND NOT EXISTS(SELECT 1 FROM json_each(l.datos,'$.laborales') WHERE value=?))
  UNION ALL SELECT matricula,'VACACIONES' FROM vacaciones_registros WHERE estado IN ('AUTORIZADA','CAPTURADA_SIAP') AND
  (EXISTS(SELECT 1 FROM json_each(plan,'$.disfrute') WHERE value=?) OR (tipo='PECV' AND EXISTS(SELECT 1 FROM json_each(payload,'$.fechas') WHERE value=?)))`
 export async function verificarFalta(db,mat,f,assert){
  const falta=await db("SELECT estado FROM visita_diaria WHERE id IN (SELECT max(id) FROM visita_diaria WHERE fecha=? AND matricula=? GROUP BY plaza) AND estado='F' LIMIT 1",f,mat).first()
  if(falta?.estado!=='F')return
- const docs=(await db('SELECT tipo FROM ('+justificaciones+') WHERE matricula=?',f,f,f,f,mat).all()).results
- const lic=await db("SELECT 1 FROM licencias_sicip l WHERE matricula=? AND json_extract(datos,'$.inicio')<=? AND json_extract(datos,'$.fin')>=? AND EXISTS (SELECT 1 FROM documentos_recibidos WHERE folio='LIC-'||l.id)",mat,f,f).first()
+ const docs=(await db('SELECT tipo FROM ('+justificaciones+') WHERE matricula=?',f,f,f,f,f,mat).all()).results
+ const lic=await db("SELECT 1 FROM licencias_sicip l WHERE matricula=? AND json_extract(datos,'$.inicio')<=? AND json_extract(datos,'$.fin')>=? AND (coalesce(json_type(l.datos,'$.laborales'),'')!='array' OR EXISTS(SELECT 1 FROM json_each(l.datos,'$.laborales') WHERE value=?)) AND EXISTS (SELECT 1 FROM documentos_recibidos WHERE folio='LIC-'||l.id)",mat,f,f,f).first()
  if(lic)return
  if(docs.some(r=>'ILCVB'.split('').includes(codigo(r.tipo))))return
  assert(false,409,'Tu jefe inmediato registró una falta el '+f+'. Solicita que revise y desbloquee la falta antes de tramitar un pase de entrada o un TXT.')

@@ -56,15 +56,23 @@ export async function licenciasAPI(request,env,{session,run,assert,json,body}){
     WHERE key=? AND EXISTS(SELECT 1 FROM nomina_mando WHERE matricula=?)`,'licencias:antiguedad:'+m,m).first()
   if(Number.isInteger(respaldo?.anios)&&respaldo.anios>=0)perfil.anios=respaldo.anios
  }
- perfil.descansos=(await jornadaPersonal(env,run,m,p.corte))?.payload?.descansos??null
+ const jornada=(await jornadaPersonal(env,run,m,p.corte))?.payload
+ perfil.descansos=jornada?.descansos??null
+ if(jornada){
+  perfil.ciclo=jornada.ciclo
+  perfil.ancla=jornada.ancla
+  perfil.turno=({1:'Matutino',2:'Vespertino',3:'Nocturno',5:'Jornada acumulada'})[Number(jornada.turno_codigo)]||perfil.turno
+ }
  perfil.festivos=[...new Set([-1,0,1,2,3].flatMap(n=>[...diasInhabilesRecepcion(Number(hoy.slice(0,4))+n)]))]
  perfil.contratos=[]
  if([2,3,8].includes(tc)){
-  const rows=await list(`SELECT c.payload,z.json FROM contrataciones c LEFT JOIN plazas z ON z.corte=? AND z.plaza=json_extract(c.payload,'$.plaza')
+  const rows=await list(`SELECT c.payload,c.plan,z.json FROM contrataciones c LEFT JOIN plazas z ON z.corte=? AND z.plaza=json_extract(c.payload,'$.plaza')
    WHERE c.estado IN ('ENVIADA','AUTORIZADA','RECIBIDA','PAGADA') AND json_extract(c.payload,'$.tipo')='CONTRATO' AND json_extract(c.payload,'$.suplente')=?`,p.corte,m)
   for(const x of rows){
    const z=JSON.parse(x.json||'{}'),v=JSON.parse(x.payload)
-   perfil.contratos.push({inicio:v.inicio,fin:v.fin,categoria:z.categoria,adscripcion:z.departamento_nombre,turno:({1:'Matutino',2:'Vespertino',3:'Nocturno',5:'Jornada acumulada'})[Number(z.turno_codigo)],descansos:v.descansos_titular?.map(n=>(Number(n)+6)%7)})
+   const plan=JSON.parse(x.plan||'{}').dias
+   const laborales=plan?.length&&plan.every(t=>typeof t.cubrir==='boolean')?plan.filter(t=>t.cubrir).map(t=>t.fecha):null
+   perfil.contratos.push({laborales,especial:v.motivo==='6TO_Y_7MO',inicio:v.inicio,fin:v.fin,categoria:z.categoria,adscripcion:z.departamento_nombre,turno:({1:'Matutino',2:'Vespertino',3:'Nocturno',5:'Jornada acumulada'})[Number(z.turno_codigo)],descansos:v.descansos_titular?.map(n=>(Number(n)+6)%7)})
   }
  }
  if(request.method==='GET')return json({perfil,registros})
@@ -85,7 +93,7 @@ export async function licenciasAPI(request,env,{session,run,assert,json,body}){
  const nombres=String(a.nombre).split('/').map(x=>x.trim())
  const datos=JSON.stringify({version:2,nombre:perfil.nombre,partes:nombres.length>=3?[nombres[0],nombres[1],nombres.slice(2).join(' ')]:null,matricula:m,
   categoria:r.contrato?.categoria||perfil.categoria,adscripcion:r.contrato?.adscripcion||perfil.adscripcion,turno:r.contrato?.turno||perfil.turno,
-  regimen:perfil.regimen,formato:perfil.formato,lugar:d.lugar.trim(),inicio:d.inicio,fin:d.fin,tipo:d.tipo,dias:r.dias,prorroga:d.prorroga,
+  regimen:perfil.regimen,formato:perfil.formato,lugar:d.lugar.trim(),inicio:d.inicio,fin:d.fin,tipo:d.tipo,dias:r.dias,laborales:r.laborales,calendarioDeclarado:r.sinJornada,prorroga:d.prorroga,
   codigo:d.codigo,motivo:r.motivo+(['adaptacion','rechazo'].includes(d.codigo)?' · '+d.guarderia:''),comprobantes:d.tipo===CON?d.comprobantes:'',
   responsiva:hoy,evento:esFecha(d.evento)?d.evento:null,
   ...(d.tipo===CON?{}:{adeudos:d.adeudos,aceptacionLiquidez:true,liquidez:'PENDIENTE DE VALIDACIÓN POR PERSONAL',manual,

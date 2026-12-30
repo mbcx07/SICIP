@@ -106,3 +106,17 @@ test('antigüedad por plaza y días trabajados en Bolsa para TC08',()=>{
  assert.equal(evalua({tipo:CON,codigo:'boda'},perfil).errorAntiguedad,undefined)
  assert.equal(evalua({tipo:EXTRA,codigo:'ant'},{anios:0}).errorAntiguedad,undefined)
 })
+test('con sueldo excluye descansos, incluso si se declaran como laborables',()=>{
+ const x={tipo:CON,codigo:'boda',inicio:'2027-01-08',fin:'2027-01-11',fechasLaborales:['2027-01-09']}
+ assert.deepEqual(evalua(x).laborales,[x.inicio,x.fin])
+ assert.equal(evalua({inicio:x.inicio,fin:x.fin}).dias,4)
+ assert.match(evalua({...x,inicio:'2027-01-09',fin:'2027-01-10'}).errores.join(),/solo incluye descansos/)
+ assert.deepEqual(evalua(x,{descansos:null}).laborales,x.fechasLaborales)
+ assert.deepEqual(evalua(x,{sustituto:true,contratos:[{inicio:x.inicio,fin:x.fin,laborales:['2027-01-10']}]}).laborales,['2027-01-10'])
+})
+test('el ciclo anclado distingue veladas y jornadas acumuladas',()=>{
+ const x={tipo:CON,codigo:'boda'}
+ const ancla='2027-01-11'
+ assert.deepEqual(evalua(x,{ancla,ciclo:'1010100',turno:'Nocturno'}).laborales,['2027-01-06','2027-01-08'])
+ assert.deepEqual(evalua(x,{ancla,ciclo:'0000011',turno:'Jornada acumulada'}).laborales,['2027-01-09','2027-01-10'])
+})

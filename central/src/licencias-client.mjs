@@ -57,7 +57,8 @@ window.SICIPLicencias=async button=>{
  <label hidden data-cancer>Días de licencia ya ejercidos en el periodo médico de tres años<input type="number" min="0" max="364" name="ejercidos"></label></div>
  <div data-acredita hidden class="lic-note"><p>Tu hija o hijo ya cumplió 18 años. A partir de esa edad, además de acreditar la enfermedad grave, debes comprobar que tiene una incapacidad física o intelectual (artículo 65, fracción I, inciso i, del RIT).</p>
  <label class="lic-check"><input name="acredita" type="checkbox" disabled>Cuento con el documento que acredita esa incapacidad.</label></div>
- <strong data-dias></strong><div class="lic-note" data-docs></div>
+ <div data-sin-jornada hidden class="lic-note"><b>No hay una jornada vinculada. Marca únicamente las fechas que te corresponde trabajar. Personal deberá verificarlas.</b><div data-fechas class="lic-list"></div></div>
+ <strong data-dias></strong><div data-desglose class="lic-note" aria-live="polite"></div><div class="lic-note" data-docs></div>
  <label data-pruebas>Comprobantes que anexarás en copia<input name="comprobantes" maxlength="180" placeholder="Describe únicamente los documentos, sin datos clínicos"></label>
  <div class="lic-note" data-avisos></div>
  <div data-antecedentes><h3>Permisos económicos · Documentos de consulta</h3>
@@ -83,7 +84,7 @@ window.SICIPLicencias=async button=>{
  let clave=crypto.randomUUID(),busy=false
  function data(){
   const campos={...Object.fromEntries(new FormData(form)),clave}
-  if(campos.tipo===CON)return campos
+  if(campos.tipo===CON)return {...campos,fechasLaborales:[...form.querySelectorAll('[data-labora]:checked')].map(x=>x.value)}
   return {...campos,manual:[...q('[data-manual]').children].map(row=>{
    const [tipo,inicio,fin]=[...row.querySelectorAll('select,input')].map(i=>i.value)
    return {tipo,inicio,fin}
@@ -98,7 +99,7 @@ window.SICIPLicencias=async button=>{
   q('[data-titulo-responsiva]').textContent=pago?'3 · Responsiva':'4 · Adeudos y responsiva'
   const v=data(),r=evaluar(p,v),extra=v.tipo===EXTRA
   const {desde,hasta}=ciclo(v.inicio||p.hoy)
-  q('[data-plaza]').textContent=[r.contrato?.categoria||p.categoria,r.contrato?.adscripcion||p.adscripcion,r.contrato?.turno||p.turno,'Descansos · '+((r.contrato?.descansos||p.descansos)?.map(n=>dias[n]).join(', ')||'por confirmar')].filter(Boolean).join(' · ')
+  q('[data-plaza]').textContent=[r.contrato?.categoria||p.categoria,r.contrato?.adscripcion||p.adscripcion,r.contrato?.turno||p.turno,r.contrato?.laborales?'Jornadas según contrato':p.ciclo?.length>7&&!r.contrato?'Ciclo de '+p.ciclo.length+' días':'Descansos · '+((r.contrato?r.contrato.descansos:p.descansos)?.filter(n=>!r.contrato?.especial).map(n=>dias[n]).join(', ')||'por confirmar')].filter(Boolean).join(' · ')
   q('[data-norma]').textContent=!p.formato?'Régimen pendiente de verificar con Personal.':extra?'Escrito libre · CRL · 20 días de anticipación':p.formato+' · '+(stat?'Estatuto de Confianza A, arts. 28 y 29':pago?'CCT · RIT arts. 63 y 65':v.codigo==='cargo'?'Cláusula 41 I':'Cláusula 44 · Anticipación mínima de cinco días hábiles')
   q('[data-antecedentes]').hidden=!pago
   q('[data-pruebas]').hidden=!pago;f.comprobantes.required=pago
@@ -116,7 +117,14 @@ window.SICIPLicencias=async button=>{
   f.inicio.setCustomValidity(r.errorInicio||'')
   q('[data-antiguedad]').textContent=r.errorAntiguedad||''
   f.fin.min=v.inicio
-  q('[data-dias]').textContent=r.dias?r.dias+(r.laborales?' días laborables o veladas':' días naturales'):''
+  const fechas=q('[data-fechas]'),marca=r.sinJornada?[v.inicio,v.fin,v.codigo].join('|'):''
+  q('[data-sin-jornada]').hidden=!r.sinJornada
+  if(fechas.dataset.marca!==marca){
+   fechas.dataset.marca=marca
+   fechas.innerHTML=marca?[...r.laborales,...r.excluidos].sort().map(x=>`<label class="lic-check"><input type="checkbox" data-labora value="${x}">${dias[(new Date(x).getUTCDay()+6)%7]} · ${fecha(x)}</label>`).join(''):''
+  }
+  q('[data-dias]').textContent=r.laborales?r.dias+(r.veladas?' veladas':' días laborables'):!pago&&r.dias?r.dias+' días naturales':''
+  q('[data-desglose]').textContent=r.laborales?['Se cuentan · '+(r.laborales.map(fecha).join(', ')||'Ninguna fecha'),r.excluidos.length?'Se excluyen · '+r.excluidos.map(fecha).join(', '):''].filter(Boolean).join(' | '):''
   f.prorroga.closest('label').hidden=pago
   f.prorroga.disabled=pago
   if(pago)f.prorroga.value='No'
@@ -151,6 +159,7 @@ window.SICIPLicencias=async button=>{
   f.comprobantes.value='';f.guarderia.value=''
  }
  function change(e){
+  if([f.inicio,f.fin,f.tipo,f.codigo].includes(e?.target)){q('[data-fechas]').replaceChildren();delete q('[data-fechas]').dataset.marca}
   if(e?.target===f.tipo)resetMotivos()
   if([f.tipo,f.codigo].includes(e?.target)){f.acredita.checked=false;f.edad.value=f.ejercidos.value=f.evento.value='';f.comprobantes.value='';f.guarderia.value=''}
   if(e?.target!==f.acepto)f.acepto.checked=false

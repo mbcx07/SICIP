@@ -83,7 +83,7 @@ async function directorio(db,u,fecha,op,d,assert){
  const personas=await perfiles(db,ofertas.map(x=>x.id),cob)
  const ocupados=new Set((await txtDia(db,fecha)).flatMap(t=>[t.titular,t.sustituto]))
  for(const c of await extras(db,fecha))if(coincide({fecha,turno:d.turno,horario:yo.horario},c))ocupados.add(c.suplente)
- for(const x of await lista(db,justificaciones,fecha,fecha,fecha,fecha))if(codigo(x.tipo))ocupados.add(x.matricula)
+ for(const x of await lista(db,justificaciones,fecha,fecha,fecha,fecha,fecha))if(codigo(x.tipo))ocupados.add(x.matricula)
  for(const x of await lista(db,"SELECT matricula FROM visita_diaria WHERE fecha=? GROUP BY matricula HAVING max(id) AND estado='F'",fecha))ocupados.add(x.matricula)
  const resultado=[]
  for(const x of ofertas){
@@ -136,10 +136,10 @@ async function incidencias(db,fecha){
   if(!eventos.has(id))eventos.set(id,new Map())
   eventos.get(id).set(clave,tipo)
  }
- for(const r of await lista(db,justificaciones,fecha,fecha,fecha,fecha))agregar(r.matricula,r.tipo)
+ for(const r of await lista(db,justificaciones,fecha,fecha,fecha,fecha,fecha))agregar(r.matricula,r.tipo)
  for(const r of await lista(db,"SELECT matricula,tipo FROM personal_incidencias WHERE fecha=? AND estado NOT IN ('CANCELADA','CANCELADO','ELIMINADO')",fecha))agregar(r.matricula,r.tipo)
  for(const r of await lista(db,"SELECT matricula,json_extract(payload,'$.tipoHorario') tipo FROM pases_registros WHERE estado<>'CANCELADO' AND json_extract(payload,'$.fecha')=?",fecha))agregar(r.matricula,'Pase '+r.tipo,'P')
- for(const r of await lista(db,`SELECT matricula,json_extract(datos,'$.tipo') tipo FROM licencias_sicip l WHERE json_extract(datos,'$.inicio')<=? AND json_extract(datos,'$.fin')>=? AND EXISTS (SELECT 1 FROM documentos_recibidos WHERE folio='LIC-'||l.id)`,fecha,fecha))agregar(r.matricula,r.tipo,'L')
+ for(const r of await lista(db,`SELECT matricula,json_extract(datos,'$.tipo') tipo FROM licencias_sicip l WHERE json_extract(datos,'$.inicio')<=? AND json_extract(datos,'$.fin')>=? AND (coalesce(json_type(l.datos,'$.laborales'),'')!='array' OR EXISTS(SELECT 1 FROM json_each(l.datos,'$.laborales') WHERE value=?)) AND EXISTS (SELECT 1 FROM documentos_recibidos WHERE folio='LIC-'||l.id)`,fecha,fecha,fecha))agregar(r.matricula,r.tipo,'L')
  return eventos
 }
 // El puesto de Residente de Construcciones sí participa en la visita.

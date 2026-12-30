@@ -88,7 +88,7 @@ export function evaluar(p,d){
   const key=[x.inicio,x.fin,x.tipo].join('|')
   if(vistos.has(key))continue
   vistos.add(key)
-  if(esFecha(inicio)&&esFecha(fin)&&x.inicio<=fin&&x.fin>=inicio)error('El periodo coincide con una licencia anterior. Revisa las fechas.')
+  if(!pago&&esFecha(inicio)&&esFecha(fin)&&x.inicio<=fin&&x.fin>=inicio)error('El periodo coincide con una licencia anterior. Revisa las fechas.')
   if(pago)continue
   r.previas.push(x)
   if(!stat&&x.tipo===SIN)for(let f=x.inicio<desde?desde:x.inicio;f<=x.fin&&f<=hasta;f=suma(f,1))dias.add(f)
@@ -129,7 +129,7 @@ export function evaluar(p,d){
   else r.contrato=contrato
   if(!pago&&(inicio.slice(0,7)!==fin.slice(0,7)||(inicio.slice(8)<='15')!==(fin.slice(8)<='15')))error('La licencia de sustitución debe quedar dentro de la quincena y del contrato.')
  }
- const turno=r.contrato?.turno||p.turno,desc=r.contrato?.descansos??p.descansos
+ const turno=r.contrato?.turno||p.turno,desc=r.contrato?r.contrato.descansos:p.descansos
  const noche=turno==='Nocturno',acum=turno==='Jornada acumulada',especial=noche||acum
  if(pago){
   if(['nace','adopta','seis'].includes(k)){
@@ -144,17 +144,31 @@ export function evaluar(p,d){
    if(k==='cancer'&&(!/^\d{1,3}$/.test(String(d.ejercidos))||Number(d.ejercidos)+n>364))error('Confirma los días ya ejercidos. No se permiten más de 364 en tres años.')
   }
   const padre=['nace','adopta'].includes(k),natural=['seis','cancer','violencia'].includes(k)
+  const plan=r.contrato?.laborales
+  const ciclo=!r.contrato&&esFecha(p.ancla)&&/^[01]{1,28}$/.test(p.ciclo)?p.ciclo:null
+  const semanal=Array.isArray(desc)&&desc.length>0
+  r.sinJornada=!plan&&!ciclo&&!semanal
+  r.laborales=[];r.excluidos=[];r.veladas=noche
+  const declarados=new Set(Array.isArray(d.fechasLaborales)?d.fechasLaborales:[])
+  for(let f=inicio;f<=fin;f=suma(f,1)){
+   const i=(new Date(f).getUTCDay()+6)%7
+   let trabaja
+   if(plan)trabaja=plan.includes(f)
+   else if(ciclo){
+    const pos=(Date.parse(f)-Date.parse(p.ancla))/86400000
+    trabaja=ciclo[((pos%ciclo.length)+ciclo.length)%ciclo.length]==='1'
+   }else if(semanal)trabaja=r.contrato?.especial?desc.includes(i):!desc.includes(i)
+   else trabaja=declarados.has(f)
+   const festivo=!especial&&!plan&&p.festivos.includes(f)
+   if(trabaja&&!festivo)r.laborales.push(f)
+   else r.excluidos.push(f)
+  }
+  if(r.laborales.some(f=>p.historial.some(x=>x.inicio<=f&&x.fin>=f)))error('El periodo coincide con una licencia anterior. Revisa las fechas.')
+  r.dias=r.laborales.length
+  if(!r.dias)error(r.sinJornada?'Confirma tus fechas laborables para continuar.':'El periodo solo incluye descansos o días inhábiles. Elige una fecha de trabajo.')
   if(!natural){
    const max=stat?(padre?5:3):padre?(noche?3:acum?2:5):especial&&motivos.indexOf(op)<11?2:3
-   if(Array.isArray(desc)&&turno){
-    r.dias=0
-    for(let f=inicio;f<=fin;f=suma(f,1)){
-     const libre=desc.includes((new Date(f).getUTCDay()+6)%7)||(!especial&&p.festivos.includes(f))
-     if(!libre)r.dias++
-    }
-   }else{aviso('Sin jornada confirmada. Personal deberá verificar los días laborables.');if(n>max)error('Solicita a Personal confirmar tu jornada para descontar descansos.')}
-   r.laborales=true
-   if(!r.dias||r.dias>max)error('Solicita entre 1 y '+max+(noche?' veladas':' días laborables')+' según tu jornada.')
+   if(r.dias>max)error('Solicita entre 1 y '+max+(noche?' veladas':' días laborables')+' según tu jornada.')
    if(!stat&&especial&&(padre||motivos.indexOf(op)<11)&&n>(padre?7:5))error('El periodo supera la equivalencia en días naturales desde el evento.')
    if(stat||padre)aviso('Registra el periodo continuo a partir del suceso conforme a tu régimen.')
   }
