@@ -72,6 +72,11 @@ export function evaluar(p,d){
  const op=opciones(d.tipo,stat).find(o=>o[0]===k)
  if(!p.formato||![SIN,CON,EXTRA].includes(d.tipo)||!op){error('Selecciona una modalidad y un motivo compatibles con tu régimen.');return r}
  r.motivo=op[1];r.documentos=op[2]
+ if(['muerte','grave','fuera','privacion','cirugia','hospital','traslado'].includes(k)){
+  r.parentesco='Para este motivo, se considera familiar directo a tu madre, padre, hija, hijo, cónyuge, concubina o concubinario (artículo 65, fracción I del RIT).'
+  if(k==='traslado')r.parentesco+=' También puedes solicitarlo para tu propia atención médica.'
+  if(['muerte','grave','fuera','privacion','cirugia'].includes(k))r.parentesco+=' Si se trata de tu hermana o hermano, selecciona el motivo específico para hermanos.'
+ }
  if(extra)r.documentos+='. Identificación con firma, licencias previas y opinión por separado. Firma únicamente la persona solicitante.'
  if(['rechazo','adaptacion'].includes(k)&&!guarderias.includes(d.guarderia))error('Selecciona la guardería.')
  if(['grave','fuera','hijo','hospital','cirugia','hc','ha'].includes(k)){

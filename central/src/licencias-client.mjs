@@ -48,6 +48,7 @@ window.SICIPLicencias=async button=>{
  <p data-norma></p></section>
  <section class="coverage-card"><h3>2 · Motivo y periodo</h3>
  <label>Motivo<select required name="codigo"></select></label>
+ <div data-parentesco class="lic-note" role="status" aria-live="polite"></div>
  <label hidden data-guarderia>Guardería<select name="guarderia"><option value="">Selecciona…</option>${opcionesHTML(guarderias.map(g=>[g,g]))}</select></label>
  <div class="lic-grid"><label>Inicio<input name="inicio" type="date" required></label><label>Término<input name="fin" type="date" required></label>
  <label>¿Es prórroga?<select name="prorroga" required><option>No</option><option>Sí</option></select></label></div>
@@ -94,6 +95,7 @@ window.SICIPLicencias=async button=>{
   q('[data-acredita]').hidden=v.codigo!=='hijo'||Number(v.edad)<18
   f.fin.min=v.inicio
   q('[data-dias]').textContent=r.dias?r.dias+(r.laborales?' días laborables o veladas':' días naturales'):''
+  q('[data-parentesco]').textContent=r.parentesco||''
   q('[data-docs]').textContent=r.documentos?(pago?'Anexa copias de los siguientes documentos. Conserva los originales para cotejo. ':'Documentos para entregar · ')+r.documentos:''
   q('[data-avisos]').innerHTML=r.avisos.map(a=>'<p>'+esc(a)+'</p>').join('')
   q('[data-corte]').textContent=stat?'Antecedentes disponibles del Estatuto':'Periodo de control · '+fecha(desde)+' al '+fecha(hasta)

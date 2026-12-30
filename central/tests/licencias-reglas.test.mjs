@@ -42,3 +42,11 @@ test('los anexos con sueldo se entregan en copia y el original médico solo se c
   if(codigo==='hijo')assert.match(r.avisos.join(),/copia de la nota médica.*solo para cotejo/)
  }
 })
+test('el aviso de parentesco corresponde al motivo antes de elegir fechas',()=>{
+ const aviso=codigo=>evalua({tipo:CON,codigo,inicio:'',fin:''}).parentesco
+ for(const codigo of ['muerte','grave','fuera','privacion','cirugia','hospital','traslado'])
+  assert.match(aviso(codigo),/madre, padre, hija, hijo, cónyuge, concubina o concubinario/)
+ assert.match(aviso('traslado'),/propia atención/)
+ assert.match(aviso('muerte'),/específico para hermanos/)
+ for(const k of ['hijo','hm','boda','desaparicion'])assert.equal(aviso(k),undefined)
+})
