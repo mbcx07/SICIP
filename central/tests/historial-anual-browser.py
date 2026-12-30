@@ -25,6 +25,7 @@ async def main():
    await panel.get_by_role('option',name='JUAN CARLOS PEREZ PRUEBA · TESTUSER',exact=False).click()
    await panel.locator('[data-indicador=pases_personales]').wait_for()
    assert await panel.locator('[data-indicador]').count()==13
+   assert "Fuentes y forma de cálculo" not in await panel.text_content()
    assert re.search(r'1\s*pase',(await panel.locator('[data-indicador=pases_personales]').inner_text())),repr(await panel.locator('[data-indicador=pases_personales]').inner_text())
    assert re.search(r'1\s*pase',(await panel.locator('[data-indicador=pases_medicos]').inner_text())),repr(await panel.locator('[data-indicador=pases_medicos]').inner_text())
    assert 'vida laboral' not in (await panel.inner_text()).lower();assert re.search(r'2\s*días',await panel.locator('[data-indicador=vacaciones]').inner_text());assert 'Presencia en lugar de trabajo' not in await panel.inner_text()

@@ -8,3 +8,12 @@ test('un periodo que cruza diciembre/enero conserva sólo los días de cada año
 test('presencia y estímulos desaparecen de historial y exportaciones sin confundir suspensión E32',()=>{const rows=[inc('pr','PR','2026-11-01',8),inc('epr','EPR','2026-11-02',8),inc('stim','32','2026-11-03'),tx('stim2','33','2026-11-03','2026-11-03',1),inc('susp','E32','2026-11-04'),tx('vac','PAV','2026-11-05','2026-11-06',2),tx('prog','E39','2026-12-01','2026-12-03',3)];const d=estadisticasHistorial(rows,[],{matricula:'123',anio:2026,hasta:'2026-11-25'});assert.ok(d.conceptos.every(c=>!['PR','EPR','32','33'].includes(c.concepto)));assert.ok(!d.grupos.includes('ASISTENCIA'));assert.ok(d.conceptos.some(c=>c.concepto==='E32'));assert.equal(d.anual.vacaciones,5);assert.equal(d.conceptos.find(c=>c.concepto==='PAV').indicador,'vacaciones');assert.equal(d.conceptos.find(c=>c.concepto==='E39').total,3);assert.equal(d.cobertura_anual.desde,'2026-11-04');});
 
 test('AD queda fuera de los indicadores y del detalle anual mientras se confirma su clasificación, sin modificar la fuente',()=>{const rows=[inc('ajuste','AD','2026-01-01',8),inc('falta','72','2026-01-02',8)];const d=estadisticasHistorial(rows,[],{matricula:'123',anio:2026,hasta:'2026-11-25'});assert.ok(!d.conceptos.some(c=>c.concepto==='AD'));assert.equal(d.anual.faltas,1);assert.equal(rows.length,2);assert.equal(rows[0].concepto,'AD');});
+test('detalle y resumen cuentan una vez las fechas coincidentes incluso entre claves',()=>{
+ const rows=[tx('a','63','2026-01-31','2026-02-02',3),tx('b','PAV','2026-02-02','2026-02-03',2),inc('c','72','2026-02-05'),inc('d','E71','2026-02-05')]
+ const st=estadisticasHistorial(rows,[],{anio:2026,hasta:'2026-12-29'})
+ assert.equal(st.anual.vacaciones,4)
+ assert.equal(st.anual.faltas,1)
+ for(const id of ['vacaciones','faltas'])for(const [j,m] of st.mensual.entries()){
+  assert.equal(st.conceptos.filter(c=>c.indicador===id).reduce((v,c)=>v+c.mensual[j],0),m.valores[id])
+ }
+})
