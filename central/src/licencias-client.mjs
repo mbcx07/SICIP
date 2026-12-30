@@ -17,53 +17,141 @@ function imprimir(r){
  <p>Continuaré laborando hasta recibir la autorización correspondiente.</p>
  <footer>${esc(r.nombre)}<br>Firma de la persona trabajadora</footer></body></html>`,{titulo:r.folio})
 }
+import {CON,SIN,EXTRA,opciones,guarderias,evaluar,ciclo} from './licencias-reglas.mjs'
+const fecha=f=>String(f||'').split('-').reverse().join('/')
+const opcionesHTML=a=>a.map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('')
+const dias=['lunes','martes','miércoles','jueves','viernes','sábado','domingo']
 window.SICIPLicencias=async button=>{
- const d=panelPersonal('licencias',button,'Solicitar licencia',`<p data-perfil></p><form class="coverage-card">
- <label>Lugar de expedición<input name="lugar" required maxlength="100"></label><label>Modalidad<select name="tipo" required><option value="">Selecciona…</option><option>Licencia con goce de sueldo</option><option>Licencia sin goce contractual</option><option>Licencia sin goce extracontractual</option></select></label>
- <p data-info></p><div class="coverage-grid"><label>Inicio<input type="date" name="inicio" required></label><label>Término<input type="date" name="fin" required></label></div>
- <label>¿Es prórroga?<select name="prorroga"><option value="">Sin indicar</option><option>Sí</option><option>No</option></select></label>
- <label>Comprobantes de la solicitud<input name="comprobantes" maxlength="180"></label>
- <p data-days></p><label>Motivo<textarea name="motivo" maxlength="650" required></textarea></label>
- <label>Licencias previas durante el CCT vigente (si no has tenido, escribe Ninguna)<textarea name="previas" maxlength="400" required></textarea></label>
- <p>Imprime, firma y presenta el escrito con los comprobantes ante Personal. Continúa laborando hasta recibir la autorización.</p>
- <button type="submit" class="primary" disabled>Registrar e imprimir con QR</button></form>
- <p role="status"></p><h3>Mis solicitudes de licencia</h3><div data-history></div>`)
- const q=s=>d.querySelector(s),form=q('form'),status=q('[role=status]'),btn=q('button.primary')
- let clave=crypto.randomUUID()
- form.oninput=()=>{
-  const {tipo,inicio,fin}=form.elements
-  q('[data-info]').textContent=tipo.value.includes('extracontractual')?'1A31-003-003 · Para personal activo de base que agotó el año contractual o no cumple los requisitos de la cláusula 44. Debe llegar a la CRL 20 días antes. Firma únicamente tú. Presenta identificación con firma. La unidad emite su opinión por separado.':tipo.value.includes('sin goce')?'Cláusula 44 · Se requiere un año de antigüedad y se permite hasta un año de licencia durante el CCT vigente. Tramita por conducto del Sindicato con al menos cinco días hábiles de anticipación. Para más de 60 días se deben liquidar o garantizar los créditos. Las excepciones requieren revisión.':'Cláusula 39 · Por fuerza mayor personal o familiar se contemplan hasta tres días. Otros supuestos requieren revisión de Personal. Presenta los comprobantes correspondientes.'
-  if(d.dataset.regimen==='ESTATUTO')q('[data-info]').textContent=tipo.value.includes('con goce')?'Artículo 28 · Permiso económico por caso fortuito o fuerza mayor acreditada. Para otros supuestos consulta a Personal.':'Artículo 29 · Licencia sin sueldo. Requiere revisión de Personal.'
-  fin.min=inicio.value
-  q('[data-days]').textContent=inicio.value&&fin.value>=inicio.value?((Date.parse(fin.value)-Date.parse(inicio.value))/86400000+1)+' día(s) naturales':''
+ const d=panelPersonal('licencias',button,'Solicitar licencia',`<style>
+ .lic-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,235px),1fr));gap:14px}
+ .lic-form{display:grid;gap:16px;min-width:0}.lic-form .coverage-card{margin:0;display:grid;gap:12px;min-width:0;padding:clamp(12px,2vw,24px)}
+ .lic-form h3,.lic-form p{margin:0}.lic-form h3{font-size:18px;color:#064d40}
+ .lic-form label{display:grid;gap:6px;min-width:0;font-weight:600}
+ .lic-form :is(select,input:not([type=checkbox])){width:100%;max-width:100%;min-width:0;box-sizing:border-box;font-size:16px}
+ .lic-form .lic-check{display:flex;gap:10px;align-items:flex-start;line-height:1.5;font-weight:400}
+ .lic-form input[type=checkbox]{width:19px;height:19px;flex:none;margin:2px}
+ .lic-note,.lic-error{padding:12px 16px;border-radius:10px;line-height:1.5;background:#e9f5ef;color:#134b3e;overflow-wrap:anywhere}
+ .lic-error{background:#fff0ef;color:#93201b}.lic-form [hidden],.lic-form :empty:is(.lic-error,.lic-note){display:none}
+ .lic-form button{justify-self:start;max-width:100%;white-space:normal}.lic-form button:disabled{opacity:.55}
+ .lic-form [data-manual]>div{margin-bottom:12px;align-items:end}.lic-form [data-manual] button{padding:9px 16px}
+ .lic-list{display:grid;gap:8px;max-height:275px;overflow:auto}.lic-list button{white-space:normal}
+ </style><p role="status">Consultando tu información…</p><div data-root></div>`)
+ const q=s=>d.querySelector(s),status=q('[role=status]')
+ try{
+ const {perfil:p,registros}=await api(),stat=p.regimen==='ESTATUTO'
+ status.textContent=''
+ const tipos=[[CON,stat?'Permiso económico con sueldo':CON],[SIN,stat?'Licencia sin sueldo':SIN],...(!stat&&p.base?[[EXTRA,EXTRA]]:[])]
+ q('[data-root]').innerHTML=`<form class="lic-form">
+ <section class="coverage-card"><h3>1 · Datos del trabajador</h3>
+ <b>${esc(p.nombre)} · ${esc(p.matricula)}</b><p data-plaza></p>
+ <div class="lic-grid"><label>Lugar de expedición<input name="lugar" required maxlength="100"></label><label>Modalidad<select name="tipo">${opcionesHTML(tipos)}</select></label></div>
+ <p data-norma></p></section>
+ <section class="coverage-card"><h3>2 · Motivo y periodo</h3>
+ <label>Motivo<select required name="codigo"></select></label>
+ <label hidden data-guarderia>Guardería<select name="guarderia"><option value="">Selecciona…</option>${opcionesHTML(guarderias.map(g=>[g,g]))}</select></label>
+ <div class="lic-grid"><label>Inicio<input name="inicio" type="date" required></label><label>Término<input name="fin" type="date" required></label>
+ <label>¿Es prórroga?<select name="prorroga" required><option>No</option><option>Sí</option></select></label></div>
+ <div class="lic-grid"><label hidden data-evento>Fecha del suceso<input name="evento" type="date"></label>
+ <label hidden data-edad>Edad del hijo en años cumplidos<input type="number" min="0" max="110" name="edad"></label>
+ <label hidden data-cancer>Días de licencia ya ejercidos en el periodo médico de tres años<input type="number" min="0" max="364" name="ejercidos"></label></div>
+ <label data-acredita hidden class="lic-check"><input name="acredita" type="checkbox">Cuento con la acreditación de incapacidad física o intelectual que exige el artículo 65.</label>
+ <strong data-dias></strong><div class="lic-note" data-docs></div>
+ <label data-pruebas>Comprobantes que entregarás con la solicitud<input name="comprobantes" maxlength="180" placeholder="Describe únicamente los documentos, sin datos clínicos"></label>
+ <div class="lic-note" data-avisos></div></section>
+ <section class="coverage-card"><h3>3 · Licencias anteriores</h3>
+ <p data-corte></p><div class="lic-list" data-previas></div><strong data-saldo></strong>
+ <p>Agrega las licencias autorizadas que falten. Las solicitudes generadas en SICIP requieren confirmación si aún no aparecen en nómina.</p>
+ <div data-manual></div><button type="button" data-agregar>+ Agregar licencia anterior</button>
+ <label class="lic-check"><input type="checkbox" name="confirmo" required>Revisé los antecedentes y agregué las licencias faltantes del periodo.</label></section>
+ <section class="coverage-card"><h3>4 · Adeudos y responsiva</h3>
+ <label>¿Tienes adeudos con el Instituto o Caja de Ahorro?<select name="adeudos" required><option value="">Selecciona…</option><option>Sí</option><option>No</option></select></label>
+ <p>Antes de autorizar, Personal debe verificar tus adeudos y confirmar liquidez suficiente para cubrir tus descuentos durante la ausencia. Tu declaración no sustituye la certificación.</p>
+ <label class="lic-check"><input type="checkbox" name="liquidez" required>Entiendo que la autorización requiere validar previamente que haya liquidez suficiente para cubrir mis obligaciones.</label>
+ <div data-impacto class="lic-note"></div>
+ <label class="lic-check"><input type="checkbox" name="acepto" required>Declaro que los datos son correctos. Entiendo las consecuencias indicadas y acepto generar la solicitud. Continuaré laborando hasta que se me comunique la autorización.</label>
+ <div role="alert" data-error class="lic-error"></div>
+ <button type="submit" class="primary" disabled>Registrar e imprimir con QR</button></section></form>
+ <h3>Mis solicitudes de licencia</h3><div class="lic-list" data-history></div>`
+ const form=q('form'),f=form.elements,btn=q('button.primary')
+ f.lugar.value=p.lugar||''
+ let clave=crypto.randomUUID(),busy=false
+ function data(){
+  return {...Object.fromEntries(new FormData(form)),clave,manual:[...q('[data-manual]').children].map(row=>{
+   const [tipo,inicio,fin]=[...row.querySelectorAll('select,input')].map(i=>i.value)
+   return {tipo,inicio,fin}
+  })}
+ }
+ function render(){
+  const v=data(),r=evaluar(p,v),pago=v.tipo===CON,extra=v.tipo===EXTRA
+  const {desde,hasta}=ciclo(v.inicio||p.hoy)
+  q('[data-plaza]').textContent=[r.contrato?.categoria||p.categoria,r.contrato?.adscripcion||p.adscripcion,r.contrato?.turno||p.turno,'Descansos · '+((r.contrato?.descansos||p.descansos)?.map(n=>dias[n]).join(', ')||'por confirmar')].filter(Boolean).join(' · ')
+  q('[data-norma]').textContent=!p.formato?'Régimen pendiente de verificar con Personal.':extra?'Escrito libre · CRL · 20 días de anticipación':p.formato+' · '+(stat?'Estatuto de Confianza A, arts. 28 y 29':pago?'CCT · RIT arts. 63 y 65':v.codigo==='cargo'?'Cláusula 41 I':'Cláusula 44 · Anticipación mínima de cinco días hábiles')
+  q('[data-pruebas]').hidden=!pago;f.comprobantes.required=pago
+  q('[data-guarderia]').hidden=!['adaptacion','rechazo'].includes(v.codigo)
+  for(const [attr,campo,visible] of [['evento','evento',['nace','adopta','seis'].includes(v.codigo)],['edad','edad',['hijo','cancer'].includes(v.codigo)],['cancer','ejercidos',v.codigo==='cancer']]){
+   q('[data-'+attr+']').hidden=!visible;f[campo].disabled=!visible;f[campo].required=visible
+  }
+  q('[data-acredita]').hidden=v.codigo!=='hijo'||Number(v.edad)<18
+  f.fin.min=v.inicio
+  q('[data-dias]').textContent=r.dias?r.dias+(r.laborales?' días laborables o veladas':' días naturales'):''
+  q('[data-docs]').textContent=r.documentos?'Documentos para entregar · '+r.documentos:''
+  q('[data-avisos]').innerHTML=r.avisos.map(a=>'<p>'+esc(a)+'</p>').join('')
+  q('[data-corte]').textContent=stat?'Antecedentes disponibles del Estatuto':'Periodo de control · '+fecha(desde)+' al '+fecha(hasta)
+  const lista=r.previas.map(x=>[x,x.origen||'Manual'])
+  for(const x of p.pendientes)if((stat||x.fin>=desde&&x.inicio<=hasta)&&!lista.some(([a])=>x.tipo===a.tipo&&x.inicio===a.inicio&&x.fin===a.fin))lista.push([x,x.folio+' · Sin contabilizar'])
+  const prev=q('[data-previas]')
+  prev.replaceChildren()
+  for(const [x,o] of lista){
+   const row=document.createElement('p')
+   row.textContent=fecha(x.inicio)+' – '+fecha(x.fin)+' · '+x.tipo+' · '+o+' '
+   if(x.folio&&x.recibido){
+    const b=document.createElement('button');b.type='button';b.textContent='Confirmar como autorizada'
+    b.onclick=()=>manual(x);row.append(b)
+   }
+   prev.append(row)
+  }
+  if(!lista.length)prev.textContent='Sin antecedentes registrados en el periodo.'
+  q('[data-saldo]').textContent=stat?'':r.usados+' días sin sueldo registrados · '+Math.max(0,365-r.usados)+' disponibles antes de esta solicitud'
+  q('[data-impacto]').textContent=pago?'El permiso requiere autorización y comprobantes. Sin acreditación puede tratarse como licencia sin sueldo con descuento salarial. Los estímulos dependen de la causa acreditada y los requisitos del RIT.':v.codigo==='cargo'&&!stat?'Sin salario durante el cargo. Se conservan los derechos indicados en la cláusula 41 I.':'No percibirás salario ni generarás antigüedad por el periodo autorizado, incluidos descansos. Puede afectar vacaciones, aguinaldo, fondo de ahorro, estímulos y otras prestaciones. Confirma el impacto individual con Personal antes de firmar.'
+  q('[data-error]').textContent=[...new Set(r.errores)].filter(e=>(v.codigo||!p.formato)&&(!e.startsWith('Completa')||v.inicio&&v.fin)).join(' ')
+  btn.disabled=busy||!p.formato||!!r.errores.length
+ }
+ function resetMotivos(){
+  f.codigo.innerHTML='<option value="">Selecciona el motivo…</option>'+opcionesHTML(opciones(f.tipo.value,stat))
+  f.comprobantes.value='';f.guarderia.value=''
+ }
+ function change(e){
+  if(e?.target===f.tipo)resetMotivos()
+  if([f.tipo,f.codigo].includes(e?.target)){f.acredita.checked=false;f.edad.value=f.ejercidos.value=f.evento.value='';f.comprobantes.value='';f.guarderia.value=''}
+  if(e?.target!==f.acepto)f.acepto.checked=false
+  if(!e||[f.tipo,f.inicio,f.fin].includes(e.target)||q('[data-manual]').contains(e.target))f.confirmo.checked=false
+  render()
+ }
+ q('[data-agregar]').onclick=()=>manual()
+ function manual(x){
+  const row=document.createElement('div');row.className='lic-grid'
+  row.innerHTML=`<label>Modalidad anterior<select>${opcionesHTML(tipos)}</select></label><label>Desde<input type="date" required></label><label>Hasta<input type="date" required></label><button type="button">Quitar</button>`
+  row.querySelector('button').onclick=()=>{row.remove();change()}
+  if(x){row.querySelector('select').value=x.tipo;row.querySelectorAll('input').forEach((el,i)=>el.value=i?x.fin:x.inicio)}
+  q('[data-manual]').append(row);change();row.querySelector('select').focus()
  }
  function add(r){
   const b=document.createElement('button');b.type='button'
-  b.textContent=r.folio+' · '+r.tipo+' · '+r.inicio+' al '+r.fin+' · '+(r.recibido?'Recibida en Personal':'Pendiente de entrega')+' · Reimprimir'
-  b.onclick=()=>imprimir(r);q('[data-history]').append(b)
+  b.textContent=r.folio+' · '+r.tipo+' · '+fecha(r.inicio)+' al '+fecha(r.fin)+' · '+(r.recibido?'Recibida en Personal':'Pendiente de entrega')+' · Reimprimir'
+  b.onclick=()=>imprimir(r);q('[data-history]').prepend(b)
  }
+ registros.reverse().forEach(add)
+ form.oninput=change;resetMotivos();render()
  form.onsubmit=async e=>{
-  e.preventDefault();btn.disabled=true
+  e.preventDefault();if(busy)return
+  busy=true;btn.disabled=true
   try{
-   const r=await api({...Object.fromEntries(new FormData(form)),clave})
-   clave=crypto.randomUUID();form.reset();form.oninput();add(r)
-   status.textContent='Solicitud registrada. La recepción no implica autorización.';imprimir(r)
-  }catch(e){status.textContent=e.message}finally{btn.disabled=false}
+   const r=await api(data())
+   clave=crypto.randomUUID();add(r);p.pendientes.push(r);p.historial.push(...r.manual)
+   form.reset();q('[data-manual]').replaceChildren();f.lugar.value=p.lugar||'';resetMotivos()
+   status.textContent='Solicitud '+r.folio+' registrada. Imprime, firma y entrega a Personal. La recepción no implica autorización.'
+   busy=false;render();imprimir(r)
+  }catch(e){busy=false;render();q('[data-error]').textContent=e.message}
  }
- try{
-  const {perfil:p,registros}=await api()
-  q('[data-perfil]').textContent=[p.nombre,p.matricula,p.categoria,p.adscripcion,p.formato||'Régimen pendiente de verificar'].filter(Boolean).join(' · ')
-  form.elements.lugar.defaultValue=p.lugar||''
-  d.dataset.regimen=p.regimen||''
-  if(p.regimen==='ESTATUTO'){
-   const ops=form.elements.tipo.options
-   ops[1].value='Licencia con goce de sueldo';ops[2].value='Licencia sin goce contractual'
-   ops[1].textContent='Permiso económico con goce de salario'
-   ops[2].textContent='Licencia sin sueldo'
-   ops[3].remove()
-   form.elements.previas.closest('label').firstChild.textContent='Licencias anteriores o Ninguna'
-   form.oninput()
-  }
-  registros.forEach(add);btn.disabled=false
  }catch(e){status.textContent=e.message}
 }

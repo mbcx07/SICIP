@@ -1,0 +1,37 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {evaluar,ciclo,CON,SIN,EXTRA,opciones} from '../src/licencias-reglas.mjs'
+import {formatoLicencia} from '../src/licencias-formato.mjs'
+const p={regimen:'CCT',formato:'036',historial:[],hoy:'2026-12-29',festivos:['2027-01-01'],faltas:[],base:true,turno:'Matutino',descansos:[5,6],antiguedad:360}
+const d={tipo:SIN,codigo:'personal',inicio:'2027-01-06',fin:'2027-01-10'}
+const evalua=(x={},y={})=>evaluar({...p,...y},{...d,...x})
+test('cierre del contrato y antecedentes manuales sin duplicar descansos ni solapamientos',()=>{
+ assert.equal(ciclo('2027-10-15').desde,'2025-10-16')
+ assert.equal(ciclo('2027-10-16').desde,'2027-10-16')
+ const x={tipo:SIN,inicio:'2026-12-10',fin:'2026-12-13'}
+ const r=evalua({manual:[x,{...x,fin:'2026-12-14'}]},{historial:[x]})
+ assert.equal(r.usados,5);assert.equal(r.dias,5);assert.deepEqual(r.errores,[])
+ assert.equal(evalua({inicio:'2027-10-16',fin:'2027-10-16',manual:[x]}).usados,0)
+ assert.match(evalua({inicio:'2027-10-15',fin:'2027-10-16'}).errores.join(),/cierre/)
+ assert.match(evalua({manual:[{...x,inicio:'2026-01-01'}]}).errores.join(),/^$/)
+ assert.match(evalua({manual:[{...x,inicio:'2026-01-01',fin:'2026-12-31'}]}).errores.join(),/supera/)
+})
+test('anticipación hábil, cuarta falta y 20 días ante la CRL',()=>{
+ assert.match(evalua({inicio:'2027-01-05'}).errores.join(),/cinco/)
+ assert.match(evalua({},{faltas:[1,2,3,4].map(i=>'2026-12-0'+i)}).errores.join(),/Cuarta/)
+ assert.match(evalua({tipo:EXTRA,codigo:'tarde'}).errores.join(),/20 días/)
+ assert.deepEqual(evalua({tipo:EXTRA,codigo:'tarde',inicio:'2027-01-18',fin:'2027-01-19'}).errores,[])
+})
+test('documentación y equivalencia de veladas, estímulo y régimen',()=>{
+ const caso={tipo:CON,codigo:'hijo',edad:'10'}
+ const r=evalua(caso)
+ assert.equal(r.dias,3);assert.match(r.documentos,/opinión médica/);assert.match(r.avisos.join(),/032/)
+ assert.match(evalua(caso,{turno:'Nocturno'}).errores.join(),/veladas/)
+ assert.equal(opciones(EXTRA,true).length,0)
+ assert.match(evalua({...caso,codigo:'cancer',edad:'17',ejercidos:'0'},{regimen:'ESTATUTO'}).errores.join(),/edad/)
+ assert.match(evalua({...caso,codigo:'cancer',ejercidos:'360'}).errores.join(),/364/)
+})
+test('formato de Estatuto separa conceptos y conserva QR',()=>{
+ const doc=formatoLicencia({...d,regimen:'ESTATUTO'},'<svg/>')
+ assert.match(doc,/009-037/);assert.match(doc,/909 SEGURO/);assert.match(doc,/<svg/);assert.doesNotMatch(doc,/130 RECUP/)
+})

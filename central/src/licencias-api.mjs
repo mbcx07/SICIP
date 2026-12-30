@@ -1,35 +1,80 @@
 import {lugarDocumento} from './lugar-documento.mjs'
 import {datosRegimen,formatoPara} from './regimen-formatos.mjs'
 import {displayName} from './domain.mjs'
+import {leerHistorial} from './historial-domain.mjs'
+import {hoyLocal} from './inicio-domain.mjs'
+import {jornadaPersonal} from './personal-jornadas.mjs'
+import {diasInhabilesRecepcion} from './recordatorios-quincena.mjs'
+import {verificarFalta} from './asistencia-control.mjs'
+import {evaluar,CON,SIN,EXTRA,esFecha} from './licencias-reglas.mjs'
+
 export async function licenciasAPI(request,env,{session,run,assert,json,body}){
- const user=await session(request,env),m=user.matricula
- const db=(s,...args)=>run(env,s,...args)
- const p=await db("SELECT json FROM personas WHERE matricula=? AND corte=(SELECT value FROM settings WHERE key='active')",m).first()
+ const {matricula:m}=await session(request,env),hoy=hoyLocal()
+ const db=(s,...args)=>run(env,s,...args),list=async(...args)=>(await db(...args).all()).results
+ const p=await db("SELECT corte,json FROM personas WHERE matricula=? AND corte=(SELECT value FROM settings WHERE key='active')",m).first()
  assert(p,404,'Solicita a Personal la actualización de tu matrícula.')
- const a=JSON.parse(p.json),perfil={...await datosRegimen(db,m,''),nombre:displayName(a.nombre),matricula:m,categoria:a.categoria_padron,adscripcion:a.departamento_nombre_padron||a.departamento_padron}
+ const a=JSON.parse(p.json),perfil={...await datosRegimen(db,m,p.corte),nombre:displayName(a.nombre),matricula:m,categoria:a.categoria_padron,adscripcion:a.departamento_nombre_padron||a.departamento_padron,hoy}
  perfil.lugar=await lugarDocumento(db,m)
  perfil.formato=formatoPara('licencia',perfil.regimen)
  const select="SELECT l.id,l.fecha,l.datos,r.fecha recibido FROM licencias_sicip l LEFT JOIN documentos_recibidos r ON r.folio='LIC-'||l.id WHERE l.matricula=?"
  const format=r=>({...JSON.parse(r.datos),folio:'LIC-'+r.id,fecha:r.fecha,recibido:r.recibido})
- if(request.method==='GET')return json({perfil,registros:(await db(select+' ORDER BY l.id DESC',m).all()).results.map(format)})
- assert(request.method==='POST',405,'Método inválido.')
- const {lugar,inicio,fin,motivo,clave,tipo,previas,prorroga='',comprobantes=''}=await body(request,6000)
- const extra=tipo==='Licencia sin goce extracontractual'
- assert(extra||['Licencia con goce de sueldo','Licencia sin goce contractual'].includes(tipo),400,'Selecciona una modalidad.')
- assert(/^[a-f0-9-]{36}$/.test(clave)&&typeof motivo==='string'&&motivo.trim()&&motivo.length<=650,400,'Indica el motivo de tu solicitud.')
- assert([inicio,fin].every(f=>/^\d{4}-\d\d-\d\d$/.test(f)&&Number.isFinite(Date.parse(f))&&new Date(f).toISOString().startsWith(f))&&inicio<=fin,400,'Revisa las fechas.')
- const hoy=new Date(Date.now()-7*3600000).toISOString().slice(0,10)
- const dias=(Date.parse(fin)-Date.parse(inicio))/86400000+1
- if(extra){
-  assert(Number(a.status_codigo)===1&&Number(a.tipo_contratacion_codigo)===2,400,'La modalidad extracontractual requiere personal activo de base.')
-  assert(Date.parse(inicio)-Date.parse(hoy)>=20*86400000,400,'La petición debe presentarse a la CRL con 20 días de anticipación.')
+ const registros=(await list(select+' ORDER BY l.id DESC',m)).map(format)
+ const filas=await list("SELECT payload FROM historial_nomina WHERE matricula=? AND carga=(SELECT value FROM settings WHERE key='historial_nomina_activa')",m)
+ const movimientos=(await Promise.all(filas.map(x=>leerHistorial(x.payload)))).flat()
+ perfil.historial=[]
+ for(const x of movimientos){
+  if(x.clase!=='TRANSACCION'||!esFecha(x.inicio))continue
+  const tipo=['39','71','E41'].includes(x.concepto)?SIN:['62','64','65','65D','66','E42'].includes(x.concepto)?CON:null
+  if(tipo)perfil.historial.push({inicio:x.inicio,fin:esFecha(x.fin)?x.fin:x.inicio,tipo,origen:'Nómina · '+x.concepto})
  }
- assert(typeof previas==='string'&&previas.trim()&&previas.length<=400,400,'Indica las licencias previas del contrato vigente o escribe Ninguna.')
- if(tipo==='Licencia sin goce contractual')assert(dias<=365,400,'Para un periodo mayor a un año, consulta a Personal antes de continuar.')
- assert(['','Sí','No'].includes(prorroga)&&typeof comprobantes==='string'&&comprobantes.length<=180,400,'Revisa la prórroga y los comprobantes.')
- const datos=JSON.stringify({...perfil,lugar:String(lugar||perfil.lugar).trim().slice(0,100),prorroga,comprobantes,inicio,fin,dias,motivo,tipo,previas})
- await db('INSERT INTO licencias_sicip(clave,matricula,datos,fecha) VALUES(?,?,?,?) ON CONFLICT(clave) DO NOTHING',clave,m,datos,hoy).run()
- const r=await db(select+' AND clave=?',m,clave).first()
- assert(r&&r.datos===datos,409,'La solicitud cambió. Consulta tu historial.')
- return json(format(r))
+ for(const r of registros)for(const x of r.manual||[])perfil.historial.push({...x,origen:'Declarada previamente'})
+ perfil.pendientes=registros.map(({inicio,fin,tipo,folio,recibido})=>({inicio,fin,tipo,folio,recibido}))
+ const documentos=await list("SELECT folio,tipo,inicio,fin FROM recepcion_documentos WHERE matricula=? AND tipo LIKE 'Licencia %' AND estado NOT LIKE 'CANCEL%' AND estado NOT LIKE 'RECHAZ%'",m)
+ for(const x of documentos)if(esFecha(x.inicio)&&esFecha(x.fin)&&!perfil.pendientes.some(y=>x.folio===y.folio)){
+  const tipo=/sin goce|sin sueldo/i.test(x.tipo)?SIN:CON
+  perfil.pendientes.push({...x,tipo,recibido:true})
+ }
+ perfil.faltas=(await list("SELECT DISTINCT fecha FROM historial_faltas WHERE matricula=? AND carga=(SELECT value FROM settings WHERE key='historial_nomina_activa') AND fecha BETWEEN date(?,'-29 days') AND ?",m,hoy,hoy)).map(x=>x.fecha)
+ const visitas=await list("SELECT DISTINCT fecha FROM visita_diaria WHERE matricula=? AND estado='F' AND fecha BETWEEN date(?,'-29 days') AND ?",m,hoy,hoy)
+ for(const {fecha} of visitas)await verificarFalta(db,m,fecha,ok=>{if(!ok)perfil.faltas.push(fecha)})
+ const ant=await db('SELECT json FROM antiguedad WHERE corte=? AND matricula=?',p.corte,m).first()
+ perfil.antiguedad=ant?JSON.parse(ant.json).total_dias:null
+ const tc=Number(a.tipo_contratacion_codigo||a.tipo_contratacion_clave)
+ perfil.base=tc===2&&Number(a.status_codigo)===1
+ perfil.sustituto=tc===8
+ perfil.descansos=(await jornadaPersonal(env,run,m,p.corte))?.payload?.descansos??null
+ perfil.festivos=[...new Set([-1,0,1,2,3].flatMap(n=>[...diasInhabilesRecepcion(Number(hoy.slice(0,4))+n)]))]
+ perfil.contratos=[]
+ if([2,3,8].includes(tc)){
+  const rows=await list(`SELECT c.payload,z.json FROM contrataciones c LEFT JOIN plazas z ON z.corte=? AND z.plaza=json_extract(c.payload,'$.plaza')
+   WHERE c.estado IN ('ENVIADA','AUTORIZADA','RECIBIDA','PAGADA') AND json_extract(c.payload,'$.tipo')='CONTRATO' AND json_extract(c.payload,'$.suplente')=?`,p.corte,m)
+  for(const x of rows){
+   const z=JSON.parse(x.json||'{}'),v=JSON.parse(x.payload)
+   perfil.contratos.push({inicio:v.inicio,fin:v.fin,categoria:z.categoria,adscripcion:z.departamento_nombre,turno:({1:'Matutino',2:'Vespertino',3:'Nocturno',5:'Jornada acumulada'})[Number(z.turno_codigo)],descansos:v.descansos_titular?.map(n=>(Number(n)+6)%7)})
+  }
+ }
+ if(request.method==='GET')return json({perfil,registros})
+ assert(request.method==='POST',405,'Método inválido.')
+ const d=await body(request,18000)
+ assert(d&&typeof d.clave==='string'&&/^[a-f0-9-]{36}$/.test(d.clave),400,'Falta identificador de solicitud.')
+ const prior=await db(select+' AND clave=?',m,d.clave).first()
+ if(prior)return json(format(prior))
+ const r=evaluar(perfil,d)
+ assert(!r.errores.length,400,r.errores[0])
+ assert(d.liquidez==='on'&&d.acepto==='on'&&d.confirmo==='on'&&['Sí','No'].includes(d.adeudos)&&['Sí','No'].includes(d.prorroga),400,'Confirma los antecedentes, adeudos y la responsiva.')
+ const texto=(s,n)=>typeof s==='string'&&s.trim()&&s.length<=n
+ assert(texto(d.lugar,100)&&(d.tipo!==CON||texto(d.comprobantes,180)),400,'Revisa lugar y comprobantes.')
+ assert(!registros.some(x=>x.inicio===d.inicio&&x.fin===d.fin&&x.tipo===d.tipo&&x.codigo===d.codigo),409,'Ya tienes esta solicitud. Consulta Mis solicitudes de licencia para reimprimirla.')
+ const manual=(d.manual||[]).map(({inicio,fin,tipo})=>({inicio,fin,tipo}))
+ const nombres=String(a.nombre).split('/').map(x=>x.trim())
+ const datos=JSON.stringify({version:2,nombre:perfil.nombre,partes:nombres.length>=3?[nombres[0],nombres[1],nombres.slice(2).join(' ')]:null,matricula:m,
+  categoria:r.contrato?.categoria||perfil.categoria,adscripcion:r.contrato?.adscripcion||perfil.adscripcion,turno:r.contrato?.turno||perfil.turno,
+  regimen:perfil.regimen,formato:perfil.formato,lugar:d.lugar.trim(),inicio:d.inicio,fin:d.fin,tipo:d.tipo,dias:r.dias,prorroga:d.prorroga,
+  codigo:d.codigo,motivo:r.motivo+(['adaptacion','rechazo'].includes(d.codigo)?' · '+d.guarderia:''),comprobantes:d.tipo===CON?d.comprobantes:'',
+  adeudos:d.adeudos,responsiva:hoy,aceptacionLiquidez:true,evento:esFecha(d.evento)?d.evento:null,liquidez:'PENDIENTE DE VALIDACIÓN POR PERSONAL',manual,
+  periodos:r.previas.map(({inicio,fin,tipo})=>({inicio,fin,tipo})),previas:r.previas.map(x=>x.inicio+' al '+x.fin).join(', ')||'Ninguna'})
+ await db('INSERT INTO licencias_sicip(clave,matricula,datos,fecha) VALUES(?,?,?,?) ON CONFLICT(clave) DO NOTHING',d.clave,m,datos,hoy).run()
+ const result=await db(select+' AND clave=?',m,d.clave).first()
+ assert(result&&result.datos===datos,409,'La solicitud cambió. Consulta tu historial.')
+ return json(format(result))
 }
