@@ -55,7 +55,8 @@ window.SICIPLicencias=async button=>{
  <div class="lic-grid"><label hidden data-evento>Fecha del suceso<input name="evento" type="date"></label>
  <label hidden data-edad>Edad del hijo en años cumplidos<input type="number" min="0" max="110" name="edad"></label>
  <label hidden data-cancer>Días de licencia ya ejercidos en el periodo médico de tres años<input type="number" min="0" max="364" name="ejercidos"></label></div>
- <label data-acredita hidden class="lic-check"><input name="acredita" type="checkbox">Cuento con la acreditación de incapacidad física o intelectual que exige el artículo 65.</label>
+ <div data-acredita hidden class="lic-note"><p>Tu hija o hijo ya cumplió 18 años. A partir de esa edad, además de acreditar la enfermedad grave, debes comprobar que tiene una incapacidad física o intelectual (artículo 65, fracción I, inciso i, del RIT).</p>
+ <label class="lic-check"><input name="acredita" type="checkbox" disabled>Cuento con el documento que acredita esa incapacidad.</label></div>
  <strong data-dias></strong><div class="lic-note" data-docs></div>
  <label data-pruebas>Comprobantes que anexarás en copia<input name="comprobantes" maxlength="180" placeholder="Describe únicamente los documentos, sin datos clínicos"></label>
  <div class="lic-note" data-avisos></div></section>
@@ -92,7 +93,11 @@ window.SICIPLicencias=async button=>{
   for(const [attr,campo,visible] of [['evento','evento',['nace','adopta','seis'].includes(v.codigo)],['edad','edad',['hijo','cancer'].includes(v.codigo)],['cancer','ejercidos',v.codigo==='cancer']]){
    q('[data-'+attr+']').hidden=!visible;f[campo].disabled=!visible;f[campo].required=visible
   }
-  q('[data-acredita]').hidden=v.codigo!=='hijo'||Number(v.edad)<18
+  const requiere=r.requiereAcreditacion===true
+  q('[data-acredita]').hidden=!requiere
+  f.acredita.disabled=!requiere
+  f.acredita.required=requiere
+  if(!requiere)f.acredita.checked=false
   f.fin.min=v.inicio
   q('[data-dias]').textContent=r.dias?r.dias+(r.laborales?' días laborables o veladas':' días naturales'):''
   q('[data-parentesco]').textContent=r.parentesco||''

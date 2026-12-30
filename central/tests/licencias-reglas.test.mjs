@@ -50,3 +50,14 @@ test('el aviso de parentesco corresponde al motivo antes de elegir fechas',()=>{
  assert.match(aviso('muerte'),/específico para hermanos/)
  for(const k of ['hijo','hm','boda','desaparicion'])assert.equal(aviso(k),undefined)
 })
+test('enfermedad grave de hijo solo requiere acreditación adicional desde los 18 años',()=>{
+ const ver=(edad,acredita)=>evalua({tipo:CON,codigo:'hijo',edad,acredita})
+ for(const edad of [undefined,'','0','16','17']){
+  const r=ver(edad)
+  assert.ok(!r.requiereAcreditacion)
+  assert.doesNotMatch([r.documentos,...r.avisos,...r.errores].join(),/intelectual|acreditación adicional/)
+ }
+ assert.equal(ver('18').requiereAcreditacion,true)
+ assert.match(ver('18').errores.join(),/acreditación adicional/)
+ assert.deepEqual(ver('18','on').errores,[])
+})

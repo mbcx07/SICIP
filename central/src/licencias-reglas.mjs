@@ -9,7 +9,7 @@ export const motivos=[
  ['siniestro','Siniestro en el hogar','Constancia oficial del siniestro y comprobante de domicilio'],
  ['traslado','Traslado médico foráneo autorizado','Autorización de Traslado de Enfermos Foráneos, constancia de atención y parentesco si aplica'],
  ['desaparicion','Desaparición de hijo, padre, madre o cónyuge conviviente',familiar+'denuncia o constancia de búsqueda y domicilio común'],
- ['hijo','Enfermedad grave de hijo',med+'. Se requiere opinión médica del IMSS que acredite la gravedad. Menores de 18 años o mayores de 16 con incapacidad física o intelectual acreditada.'],
+ ['hijo','Enfermedad grave de hijo',med+'. Se requiere opinión médica del IMSS que acredite la gravedad.'],
  ['hospital','Internamiento de familiar o urgencias por más de seis horas',med+' de internamiento o constancia de urgencias con horas de ingreso y salida'],
  ['cirugia','Intervención quirúrgica de familiar directo',med+' de intervención quirúrgica'],
  ['hc','Cirugía de hermano',med+' de intervención'],
@@ -82,7 +82,11 @@ export function evaluar(p,d){
  if(['grave','fuera','hijo','hospital','cirugia','hc','ha'].includes(k)){
   aviso('Atención privada · Oficio 333/093. Entrega una copia de la nota médica y muestra el original solo para cotejo. En unidad médica, la dirección valida mediante Dirección o Subdirección Médica. En unidad no médica valida el jefe de dependencia. No se exige acudir a la UMF para reexpedir la nota.')
  }
- if(k==='hijo'&&Number(d.edad)>=18&&d.acredita!=='on')error('Confirma que cuentas con la acreditación de incapacidad física o intelectual del hijo.')
+ if(k==='hijo'&&/^\d{1,3}$/.test(String(d.edad))&&Number(d.edad)>=18&&Number(d.edad)<=110){
+  r.requiereAcreditacion=true
+  r.documentos+=' Anexa también copia del documento que acredita la incapacidad física o intelectual de tu hija o hijo.'
+  if(d.acredita!=='on')error('Confirma que cuentas con la acreditación adicional para mayores de edad.')
+ }
  if(k==='cancer')aviso(stat?'Estatuto, art. 28 · Padre o madre de hijo de hasta 16 años.':'Cláusula 39 · Padre, madre o tutor legal de menor de 18 años.')
  if(k==='cargo'&&stat)r.motivo='Cargo de elección popular'
  if(k==='cargo')aviso(stat?'Estatuto · Solo elección popular, sin generar antigüedad.':'Cláusula 41 I · Se conservan los derechos escalafonarios, de antigüedad y previsión social durante el cargo.')
@@ -110,7 +114,6 @@ export function evaluar(p,d){
   }
   if(['hijo','cancer'].includes(k)){
    if(!/^\d{1,3}$/.test(String(d.edad))||Number(d.edad)>110)error('Indica la edad del hijo en años cumplidos.')
-   else if(k==='hijo'&&Number(d.edad)>=18)aviso('Para esta edad acredita incapacidad física o intelectual. La enfermedad grave por sí sola no basta.')
    else if(k==='cancer'&&Number(d.edad)>(stat?16:17))error('La edad excede el límite del régimen. Solicita valoración de Personal.')
    if(k==='cancer'&&(!/^\d{1,3}$/.test(String(d.ejercidos))||Number(d.ejercidos)+n>364))error('Confirma los días ya ejercidos. No se permiten más de 364 en tres años.')
   }
