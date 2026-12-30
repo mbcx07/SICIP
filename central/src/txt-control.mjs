@@ -2,7 +2,7 @@ import {nivelacionTxt} from './txt-nivelacion.mjs'
 import {validarDiaTxt} from './asistencia-control.mjs'
 import {jornadaPersonal} from './personal-jornadas.mjs'
 import {validarSemana} from './txt-semana.mjs'
-import {turnoTxt,impedimentoTxt,validarTurnoTxt} from './txt-elegibilidad.mjs'
+import {turnoTxt,bloqueoJustificable,impedimentoTxt,validarTurnoTxt} from './txt-elegibilidad.mjs'
 import {topes} from './txt-reglas.mjs'
 import {displayName} from './domain.mjs'
 import {esAdmin} from './accesos.mjs'
@@ -20,9 +20,7 @@ export async function contador(db,id,f,ciclo){
  const filas=(await db('SELECT folio,fecha,titular FROM '+registros+' WHERE '+filtro+' ORDER BY fecha',...rango(f,id)).all()).results
  return {id,ciclo,tope:topes(f)[ciclo],total:new Set(filas.map(r=>r.fecha)).size,folios:filas.map(r=>({folio:r.folio,fecha:r.fecha,rol:r.titular===id?'Sustituido':'Sustituto'}))}
 }
-async function verificarParticipantes(db,t,assert,administrativo=false){
- const perfiles=[]
- for(const rol of ['TITULAR','SUST']){
+async function perfilTxt(db,t,assert,administrativo,rol){
   const id=t['MAT'+rol],fecha=t.DIATXT
   const r=await db("SELECT corte,json FROM personas WHERE matricula=? AND corte=(SELECT value FROM settings WHERE key='active')",id).first()
   assert(r,400,'Verifica la matrícula '+id+' en el padrón vigente.')
@@ -30,14 +28,17 @@ async function verificarParticipantes(db,t,assert,administrativo=false){
   const rechazo=impedimentoTxt(rol==='TITULAR'?{tc}:null,rol==='SUST'?{tc}:null)
   assert(!rechazo,400,rechazo)
   let plaza=t['PLAZA'+rol]
-  const nivel=administrativo&&tc===2?await nivelacionTxt(db,id,fecha,r.corte,assert):null
+  const nivel=tc===2?await nivelacionTxt(db,id,fecha,r.corte,assert):null
   if(administrativo){
    assert((t['nivelacion'+rol]||null)===(nivel?.solicitud||null),409,'La nivelación cambió. Verifica la cédula antes de recibirla.')
    if(nivel){
     assert(plaza===nivel.z.plaza&&t['TURN'+rol]===nivel.turno&&(!nivel.horario||nivel.horario===t['HOR'+rol]),409,'La plaza o el turno de nivelación cambió. Verifica el TXT.')
-    perfiles.push({turno:nivel.turno,tc,dias:nivel.dias,ciclo:t['CICLO'+rol],nivelacion:nivel.solicitud})
-    continue
    }
+  }
+  if(nivel){
+   const ciclo=({2:'O',4:'D',5:'F'})[nivel.dias?.length]||t['CICLO'+rol]
+   if(!administrativo)Object.assign(t,{['nivelacion'+rol]:nivel.solicitud,['TURN'+rol]:nivel.turno,['HOR'+rol]:nivel.horario,['PLAZA'+rol]:nivel.z.plaza,['DESC'+rol]:nivel.dias,['CAT'+rol]:JSON.parse(nivel.z.json).categoria,['CICLO'+rol]:ciclo})
+   return {turno:nivel.turno,tc,dias:nivel.dias,ciclo,nivelacion:nivel.solicitud}
   }
   let contrato
   if(tc===8){
@@ -52,9 +53,18 @@ async function verificarParticipantes(db,t,assert,administrativo=false){
   const turno=(filas.results.length===1&&turnoTxt(JSON.parse(filas.results[0].json).turno_codigo))||t['TURN'+rol]
   const j=(await jornadaPersonal(null,(_,sql,...args)=>db(sql,...args),id,r.corte,plaza||''))?.payload
   const dias=contrato?.descansos_titular??j?.descansos?.map(n=>(n+1)%7)
-  perfiles.push({turno,tc,dias,fijo:j?.descanso_fijo,ciclo:t['CICLO'+rol]})
- }
+  return {turno,tc,dias,fijo:j?.descanso_fijo,ciclo:t['CICLO'+rol]}
+}
+async function verificarParticipantes(db,t,assert,administrativo=false){
+ const perfiles=await Promise.all(['TITULAR','SUST'].map(rol=>perfilTxt(db,t,assert,administrativo,rol)))
  const [a,b]=perfiles
+ if(!administrativo){
+  if(bloqueoJustificable(a,b,t.DIATXT,t)){
+   const motivo=typeof t.excepcionTurno==='string'?t.excepcionTurno.trim():''
+   assert(motivo.length>=10&&motivo.length<=1000,400,'Bloqueo por mismo turno. Explica la nivelación, el turno y los descansos efectivos en la justificación (10 a 1000 caracteres).')
+   t.excepcionTurno=motivo
+  }else delete t.excepcionTurno
+ }
  const bloqueo=impedimentoTxt(a,b)||validarTurnoTxt(a,b,t.DIATXT,t)
  t.descansa=b.turno!=='NOCTURNO'&&!!b.dias?.includes(new Date(t.DIATXT).getUTCDay())
  assert(!bloqueo,400,bloqueo)
@@ -110,15 +120,21 @@ export async function controlAPI(req,env,{run,body,json,assert},u,persona){
   return json({ok:true})
  }
  const f=d.fecha
+ let perfil
+ if(req.method==='GET'&&d.perfil==='1'){
+  assert(/^\d{4}-\d\d-\d\d$/.test(f)&&Number.isFinite(Date.parse(f)),400,'Verifica la fecha.')
+  perfil=await perfilTxt(db,{MATTITULAR:d.titular,DIATXT:f},assert,false,'TITULAR')
+  if(perfil.nivelacion&&perfil.ciclo)d.ciclo=perfil.ciclo
+ }
  if(req.method==='GET'&&!d.ciclo){
   const rows=await db("SELECT ciclo FROM descansos_corte WHERE corte=(SELECT value FROM settings WHERE key='active') AND matricula=? LIMIT 2",d.titular).all()
   if(rows.results.length===1)d.ciclo=frecuencia(rows.results[0].ciclo)
-  if(!d.ciclo)return json({elegir:true})
+  if(!d.ciclo)return json({elegir:true,perfil})
  }
  assert(/^\d{4}-\d\d-\d\d$/.test(f)&&Number.isFinite(Date.parse(f))&&new Date(f).toISOString().startsWith(f)&&Object.hasOwn(topes(f),d.ciclo),400,'Verifica fecha y frecuencia.')
  const a=await persona(d.titular)
  assert(a,400,'Selecciona al titular.')
- if(req.method==='GET')return json(await contador(db,d.titular,f,d.ciclo))
+ if(req.method==='GET')return json({...await contador(db,d.titular,f,d.ciclo),perfil})
  assert(req.method==='POST',405,'Método inválido.')
  return json({folio:await registrarNacional(db,d,u,persona,now,assert)})
 }
@@ -134,9 +150,10 @@ export async function registrarNacional(db,d,u,persona,now,assert,pendientes=nul
  const folio='TXN-'+n
  assert(!await db('SELECT 1 FROM recepcion_documentos WHERE folio=?',n).first(),409,'Este folio nacional ya fue recibido.')
 
- const validacion={MATTITULAR:d.titular,MATSUST:d.sustituto,DIATXT:f,CICLOSUST:d.cicloS,fijo:d.fijo??'',velada:d.velada===true}
+ const validacion={excepcionTurno:d.excepcionTurno,CICLOTITULAR:d.ciclo,MATTITULAR:d.titular,MATSUST:d.sustituto,DIATXT:f,CICLOSUST:d.cicloS,fijo:d.fijo??'',velada:d.velada===true}
  const incompatibles=await verificarParticipantes(db,validacion,assert)
- await verificarFrecuencia(db,d,assert)
+ d={...d,ciclo:validacion.CICLOTITULAR,cicloS:validacion.CICLOSUST}
+ await verificarFrecuencia(db,d,assert,validacion)
  const datos=JSON.stringify({...validacion,NOMTITULAR:displayName(a.nombre),NOMSUST:displayName(b.nombre),DIATXT:f,CICLOTITULAR:d.ciclo,CICLOSUST:d.cicloS})
  const alta=db(`INSERT INTO txt_nacional VALUES(?,?,?,?) ON CONFLICT(folio) DO UPDATE SET datos=excluded.datos,fecha=excluded.fecha
   WHERE actor=excluded.actor AND NOT EXISTS(SELECT 1 FROM txt_control WHERE folio=excluded.folio)`,folio,datos,u.matricula,now)
@@ -149,8 +166,9 @@ export async function registrarNacional(db,d,u,persona,now,assert,pendientes=nul
  return folio
 }
 
-async function verificarFrecuencia(db,d,assert){
+async function verificarFrecuencia(db,d,assert,t){
  for(const [id,ciclo] of [[d.titular,d.ciclo],[d.sustituto,d.cicloS]]){
+  if(t[id===d.titular?'nivelacionTITULAR':'nivelacionSUST'])continue
   const c=await db("SELECT ciclo FROM descansos_corte WHERE corte=(SELECT value FROM settings WHERE key='active') AND matricula=? LIMIT 2",id).all()
   if(c.results.length===1){
    const fija=frecuencia(c.results[0].ciclo)

@@ -13,7 +13,8 @@ test('licencias personales y TXT de ambos orígenes',async()=>{
  }
  assert.equal((await call(root,workerId)).status,403)
  assert.equal((await call('/api/txt',workerId)).status,403)
- const l={clave:crypto.randomUUID(),tipo:'Licencia con goce de sueldo',inicio:'2026-12-21',fin:'2026-12-22',motivo:'Prueba',previas:'Ninguna',matricula:desk}
+ DB.db.exec(`UPDATE personas SET json=json_set(json,'$.tipo_contratacion_codigo','2') WHERE matricula='TESTUSER'`)
+ const l={clave:crypto.randomUUID(),tipo:'Licencia con goce de sueldo',inicio:'2026-12-21',fin:'2026-12-22',codigo:'boda',acepto:'on',lugar:'La Paz',comprobantes:'Acta',fechasLaborales:['2026-12-21','2026-12-22'],matricula:desk}
  const lic=await ok('/api/licencias',workerId,'POST',l)
  assert.equal(lic.matricula,workerId)
  assert.equal(lic.dias,2)
@@ -50,11 +51,13 @@ test('licencias personales y TXT de ambos orígenes',async()=>{
 })
 test('licencia extracontractual exige base activa y veinte días previos',async()=>{
  const fecha=n=>new Date(Date.now()-7*3600000+86400000*n).toISOString().slice(0,10)
- const solicitud=n=>call('/api/licencias',workerId,'POST',{clave:crypto.randomUUID(),tipo:'Licencia sin goce extracontractual',inicio:fecha(n),fin:fecha(n+10),motivo:'Prueba',previas:'Ninguna'})
+ DB.db.exec(`UPDATE personas SET json=json_set(json,'$.status_codigo','0') WHERE matricula='TESTUSER';
+ INSERT OR REPLACE INTO antiguedad SELECT corte,matricula,'{"total_dias":720}' FROM personas WHERE matricula='TESTUSER'`)
+ const solicitud=n=>call('/api/licencias',workerId,'POST',{clave:crypto.randomUUID(),tipo:'Licencia sin goce extracontractual',inicio:fecha(n),fin:fecha(n+10),codigo:'tarde',acepto:'on',lugar:'La Paz',adeudos:'No',prorroga:'No',liquidez:'on',confirmo:'on'})
  assert.equal((await solicitud(20)).status,400)
  DB.db.prepare("UPDATE personas SET json=json_set(json,'$.status_codigo','1','$.tipo_contratacion_codigo','2') WHERE matricula=?").run(workerId)
  assert.equal((await solicitud(19)).status,400)
- assert.equal((await solicitud(20)).status,200)
+ const respuesta=await solicitud(20);assert.equal(respuesta.status,200,await respuesta.text())
  assert.equal((await call('/api/txt',desk,'POST',{key:crypto.randomUUID(),MATTITULAR:desk,MATSUST:workerId})).status,400)
 })
 test('recepción manual integra histórico, no duplica acuses y aplica el oficio por fecha del TXT',async()=>{
