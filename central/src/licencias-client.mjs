@@ -17,7 +17,7 @@ function imprimir(r){
  <p>Continuaré laborando hasta recibir la autorización correspondiente.</p>
  <footer>${esc(r.nombre)}<br>Firma de la persona trabajadora</footer></body></html>`,{titulo:r.folio})
 }
-import {CON,SIN,EXTRA,opciones,guarderias,evaluar,ciclo} from './licencias-reglas.mjs'
+import {CON,SIN,EXTRA,fundamento,opciones,guarderias,evaluar,ciclo} from './licencias-reglas.mjs'
 const fecha=f=>String(f||'').split('-').reverse().join('/')
 const opcionesHTML=a=>a.map(([v,l])=>`<option value="${v}">${esc(l)}</option>`).join('')
 const dias=['lunes','martes','miércoles','jueves','viernes','sábado','domingo']
@@ -48,7 +48,7 @@ window.SICIPLicencias=async button=>{
  <p data-norma></p></section>
  <section class="coverage-card"><h3>2 · Motivo y periodo</h3>
  <label>Motivo<select required name="codigo"></select></label>
- <div data-parentesco class="lic-note" role="status" aria-live="polite"></div>
+ <strong data-fundamento></strong><div data-parentesco class="lic-note" role="status" aria-live="polite"></div>
  <label hidden data-guarderia>Guardería<select name="guarderia"><option value="">Selecciona…</option>${opcionesHTML(guarderias.map(g=>[g,g]))}</select></label>
  <div class="lic-grid"><label>Inicio<input name="inicio" type="date" required></label><label>Término<input name="fin" type="date" required></label>
  <label>¿Es prórroga?<select name="prorroga" required><option>No</option><option>Sí</option></select></label></div>
@@ -100,6 +100,10 @@ window.SICIPLicencias=async button=>{
   if(!requiere)f.acredita.checked=false
   f.fin.min=v.inicio
   q('[data-dias]').textContent=r.dias?r.dias+(r.laborales?' días laborables o veladas':' días naturales'):''
+  f.prorroga.closest('label').hidden=pago
+  f.prorroga.disabled=pago
+  if(pago)f.prorroga.value='No'
+  q('[data-fundamento]').textContent=v.codigo?fundamento(v.codigo,stat):''
   q('[data-parentesco]').textContent=r.parentesco||''
   q('[data-docs]').textContent=r.documentos?(pago?'Anexa copias de los siguientes documentos. Conserva los originales para cotejo. ':'Documentos para entregar · ')+r.documentos:''
   q('[data-avisos]').innerHTML=r.avisos.map(a=>'<p>'+esc(a)+'</p>').join('')
@@ -124,7 +128,7 @@ window.SICIPLicencias=async button=>{
   btn.disabled=busy||!p.formato||!!r.errores.length
  }
  function resetMotivos(){
-  f.codigo.innerHTML='<option value="">Selecciona el motivo…</option>'+opcionesHTML(opciones(f.tipo.value,stat))
+  f.codigo.innerHTML='<option value="">Selecciona el motivo…</option>'+opcionesHTML(opciones(f.tipo.value,stat).map(([k,n])=>[k,n+' · '+fundamento(k,stat)]))
   f.comprobantes.value='';f.guarderia.value=''
  }
  function change(e){

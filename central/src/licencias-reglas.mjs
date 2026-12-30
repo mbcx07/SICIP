@@ -69,6 +69,7 @@ export function evaluar(p,d){
   if(!stat&&x.tipo===SIN)for(let f=x.inicio<desde?desde:x.inicio;f<=x.fin&&f<=hasta;f=suma(f,1))dias.add(f)
  }
  r.previas.sort((a,b)=>b.inicio.localeCompare(a.inicio));r.usados=dias.size
+ if(pago&&d.prorroga!=null&&d.prorroga!=='No')error('Las licencias con sueldo no admiten prórroga.')
  const op=opciones(d.tipo,stat).find(o=>o[0]===k)
  if(!p.formato||![SIN,CON,EXTRA].includes(d.tipo)||!op){error('Selecciona una modalidad y un motivo compatibles con tu régimen.');return r}
  r.motivo=op[1];r.documentos=op[2]
@@ -160,4 +161,18 @@ export function evaluar(p,d){
   if(d.adeudos==='Sí')aviso('Antes de la autorización, solicita a Prestaciones al Personal la validación de liquidez y la forma de recuperación de tus adeudos.')
  }
  return r
+}
+
+// Art. 65 II b) está derogado. El inciso f) contempla dos motivos distintos.
+const fraccionI={muerte:'a',grave:'b',fuera:'c',privacion:'d',boda:'e',siniestro:'f',traslado:'g',desaparicion:'h',hijo:'i',hospital:'j',cirugia:'k'}
+const fraccionII={hc:'a',hm:'c',ha:'d',hp:'e',cita:'f',robo:'f',desastre:'g',bh:'h',dom:'i',hd:'j',examen:'k',rechazo:'l',padre:'m',adaptacion:'n'}
+export function fundamento(k,stat){
+ const inciso=fraccionI[k]||fraccionII[k]
+ if(inciso){
+  const rit='RIT art. 65, fracc. '+(fraccionI[k]?'I':'II')+', inc. '+inciso+')'
+  return stat?'Estatuto art. 28 · Motivo homologado con '+rit:rit+' · CCT cláusula 39'
+ }
+ if(stat)return ['personal','beca','cargo'].includes(k)?'Estatuto art. 29, inc. '+({personal:'a',beca:'b',cargo:'c'})[k]+')':'Estatuto art. 28'
+ if(['exceso','ant','tarde'].includes(k))return 'Procedimiento 1A31-003-003, numeral 4.5'
+ return {personal:'CCT cláusula 44',cargo:'CCT cláusula 41, fracc. I',nace:'RIT art. 63, fracc. XVI',adopta:'RIT art. 63, fracc. XVI',seis:'RIT art. 63, fracc. XXIX',cancer:'CCT cláusula 39 · RIT art. 63, fracc. XVI',violencia:'RIT art. 63, fraccs. XVI y XLVI'}[k]
 }

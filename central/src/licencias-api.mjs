@@ -59,6 +59,7 @@ export async function licenciasAPI(request,env,{session,run,assert,json,body}){
  assert(d&&typeof d.clave==='string'&&/^[a-f0-9-]{36}$/.test(d.clave),400,'Falta identificador de solicitud.')
  const prior=await db(select+' AND clave=?',m,d.clave).first()
  if(prior)return json(format(prior))
+ if(d.tipo===CON&&d.prorroga==null)d.prorroga='No'
  const r=evaluar(perfil,d)
  assert(!r.errores.length,400,r.errores[0])
  assert(d.liquidez==='on'&&d.acepto==='on'&&d.confirmo==='on'&&['Sí','No'].includes(d.adeudos)&&['Sí','No'].includes(d.prorroga),400,'Confirma los antecedentes, adeudos y la responsiva.')

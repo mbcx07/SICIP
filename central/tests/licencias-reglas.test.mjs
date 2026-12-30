@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {evaluar,ciclo,CON,SIN,EXTRA,opciones} from '../src/licencias-reglas.mjs'
+import {fundamento,evaluar,ciclo,CON,SIN,EXTRA,opciones} from '../src/licencias-reglas.mjs'
 import {formatoLicencia} from '../src/licencias-formato.mjs'
 const p={regimen:'CCT',formato:'036',historial:[],hoy:'2026-12-29',festivos:['2027-01-01'],faltas:[],base:true,turno:'Matutino',descansos:[5,6],antiguedad:360}
 const d={tipo:SIN,codigo:'personal',inicio:'2027-01-06',fin:'2027-01-10'}
@@ -68,4 +68,15 @@ test('la nota por enfermedad grave de hijo requiere emisor médico e informació
   assert.match(documentos,/información clínica suficiente para determinar si la enfermedad es grave/)
   assert.match(documentos,/personal administrativo no sustituye la nota médica/)
  }
+})
+test('todos los motivos tienen fundamento sin reasignar el inciso derogado',()=>{
+ for(const stat of [false,true])for(const tipo of [CON,SIN,EXTRA])
+  for(const [k] of opciones(tipo,stat))assert.ok(fundamento(k,stat),k)
+ assert.match(fundamento('hijo'),/fracc. I, inc. i\)/)
+ assert.match(fundamento('hm'),/fracc. II, inc. c\)/)
+ assert.equal(fundamento('robo'),fundamento('cita'))
+})
+test('solo se permite prórroga sin sueldo',()=>{
+ assert.match(evalua({tipo:CON,codigo:'boda',prorroga:'Sí'}).errores.join(),/prórroga/)
+ assert.deepEqual(evalua({prorroga:'Sí'}).errores,[])
 })
