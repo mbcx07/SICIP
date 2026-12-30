@@ -57,6 +57,29 @@ export function evaluar(p,d){
  const stat=p.regimen==='ESTATUTO',pago=d.tipo===CON,extra=d.tipo===EXTRA,k=d.codigo
  const r={errores:[],avisos:[],previas:[],dias:0,usados:0},error=x=>r.errores.push(x),aviso=x=>r.avisos.push(x)
  const {inicio,fin}=d,{desde,hasta}=ciclo(esFecha(inicio)?inicio:p.hoy)
+ if(!pago){
+  if(esFecha(inicio)&&esFecha(p.hoy)){
+   let minimo=p.hoy
+   if(extra)minimo=suma(p.hoy,20)
+   else{
+    let habiles=0
+    while(habiles<5){
+     if(![0,6].includes(new Date(minimo).getUTCDay())&&!p.festivos.includes(minimo))habiles++
+     minimo=suma(minimo,1)
+    }
+   }
+   if(inicio<minimo){
+    r.errorInicio=(extra?'La CRL requiere 20 días de anticipación.':'Debes solicitar la licencia sin sueldo al menos cinco días hábiles antes del inicio.')+' Primera fecha permitida: '+minimo.split('-').reverse().join('/')+'.'
+    error(r.errorInicio)
+   }
+  }
+  if(d.tipo===SIN&&(!k||k==='personal')){
+   const valor=p.sustituto?p.diasBolsa:(p.anios??(p.antiguedad==null?null:Math.floor(p.antiguedad/360)))
+   if(valor==null)r.errorAntiguedad='No se pudo comprobar el año de antigüedad. Solicita a Personal que valide '+(p.sustituto?'tus días laborados en Bolsa.':'tu antigüedad en el padrón.')
+   else if(p.sustituto?valor<365:valor<1)r.errorAntiguedad=p.sustituto?'Bolsa de Trabajo registra '+valor+' de 365 días laborados. Aún no cumples el año requerido.':'Aún no cumples el año de antigüedad requerido para asuntos particulares.'
+   if(r.errorAntiguedad)error(r.errorAntiguedad)
+  }
+ }
  const manual=pago?[]:d.manual||[]
  if(!Array.isArray(manual)||manual.length>80||manual.some(x=>!x||!esFecha(x.inicio)||!esFecha(x.fin)||x.inicio>x.fin||![CON,SIN,EXTRA].includes(x.tipo))){error('Revisa las fechas de las licencias anteriores.');return r}
  const dias=new Set(),vistos=new Set()
@@ -138,21 +161,16 @@ export function evaluar(p,d){
   if(k==='seis'&&n!==42)error('La licencia por adopción de la trabajadora comprende 42 días naturales.')
   if(k==='cancer'&&n>28)error('La licencia médica no puede superar 28 días por solicitud.')
  }else{
-  if(inicio<p.hoy)error('La licencia sin sueldo no puede ser retroactiva.')
+
   const faltas=[...new Set(p.faltas)].filter(f=>f>=suma(p.hoy,-29)&&f<=p.hoy)
   if(faltas.length>=4)error('Cuarta falta en 30 días. No procede licencia sin sueldo (APS 5.7.6.6).')
   if(extra){
    if(!p.base)error('Se requiere personal activo de base.')
-   if(largo(p.hoy,inicio)-1<20)error('El trámite extracontractual requiere 20 días de anticipación ante la CRL.')
+
   }else if(k==='personal'){
    if(!stat){
-    let habiles=0
-    for(let f=p.hoy;f<inicio&&habiles<5;f=suma(f,1))if(![0,6].includes(new Date(f).getUTCDay())&&!p.festivos.includes(f))habiles++
-    if(habiles<5)error('Se requieren cinco días hábiles de anticipación. Consulta a Personal si corresponde una excepción.')
     if(fin>hasta)error('El periodo cruza el cierre del pacto. Separa las solicitudes el 15 de octubre.')
    }
-   if(!p.sustituto&&!r.contrato&&p.antiguedad!=null&&p.antiguedad<360)error('Se requiere al menos un año de antigüedad. Consulta a Personal.')
-   if(!p.sustituto&&!r.contrato&&p.antiguedad==null)aviso('Personal deberá certificar la antigüedad antes de autorizar.')
    if(stat)aviso('Personal debe comprobar un año previo de trabajo continuo, conforme al artículo 29.')
    if(n>365||(!stat&&r.usados+n>365))error('Se supera el año permitido. Revisa los antecedentes con Personal.')
   }

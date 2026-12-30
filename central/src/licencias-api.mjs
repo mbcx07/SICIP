@@ -38,10 +38,18 @@ export async function licenciasAPI(request,env,{session,run,assert,json,body}){
  const visitas=await list("SELECT DISTINCT fecha FROM visita_diaria WHERE matricula=? AND estado='F' AND fecha BETWEEN date(?,'-29 days') AND ?",m,hoy,hoy)
  for(const {fecha} of visitas)await verificarFalta(db,m,fecha,ok=>{if(!ok)perfil.faltas.push(fecha)})
  const ant=await db('SELECT json FROM antiguedad WHERE corte=? AND matricula=?',p.corte,m).first()
- perfil.antiguedad=ant?JSON.parse(ant.json).total_dias:null
+ const antiguedad=ant?JSON.parse(ant.json):null
+ perfil.anios=antiguedad?.anios??null
+ perfil.antiguedad=antiguedad?.total_dias??null
  const tc=Number(a.tipo_contratacion_codigo||a.tipo_contratacion_clave)
  perfil.base=tc===2&&Number(a.status_codigo)===1
  perfil.sustituto=tc===8
+ if(perfil.sustituto){
+  const corte=await db("SELECT key,value FROM settings WHERE key GLOB 'bolsa08:???????' AND key<=('bolsa08:'||(SELECT quincena FROM cortes WHERE id=?)) ORDER BY key DESC LIMIT 1",p.corte).first()
+  const dias=corte&&JSON.parse(corte.value).diasLaborados?.[m]
+  perfil.diasBolsa=Number.isInteger(dias)&&dias>=0?dias:null
+  perfil.corteBolsa=corte?.key.slice(8)
+ }
  perfil.descansos=(await jornadaPersonal(env,run,m,p.corte))?.payload?.descansos??null
  perfil.festivos=[...new Set([-1,0,1,2,3].flatMap(n=>[...diasInhabilesRecepcion(Number(hoy.slice(0,4))+n)]))]
  perfil.contratos=[]

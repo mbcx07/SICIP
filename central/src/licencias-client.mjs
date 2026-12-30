@@ -48,9 +48,9 @@ window.SICIPLicencias=async button=>{
  <p data-norma></p></section>
  <section class="coverage-card"><h3>2 · Motivo y periodo</h3>
  <label>Motivo<select required name="codigo"></select></label>
- <strong data-fundamento></strong><div data-parentesco class="lic-note" role="status" aria-live="polite"></div>
+ <div data-antiguedad role="alert" class="lic-error"></div><strong data-fundamento></strong><div data-parentesco class="lic-note" role="status" aria-live="polite"></div>
  <label hidden data-guarderia>Guardería<select name="guarderia"><option value="">Selecciona…</option>${opcionesHTML(guarderias.map(g=>[g,g]))}</select></label>
- <div class="lic-grid"><label>Inicio<input name="inicio" type="date" required></label><label>Término<input name="fin" type="date" required></label>
+ <div class="lic-grid"><div style="min-width:0"><label>Inicio<input name="inicio" type="date" required aria-describedby="lic-error-inicio"></label><div id="lic-error-inicio" role="alert" class="lic-error"></div></div><label>Término<input name="fin" type="date" required></label>
  <label>¿Es prórroga?<select name="prorroga" required><option>No</option><option>Sí</option></select></label></div>
  <div class="lic-grid"><label hidden data-evento>Fecha del suceso<input name="evento" type="date"></label>
  <label hidden data-edad>Edad del hijo en años cumplidos<input type="number" min="0" max="110" name="edad"></label>
@@ -111,6 +111,10 @@ window.SICIPLicencias=async button=>{
   f.acredita.disabled=!requiere
   f.acredita.required=requiere
   if(!requiere)f.acredita.checked=false
+  q('#lic-error-inicio').textContent=r.errorInicio||''
+  f.inicio.setAttribute('aria-invalid',String(!!r.errorInicio))
+  f.inicio.setCustomValidity(r.errorInicio||'')
+  q('[data-antiguedad]').textContent=r.errorAntiguedad||''
   f.fin.min=v.inicio
   q('[data-dias]').textContent=r.dias?r.dias+(r.laborales?' días laborables o veladas':' días naturales'):''
   f.prorroga.closest('label').hidden=pago
@@ -139,7 +143,7 @@ window.SICIPLicencias=async button=>{
    q('[data-saldo]').textContent=stat?'':r.usados+' días sin sueldo registrados · '+Math.max(0,365-r.usados)+' disponibles antes de esta solicitud'
   }
   q('[data-impacto]').textContent=pago?'El permiso requiere autorización y comprobantes. Sin acreditación puede tratarse como licencia sin sueldo con descuento salarial. Los estímulos dependen de la causa acreditada y los requisitos del RIT.':v.codigo==='cargo'&&!stat?'Sin salario durante el cargo. Se conservan los derechos indicados en la cláusula 41 I.':'No percibirás salario ni generarás antigüedad por el periodo autorizado, incluidos descansos. Puede afectar vacaciones, aguinaldo, fondo de ahorro, estímulos y otras prestaciones. Confirma el impacto individual con Personal antes de firmar.'
-  q('[data-error]').textContent=[...new Set(r.errores)].filter(e=>(v.codigo||!p.formato)&&(!e.startsWith('Completa')||v.inicio&&v.fin)).join(' ')
+  q('[data-error]').textContent=[...new Set(r.errores)].filter(e=>e!==r.errorInicio&&e!==r.errorAntiguedad&&(v.codigo||!p.formato)&&(!e.startsWith('Completa')||v.inicio&&v.fin)).join(' ')
   btn.disabled=busy||!p.formato||!!r.errores.length
  }
  function resetMotivos(){

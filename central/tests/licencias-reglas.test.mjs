@@ -90,3 +90,19 @@ test('con sueldo omite antecedentes manuales y saldo, pero conserva control de c
  assert.match(evalua(solicitud,{historial:[d]}).errores.join(),/coincide/)
  assert.match(evalua({manual:[{}]}).errores.join(),/anteriores/)
 })
+test('aviso inmediato de anticipación aun sin motivo ni término y sin contar festivos',()=>{
+ const x={codigo:'',fin:'',inicio:'2027-01-05'}
+ assert.match(evalua(x).errorInicio,/06\/01\/2027/)
+ assert.match(evalua(x,{regimen:'ESTATUTO'}).errorInicio,/cinco/)
+ assert.equal(evalua({...x,inicio:'2027-01-06'}).errorInicio,undefined)
+ assert.equal(evalua({...x,tipo:CON}).errorInicio,undefined)
+})
+test('antigüedad por plaza y días trabajados en Bolsa para TC08',()=>{
+ assert.ok(evalua({},{anios:0}).errorAntiguedad)
+ assert.equal(evalua({},{anios:1}).errorAntiguedad,undefined)
+ const perfil={sustituto:true,contratos:[d],antiguedad:null}
+ for(const diasBolsa of [null,0,364])assert.ok(evalua({},{...perfil,diasBolsa}).errorAntiguedad)
+ assert.deepEqual(evalua({},{...perfil,diasBolsa:365}).errores,[])
+ assert.equal(evalua({tipo:CON,codigo:'boda'},perfil).errorAntiguedad,undefined)
+ assert.equal(evalua({tipo:EXTRA,codigo:'ant'},{anios:0}).errorAntiguedad,undefined)
+})
