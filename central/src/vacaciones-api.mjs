@@ -7,7 +7,8 @@ import {validarConjuntoVac06,casillaVac06} from './vacaciones-formato-domain.mjs
 import {compatibilidadRol,TURNOS_VACACIONES,turnoDescripcion} from './vacaciones-guia-domain.mjs';
 import {consultaVacaciones} from './vacaciones-consulta-api.mjs';
 import {avisoSQL,estadoSolicitud,avisoVacacionInicialSQL,sha} from './notificaciones-core.mjs';
-import {limitePECV,CAL_KEYS,validarContinuidadPECV} from './pecv-domain.mjs';
+import {verificarFalta} from "./asistencia-control.mjs";
+import {impedimentoPECV,errorFechaPECV,limitePECV,CAL_KEYS,validarContinuidadPECV} from './pecv-domain.mjs';
 import {ajustarPECV,turnoReal,completarReal} from './vacaciones-calendarios.mjs';
 import {validarNumero,numeroPeriodo,primerPeriodo} from './vacaciones-reglas.mjs';
 import {calendarioVacaciones} from './vacaciones-domain.mjs';
@@ -35,12 +36,38 @@ export async function vacacionesAPI(request,env,h){
   const plazaRows=(await run(env,"SELECT json FROM plazas WHERE corte=? AND ocupante=? AND (?='' OR plaza=?) LIMIT 2",c.id,String(d.matricula),d.plaza||'',d.plaza||'').all()).results;assert(!d.plaza||plazaRows.length===1,400,'La plaza elegida no corresponde al trabajador en este corte.');const plaza=plazaRows.length===1?JSON.parse(plazaRows[0].json):{};
  if(d.flujo==='SOLICITUD_FIRMAS')delete d.certificado;return {c,person,tc,check,plaza};
  }
+ async function requisitosPECV(m){
+  const db=(sql,...args)=>run(env,sql,...args)
+  const persona=await db(`SELECT json_extract(p.json,'$.tipo_contratacion_codigo') tc,json_extract(p.json,'$.status_codigo') estado,json_extract(a.json,'$.anios') anios
+   FROM personas p LEFT JOIN antiguedad a ON p.corte=a.corte AND p.matricula=a.matricula
+   WHERE p.corte=(SELECT value FROM settings WHERE key='active') AND p.matricula=?`,m).first()
+  const roles=(await db(`SELECT json_extract(plan,'$.inicio') inicio,json_extract(plan,'$.fin') fin FROM vacaciones_registros
+   WHERE matricula=? AND tipo IN ('PROGRAMACION','DIFERIMIENTO') AND estado IN ('AUTORIZADA','CAPTURADA_SIAP','DISFRUTADA')
+   AND json_extract(plan,'$.fin')>=date(?,'-1 day')`,m,today).all()).results
+  return {persona,roles}
+ }
+ async function asistenciaPECV(m,dates){
+  const db=(sql,...args)=>run(env,sql,...args)
+  const faltas=new Set((await db("SELECT fecha FROM historial_faltas WHERE matricula=? AND carga=(SELECT value FROM settings WHERE key='historial_nomina_activa') AND fecha BETWEEN date(?,'-30 days') AND ?",m,dates[0],dates.at(-1)).all()).results.map(r=>r.fecha))
+  const visitas=await db("SELECT DISTINCT fecha FROM visita_diaria WHERE matricula=? AND estado='F' AND fecha BETWEEN date(?,'-30 days') AND ?",m,dates[0],dates.at(-1)).all()
+  for(const {fecha:f} of visitas.results)await verificarFalta(db,m,f,ok=>{if(!ok)faltas.add(f)})
+  for(const f of dates){
+   assert(!faltas.has(f),400,'Hay una falta registrada ese día. Solicita su revisión a Personal.')
+   assert([...faltas].filter(x=>x<f&&fecha(f)-fecha(x)<=30*86400000).length<=2,400,'No procede PECV con más de dos faltas injustificadas en los 30 días anteriores al permiso (5.7.1.8).')
+  }
+ }
  if(path==='/api/vacaciones/mi-pecv'&&method==='GET'){
   const [pr,rs,ps]=await Promise.all([run(env,"SELECT * FROM vacaciones_registros WHERE matricula=? AND tipo IN ('PROGRAMACION','DIFERIMIENTO') AND estado IN ('AUTORIZADA','CAPTURADA_SIAP') AND json_extract(plan,'$.inicio')>? ORDER BY json_extract(plan,'$.inicio') LIMIT 100",u.matricula,today).all(),run(env,"SELECT v.*,EXISTS(SELECT 1 FROM documentos_recibidos d WHERE d.folio='V-'||printf('%06d',v.id)) recibido FROM vacaciones_registros v WHERE matricula=? AND tipo='PECV' AND COALESCE(json_extract(payload,'$.documento'),'PECV')='PECV' ORDER BY updated_at DESC LIMIT 100",u.matricula).all(),run(env,'SELECT * FROM vacaciones_periodos WHERE matricula=?',u.matricula).all()]);
-  const periods=new Map(ps.results.map(p=>[p.id,{...p,payload:JSON.parse(p.payload),snapshot:JSON.parse(p.snapshot)}])),programaciones=pr.results.map(record).filter(r=>r.plan.disfrute.length).map(r=>{const p=periods.get(r.periodo),limite=limitePECV(p,r.payload.patron),usados=r.plan.pecv_jornadas||0;return {registro:r,periodo:p,limite,usados,disponibles:Math.max(0,limite-usados),siap:r.estado==='CAPTURADA_SIAP'||r.payload.programado_siap===true};});
+  const requisitos=await requisitosPECV(u.matricula)
+  let bloqueo=impedimentoPECV(requisitos.persona)
+  const periods=new Map(ps.results.map(p=>[p.id,{...p,payload:JSON.parse(p.payload),snapshot:JSON.parse(p.snapshot)}])),programaciones=pr.results.map(record).filter(r=>{
+   const error=impedimentoPECV(requisitos.persona,periods.get(r.periodo),today,r.plan.inicio)
+   if(error)bloqueo||=error
+   return !error&&r.plan.disfrute.length
+  }).map(r=>{const p=periods.get(r.periodo),limite=limitePECV(p,r.payload.patron),usados=r.plan.pecv_jornadas||0;return {registro:r,periodo:p,limite,usados,disponibles:Math.max(0,limite-usados),siap:r.estado==='CAPTURADA_SIAP'||r.payload.programado_siap===true};});
   const snapshot=programaciones[0]?.periodo.snapshot;let persona={matricula:u.matricula,nombre:snapshot?.nombre||displayName(u.nombre),adscripcion:snapshot?.departamento_nombre||''};if(!snapshot){const c=await current(env),raw=await run(env,'SELECT json FROM personas WHERE corte=? AND matricula=?',c.id,u.matricula).first();if(raw){const p=JSON.parse(raw.json);persona={matricula:u.matricula,nombre:displayName(p.nombre),adscripcion:p.departamento_nombre_padron||''};}}
   const roles_madre=await rolesMadre((sql,...p)=>run(env,sql,...p),u.matricula)
-  return json({lugar:await lugarDocumento((s,...v)=>run(env,s,...v),u.matricula),roles_madre,persona,programaciones,solicitudes:rs.results.map(record),hoy:today,sin_programacion:roles_madre.length?'Para solicitar PECV se requiere una programación autorizada en SICIP. Consulta a Personal.':'No tienes un rol vacacional programado disponible. Debes acudir al Departamento de Personal para iniciar tu programación.',instruccion:'Selecciona tus vacaciones programadas y los días de PECV. Tu matrícula, jornada y firmantes se recuperan de esa programación.'});
+  return json({lugar:await lugarDocumento((s,...v)=>run(env,s,...v),u.matricula),roles_madre,persona,programaciones,festivos:FESTIVOS,roles:requisitos.roles,solicitudes:rs.results.map(record),hoy:today,sin_programacion:bloqueo||(roles_madre.length?'Para solicitar PECV se requiere una programación autorizada en SICIP. Consulta a Personal.':'No tienes un rol vacacional programado disponible. Debes acudir al Departamento de Personal para iniciar tu programación.'),instruccion:'Selecciona tus vacaciones programadas y los días de PECV. Tu matrícula, jornada y firmantes se recuperan de esa programación.'});
  }
  if(path==='/api/vacaciones/mi-pecv'&&method==='POST'){
   const input=await body(request,6000);assert(!input.matricula||String(input.matricula)===u.matricula,403,'Este submódulo sólo permite solicitar para tu propia matrícula.');assert(input.original,400,'Debes acudir al Departamento de Personal para iniciar tu programación.');const parent=await get(input.original);assert(parent.matricula===u.matricula,403,'La programación no pertenece a tu matrícula.');const p=await period(parent.periodo);
@@ -87,6 +114,12 @@ export async function vacacionesAPI(request,env,h){
  }
  function suplenteVencido(p,d){if(Number(p.snapshot?.tc??p.payload.tc)!==8)return p;if(d.flujo==='SOLICITUD_FIRMAS'&&(d.vencido!==undefined||d.periodos_vencidos!==undefined)){assert(!p.payload.vencimiento||p.payload.vencimiento<=today,400,'TC 08: el periodo aún no ha vencido; no admite anticipación.');p={...p,payload:{...p.payload,tc:'08',vencido:d.vencido===true||d.vencido==='SI',periodos_vencidos:Number(d.periodos_vencidos||0)}};}return p;}
  async function calculate(d,p){
+  let requisitos
+  if(d.tipo==='PECV'){
+   requisitos=await requisitosPECV(p.matricula)
+   const motivo=impedimentoPECV(requisitos.persona)
+   assert(!motivo,400,motivo)
+  }
   p=suplenteVencido(p,d);
   if(d.turno_codigo!=null&&d.turno_codigo!==''){d.turno_codigo=String(Number(d.turno_codigo));assert(Object.hasOwn(TURNOS_VACACIONES,d.turno_codigo),400,'Selecciona un turno válido del 1 al 5.');d.turno_descripcion=turnoDescripcion(d.turno_codigo);}
   const docs={ROL:'PROGRAMACION',VAC06:'PROGRAMACION',PECV:'PECV',MEMORANDUM:'PECV',DIFERIMIENTO:'DIFERIMIENTO',REPOSICION:'REPOSICION'};if(d.documento){assert(docs[d.documento]===d.tipo,400,'El documento no corresponde al trámite seleccionado.');if(d.documento==='VAC06')assert(['CCT','ESTATUTO'].includes(p.regimen),400,'Verifica el régimen de la plaza.');}if(d.continuar_con)assert(d.tipo==='PROGRAMACION'&&['PECV','MEMORANDUM'].includes(d.continuar_con),400,'Continuación de trámite inválida.');
@@ -96,8 +129,16 @@ export async function vacacionesAPI(request,env,h){
    assert(d.original,400,'Primero programa y autoriza las vacaciones antes de solicitar días a cuenta.');
    const parent=await get(d.original);assert(['PROGRAMACION','DIFERIMIENTO'].includes(parent.tipo)&&parent.matricula===p.matricula&&parent.periodo===p.id&&['AUTORIZADA','CAPTURADA_SIAP'].includes(parent.estado),400,'El PECV requiere una programación autorizada de esta matrícula y periodo.');assert((parent.payload.programado_siap===true||parent.estado==='CAPTURADA_SIAP'),400,'Certifica primero que el periodo está programado en SIAP y reflejado en nómina.');
    for(const k of ['patron','ciclo','ancla','hora_inicio','hora_fin','descanso_fijo','festivos_adicionales','calendario_confirmado','turnos_ciclo','ciclo_dias'])d[k]=parent.payload[k];
-   const dates=[...new Set(d.fechas||[])].sort();assert(dates.length&&dates.length<=5,400,'Selecciona fechas para el PECV.');const max=limitePECV(p,d.patron);if(d.documento!=='MEMORANDUM'){const anteriores=(await run(env,"SELECT plan FROM vacaciones_registros WHERE matricula=? AND tipo='PECV' AND COALESCE(json_extract(payload,'$.documento'),'PECV')='PECV' AND estado NOT IN ('CANCELADA','DEVUELTA') AND request_key<>?",p.matricula,d.request_key||'').all()).results.flatMap(r=>JSON.parse(r.plan).disfrute||[]);try{validarContinuidadPECV(dates,anteriores);}catch(e){assert(false,400,e.message);}}
-   const used=(await run(env,"SELECT COALESCE(SUM(json_extract(plan,'$.jornadas')),0) n FROM vacaciones_registros WHERE original=? AND tipo='PECV' AND estado IN ('AUTORIZADA','CAPTURADA_SIAP','DISFRUTADA')",parent.uuid).first()).n;assert(dates.length+used<=max,400,'Se supera el límite de PECV de la jornada/periodo.');const cal=new Map(calendarioLaboral({...d,inicio:dates[0]}).map(r=>[r.fecha,r]));for(const x of dates){fecha(x);assert(x>=today&&x<parent.plan.inicio,400,'El PECV debe ser previo al periodo y no retroactivo.');assert(cal.get(x)?.laborable&&!cal.get(x).descanso_obligatorio,400,'Hay una fecha de PECV que no es jornada laborable.');assert(!['08','12'].includes(x.slice(5,7)),400,'PECV no permitido en los periodos críticos de agosto y diciembre.');for(const f of FESTIVOS)assert(Math.abs(fecha(x)-fecha(f))!==86400000,400,'PECV no permitido inmediatamente antes o después de descanso obligatorio.');}assert(parent.plan.disfrute.length>dates.length,400,'El permiso agotaría el disfrute pendiente del periodo.');const adjusted=ajustarPECV(parent.plan,dates.length,'PENDIENTE',dates),turnos=dates.map(x=>turnoReal(cal.get(x),d)),nextWork=[...cal.values()].find(x=>x.fecha>dates.at(-1)&&x.laborable&&!x.descanso_obligatorio),real={tipo:'REAL',inicio:dates[0],fin:dates.at(-1),jornadas:dates.length,disfrute:dates,turnos,entrada:turnos[0],salida:turnos.at(-1),reincorporacion:nextWork?{fecha:nextWork.fecha,hora:nextWork.hora_inicio}:null};return {version:VERSION,fuentes:FUENTES,inicio:dates[0],fin:dates.at(-1),disfrute:dates,jornadas:dates.length,dias_derecho:0,regreso:null,real,pecv_utilizados:used,pecv_limite:max,pecv_disponibles:Math.max(0,max-used),numero_periodo_siap:parent.payload.numero_periodo_siap||Number(p.numero),original_version:parent.version,programacion:{folio:parent.folio,inicio:parent.plan.inicio,fin_actual:parent.plan.fin,fin_ajustado:adjusted.fin,regreso_ajustado:adjusted.regreso,jornadas_actuales:parent.plan.jornadas,jornadas_restantes:parent.plan.disfrute.length-dates.length,descuento:dates.length,madre:parent.plan.madre||null,real_antes:parent.plan.real||null,real_despues:adjusted.real||null}};
+   const dates=[...new Set(d.fechas||[])].sort();assert(dates.length&&dates.length<=5,400,'Selecciona fechas para el PECV.');const motivo=impedimentoPECV(requisitos.persona,p,today,parent.plan.inicio)
+   assert(!motivo,400,motivo)
+   for(const f of dates){
+    fecha(f)
+    const error=errorFechaPECV(f,today,parent.plan.inicio,[...FESTIVOS,...(d.festivos_adicionales||[])],requisitos.roles)
+    assert(!error,400,error)
+   }
+   await asistenciaPECV(p.matricula,dates)
+   const max=limitePECV(p,d.patron);if(d.documento!=='MEMORANDUM'){const anteriores=(await run(env,"SELECT plan FROM vacaciones_registros WHERE matricula=? AND tipo='PECV' AND COALESCE(json_extract(payload,'$.documento'),'PECV')='PECV' AND estado NOT IN ('CANCELADA','DEVUELTA') AND request_key<>?",p.matricula,d.request_key||'').all()).results.flatMap(r=>JSON.parse(r.plan).disfrute||[]);try{validarContinuidadPECV(dates,anteriores);}catch(e){assert(false,400,e.message);}}
+   const used=(await run(env,"SELECT COALESCE(SUM(json_extract(plan,'$.jornadas')),0) n FROM vacaciones_registros WHERE original=? AND tipo='PECV' AND estado IN ('AUTORIZADA','CAPTURADA_SIAP','DISFRUTADA')",parent.uuid).first()).n;assert(dates.length+used<=max,400,'Se supera el límite de PECV de la jornada/periodo.');const cal=new Map(calendarioLaboral({...d,inicio:dates[0]}).map(r=>[r.fecha,r]));for(const x of dates){assert(cal.get(x)?.laborable&&!cal.get(x).descanso_obligatorio,400,'Hay una fecha de PECV que no es jornada laborable.');}assert(parent.plan.disfrute.length>dates.length,400,'El permiso agotaría el disfrute pendiente del periodo.');const adjusted=ajustarPECV(parent.plan,dates.length,'PENDIENTE',dates),turnos=dates.map(x=>turnoReal(cal.get(x),d)),nextWork=[...cal.values()].find(x=>x.fecha>dates.at(-1)&&x.laborable&&!x.descanso_obligatorio),real={tipo:'REAL',inicio:dates[0],fin:dates.at(-1),jornadas:dates.length,disfrute:dates,turnos,entrada:turnos[0],salida:turnos.at(-1),reincorporacion:nextWork?{fecha:nextWork.fecha,hora:nextWork.hora_inicio}:null};return {version:VERSION,fuentes:FUENTES,inicio:dates[0],fin:dates.at(-1),disfrute:dates,jornadas:dates.length,dias_derecho:0,regreso:null,real,pecv_utilizados:used,pecv_limite:max,pecv_disponibles:Math.max(0,max-used),numero_periodo_siap:parent.payload.numero_periodo_siap||Number(p.numero),original_version:parent.version,programacion:{folio:parent.folio,inicio:parent.plan.inicio,fin_actual:parent.plan.fin,fin_ajustado:adjusted.fin,regreso_ajustado:adjusted.regreso,jornadas_actuales:parent.plan.jornadas,jornadas_restantes:parent.plan.disfrute.length-dates.length,descuento:dates.length,madre:parent.plan.madre||null,real_antes:parent.plan.real||null,real_despues:adjusted.real||null}};
   }
   if(['DIFERIMIENTO','REPOSICION'].includes(d.tipo)){
    const parent=await get(d.original);assert(parent.periodo===p.id&&parent.matricula===p.matricula&&(['AUTORIZADA','CAPTURADA_SIAP'].includes(parent.estado)||d.tipo==='REPOSICION'&&parent.estado==='DISFRUTADA'),400,'Selecciona la programación autorizada que se modifica.');assert(d.autorizacion&&d.referencia,400,'Captura comprobante y autorización de diferimiento/reposición.');if(d.tipo==='DIFERIMIENTO')for(const k of ['marca','fraccion','numero_periodo_siap','antecedente_uuid'])if(parent.payload[k]!=null)d[k]=parent.payload[k];
